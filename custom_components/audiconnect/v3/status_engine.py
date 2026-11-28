@@ -127,7 +127,6 @@ class StatusEngine:
         self._poll_cycles = 0
         self._native_poll_lock = asyncio.Lock()
         self._identity_attempt_at = None
-        self._legacy_route_backoff = {}
         self._data_act_attempt_at = None
         self._data_act_success_at = None
         self._data_act_processing_failed = False
@@ -315,13 +314,26 @@ class StatusEngine:
 
         if hasattr(self.transport, "executors"):
             await configure_home_region(self.transport, self.auth, car)
+        # Preserve the existing 96 scheduled-cycle delay across restart,
+        # using the profile store instead of a second runtime-only cache.
+        from ..const import CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL
+
+        interval = self.entry.options.get(
+            CONF_SCAN_INTERVAL,
+            self.entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL),
+        )
+        if type(interval) not in (int, float) or not 0 < interval <= 1440:
+            interval = DEFAULT_UPDATE_INTERVAL
+        delay = 96 * interval * 60
         reachable = False
         for kind, template in read_routes().items():
-            key = (car.vin.lower(), kind)
             if read_excluded(profile, "mbb.discovery." + kind):
                 continue
-            if self._poll_cycles < self._legacy_route_backoff.get(key, 0):
+            now = time.time()
+            due = profile.legacy_route_retry_at.get(kind, 0)
+            if now < due <= now + delay:
                 continue
+            profile.legacy_route_retry_at.pop(kind, None)
             path = template.format(VIN=car.vin, COUNTRY=car.country, TYPE="Audi")
             try:
                 response = await self.transport.request("mbb", "GET", path)
@@ -332,7 +344,7 @@ class StatusEngine:
                 profile, "mbb.discovery." + kind, "mbb", "GET", response, car.vin
             )
             if response.status in (404, 410):
-                self._legacy_route_backoff[key] = self._poll_cycles + 96
+                profile.legacy_route_retry_at[kind] = time.time() + delay
                 continue
             if response.status in (401, 403, 429) or response.status >= 500:
                 break
