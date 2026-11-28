@@ -141,3 +141,26 @@ test("home shortcuts and primary navigation reach function settings without requ
   assert.match(panel.shadowRoot.innerHTML, /Owner's Manual/);
   assert.equal(calls.length, 0);
 });
+
+test("climate has direct supported actions and native temperature configuration", async () => {
+  const { panel, calls } = fixture();
+  const climate = { key: "climate.climatisation", entity_id: "climate.audi", name: "Climate", control: true };
+  panel.current().entities.push(climate);
+  panel._hass.states[climate.entity_id] = {
+    state: "off", attributes: { start_enabled: true, stop_enabled: true,
+      supported_features: 1, temperature: 20, min_temp: 15, max_temp: 30 }
+  };
+  panel.click({ target: { closest: () => ({ dataset: { tab: "Climate" } }) } });
+  assert.match(panel.shadowRoot.innerHTML, /Start climate/);
+  assert.match(panel.shadowRoot.innerHTML, /Target temperature/);
+  panel.drafts.set(climate.entity_id, "21");
+  await panel.save(climate);
+  assert.equal(calls[0][0], "climate");
+  assert.equal(calls[0][1], "set_temperature");
+  assert.equal(calls[0][2].temperature, 21);
+  await panel.run(climate, "turn_on");
+  assert.equal(calls[1][1], "turn_on");
+  panel.drafts.set(climate.entity_id, "50");
+  await panel.save(climate);
+  assert.equal(calls.length, 2);
+});
