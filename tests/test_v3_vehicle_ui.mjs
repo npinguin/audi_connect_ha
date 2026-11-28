@@ -462,13 +462,46 @@ test("manual language and dealer contact use official link and authorized local 
       next_service_date: "2027-01-01",
     },
   };
-  assert.match(panel.dealerHTML(), /Brussels/);
-  assert.match(panel.dealerHTML(), /&lt;address&gt;/);
-  assert.match(panel.dealerHTML(), /2027-01-01/);
+  assert.match(panel.serviceHTML(), /Brussels/);
+  assert.match(panel.serviceHTML(), /&lt;address&gt;/);
+  assert.match(panel.serviceHTML(), /2027-01-01/);
+  assert.doesNotMatch(panel.serviceHTML(), /data-service-edit/);
+  panel._hass.user.is_admin = true;
+  panel.tab = "Service & Health";
+  panel.render();
+  let html = panel.shadowRoot.innerHTML;
+  assert.equal((html.match(/<h2>Service contact<\/h2>/g) || []).length, 1);
+  assert.equal(
+    (html.match(/Your local information, not manufacturer records\./g) || [])
+      .length,
+    1,
+  );
+  assert.match(html, /data-service-edit/);
+  assert.match(html, /Open Audi Connect configuration/);
+  assert.doesNotMatch(html, /<h2>Service preferences<\/h2>/);
+  assert.doesNotMatch(html, /<h2>Manage service details<\/h2>/);
+  panel.serviceDraft = { dealer_name: "Audi", dealer_city: "Brussels" };
+  panel.render();
+  html = panel.shadowRoot.innerHTML;
+  assert.match(html, /data-service-field="dealer_city" value="Brussels"/);
+  assert.doesNotMatch(html, /data-service-edit/);
+  assert.doesNotMatch(html, /class="status-value">Brussels<\/span>/);
+  panel._hass.user.is_admin = false;
+  assert.doesNotMatch(panel.serviceHTML(), /data-service-field/);
+  assert.match(panel.serviceHTML(), /Brussels/);
+  panel.serviceDraft = null;
+  panel._hass.states["sensor.dealer"].attributes.configured = false;
+  assert.match(panel.serviceHTML(), /data-details/);
+  panel._hass.user.is_admin = true;
+  assert.match(panel.serviceHTML(), /data-service-edit/);
+  panel._hass.user.is_admin = false;
   panel.current().entities = panel
     .current()
     .entities.filter((row) => row.key !== "sensor.local_dealer");
-  assert.equal(panel.dealerHTML(), "");
+  assert.equal(panel.serviceHTML(), "");
+  panel._hass.user.is_admin = true;
+  assert.match(panel.serviceHTML(), /Open Audi Connect configuration/);
+  assert.doesNotMatch(panel.serviceHTML(), /data-service-edit/);
 });
 
 test("trip chart shows independent recorded consumption values and omits missing metrics", () => {

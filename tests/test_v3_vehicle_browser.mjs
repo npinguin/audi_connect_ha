@@ -306,6 +306,16 @@ function browserJourney() {
     );
     tab("Service & Health");
     assert(root.textContent.includes("Test city"), "Local service contact");
+    assert(
+      [...root.querySelectorAll("h2")].filter(
+        (heading) => heading.textContent === "Service contact",
+      ).length === 1,
+      "One local service card",
+    );
+    assert(
+      !root.textContent.includes("Manage service details"),
+      "No duplicate service management card",
+    );
     root.querySelector("button[data-service-edit]").click();
     await tick();
     const dealer = root.querySelector(

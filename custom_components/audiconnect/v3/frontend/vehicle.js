@@ -960,7 +960,7 @@ class AudiVehiclePanel extends HTMLElement {
     const writable = controls && row.control;
     const id = esc(row.entity_id);
     const localService =
-      row.key === "sensor.service_overview" && !this.dealerHTML()
+      row.key === "sensor.service_overview" && !this.hasConfiguredDealer()
         ? ["next_appointment_local", "warranty_expiry_local"]
             .filter((key) => state?.attributes?.[key])
             .map(
@@ -1641,38 +1641,9 @@ class AudiVehiclePanel extends HTMLElement {
     }[language];
     return "https://ownersmanual.audi.com/" + (locale ? "home/" + locale : "");
   }
-  dealerHTML() {
+  hasConfiguredDealer() {
     const state = this.reading("sensor.local_dealer");
-    if (!available(state) || state.attributes?.configured !== true) return "";
-    const data = state.attributes;
-    const fields = [
-      ["Dealer", state.state],
-      ["City", data.dealer_city],
-      ["Address", data.dealer_address],
-      ["Phone", data.dealer_phone],
-      ["Website", data.dealer_website],
-      ["Next appointment", data.next_service_date],
-      ["Warranty expiry", data.warranty_expiry],
-    ];
-    return (
-      '<section class="status-card"><h2>' +
-      esc(this.tr("Service contact")) +
-      '</h2><p class="muted">' +
-      esc(this.tr("Your local information, not manufacturer records.")) +
-      "</p>" +
-      fields
-        .filter(([, value]) => typeof value === "string" && value)
-        .map(
-          ([label, value]) =>
-            '<div class="status-row"><span>' +
-            esc(this.tr(label)) +
-            '</span><span class="status-value">' +
-            esc(value) +
-            "</span></div>",
-        )
-        .join("") +
-      "</section>"
-    );
+    return available(state) && state.attributes?.configured === true;
   }
   configurationURL() {
     const entry = this.current()?.configuration_entry;
@@ -1684,8 +1655,10 @@ class AudiVehiclePanel extends HTMLElement {
     );
   }
   serviceHTML() {
-    if (!this.row("sensor.local_dealer") || !this._hass?.user?.is_admin)
-      return "";
+    const row = this.row("sensor.local_dealer");
+    const admin = this._hass?.user?.is_admin;
+    if (!row && !admin) return "";
+    const state = row && this.state(row);
     const fields = [
       ["dealer_name", "Dealer"],
       ["dealer_city", "City"],
@@ -1695,40 +1668,74 @@ class AudiVehiclePanel extends HTMLElement {
       ["next_service_date", "Next appointment"],
       ["warranty_expiry", "Warranty expiry"],
     ];
+    const editing = admin && row && this.serviceDraft;
+    let content = "";
+    if (editing) {
+      content =
+        '<div class="service-form">' +
+        fields
+          .map(
+            ([key, label]) =>
+              "<label>" +
+              esc(this.tr(label)) +
+              '<input maxlength="255" type="' +
+              (key.endsWith("_date") || key === "warranty_expiry"
+                ? "date"
+                : "text") +
+              '" data-service-field="' +
+              key +
+              '" value="' +
+              esc(this.serviceDraft[key] || "") +
+              '"></label>',
+          )
+          .join("") +
+        '</div><div class="actions"><button class="action" data-service-save ' +
+        (this.serviceBusy ? "disabled" : "") +
+        (">" +
+          esc(this.tr("Save details")) +
+          "</button><button data-service-cancel ") +
+        (this.serviceBusy ? "disabled" : "") +
+        (">" + esc(this.tr("Close")) + "</button></div>");
+    } else if (this.hasConfiguredDealer()) {
+      content = fields
+        .map(([key, label]) => [
+          label,
+          key === "dealer_name" ? state.state : state.attributes[key],
+        ])
+        .filter(([, value]) => typeof value === "string" && value)
+        .map(
+          ([label, value]) =>
+            '<div class="status-row"><span>' +
+            esc(this.tr(label)) +
+            '</span><span class="status-value">' +
+            esc(value) +
+            "</span></div>",
+        )
+        .join("");
+    } else if (row) {
+      content = this.domainRow(row);
+    }
+    const actions = admin
+      ? '<div class="actions">' +
+        (row && !editing
+          ? "<button data-service-edit " +
+            (this.serviceBusy ? "disabled" : "") +
+            (">" + esc(this.tr("Edit service details")) + "</button>")
+          : "") +
+        '<a href="' +
+        esc(this.configurationURL()) +
+        '">' +
+        esc(this.tr("Open Audi Connect configuration")) +
+        "</a></div>"
+      : "";
     return (
       '<section class="status-card"><h2>' +
-      esc(this.tr("Service preferences")) +
+      esc(this.tr("Service contact")) +
       '</h2><p class="muted">' +
       esc(this.tr("Your local information, not manufacturer records.")) +
       "</p>" +
-      (this.serviceDraft
-        ? '<div class="service-form">' +
-          fields
-            .map(
-              ([key, label]) =>
-                "<label>" +
-                esc(this.tr(label)) +
-                '<input maxlength="255" type="' +
-                (key.endsWith("_date") || key === "warranty_expiry"
-                  ? "date"
-                  : "text") +
-                '" data-service-field="' +
-                key +
-                '" value="' +
-                esc(this.serviceDraft[key] || "") +
-                '"></label>',
-            )
-            .join("") +
-          '</div><div class="actions"><button class="action" data-service-save ' +
-          (this.serviceBusy ? "disabled" : "") +
-          (">" +
-            esc(this.tr("Save details")) +
-            "</button><button data-service-cancel ") +
-          (this.serviceBusy ? "disabled" : "") +
-          (">" + esc(this.tr("Close")) + "</button></div>")
-        : "<button data-service-edit " +
-          (this.serviceBusy ? "disabled" : "") +
-          (">" + esc(this.tr("Edit service details")) + "</button>")) +
+      content +
+      actions +
       "</section>"
     );
   }
@@ -2701,7 +2708,7 @@ class AudiVehiclePanel extends HTMLElement {
         if (access) for (const id of access.used) used.add(id);
         if (this.tab === "Location" && this.row("device_tracker.position"))
           body += this.locationHTML(rows, used);
-        if (this.tab === "Service & Health" && this.dealerHTML()) {
+        if (this.tab === "Service & Health") {
           const dealer = this.row("sensor.local_dealer");
           if (dealer) used.add(dealer.entity_id);
         }
@@ -2732,10 +2739,7 @@ class AudiVehiclePanel extends HTMLElement {
         body += this.timersHTML();
       if (this.tab === "Service & Health")
         body +=
-          this.healthHTML() +
-          this.dealerHTML() +
-          this.serviceHTML() +
-          this.officialDocuments(true);
+          this.healthHTML() + this.serviceHTML() + this.officialDocuments(true);
       if (this.tab === "Vehicle & Documents") body += this.ownershipHTML();
       const remaining = rows.filter((row) => !used.has(row.entity_id));
       let additional = "";
@@ -2753,21 +2757,6 @@ class AudiVehiclePanel extends HTMLElement {
           "</section>";
       }
       if (this.tab === "Vehicle & Documents") body += this.officialDocuments();
-      if (this.tab === "Service & Health" && this._hass?.user?.is_admin)
-        body +=
-          "<section><h2>" +
-          esc(this.tr("Manage service details")) +
-          '</h2><a href="' +
-          esc(this.configurationURL()) +
-          ('">' +
-            esc(this.tr("Open Audi Connect configuration")) +
-            '</a><p class="muted">' +
-            esc(
-              this.tr(
-                "Edit local dealer, warranty and appointment information in Service & maintenance.",
-              ),
-            ) +
-            "</p></section>");
       if (this.tab === "Settings") {
         const shortcuts = [
           ["Charging", "Charging"],
