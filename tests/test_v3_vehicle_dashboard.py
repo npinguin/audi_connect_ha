@@ -187,11 +187,15 @@ def test_real_ha_user_policy_and_admin_websocket_guard(native):
         groups=[
             Group(
                 name="Restricted",
-                policy={"entities": {"entity_ids": {
-                    "sensor.audi_model": {"read": True},
-                    "sensor.audi_trips": {"read": True},
-                    "lock.audi": {"read": True},
-                }}},
+                policy={
+                    "entities": {
+                        "entity_ids": {
+                            "sensor.audi_model": {"read": True},
+                            "sensor.audi_trips": {"read": True},
+                            "lock.audi": {"read": True},
+                        }
+                    }
+                },
             )
         ],
     )
@@ -199,7 +203,10 @@ def test_real_ha_user_policy_and_admin_websocket_guard(native):
     rows = panel.vehicle_list(native.hass, resident)
     assert len(rows) == 1
     assert all(not entity["control"] for entity in rows[0]["entities"])
-    assert panel.vehicle_trips(native.hass, resident, native.trips.entity_id)["trips"] == []
+    assert (
+        panel.vehicle_trips(native.hass, resident, native.trips.entity_id)["trips"]
+        == []
+    )
     with pytest.raises(Unauthorized):
         panel.ws_service_details(native.hass, NS(user=resident), {"id": 1})
     resident.groups = [Group(name="No vehicle access", policy={})]
@@ -225,6 +232,8 @@ def test_duplicate_loaded_account_is_rejected_even_with_one_readable_entity(nati
     }.get(ident)
     assert panel.vehicle_list(native.hass, user({native.model.entity_id})) == []
     with pytest.raises(ValueError):
-        panel.vehicle_trips(native.hass, user({native.trips.entity_id}), native.trips.entity_id)
+        panel.vehicle_trips(
+            native.hass, user({native.trips.entity_id}), native.trips.entity_id
+        )
     other.options["runtime_version"] = "v2"
     assert len(panel.vehicle_list(native.hass, user({native.model.entity_id}))) == 1
