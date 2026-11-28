@@ -52,7 +52,7 @@ Connected means a delivered or acknowledged unchanged dataset, not fresh vehicle
 
 Enable the optional V3 Development Workbench under **Advanced & experimental → Development Workbench** as an HA administrator. Open **Audi Engineering Dashboard**, select the account and vehicle. Ordinary HA use does not require the Workbench.
 
-- **Overview**: current findings, health and vehicle capture.
+- **Overview**: current findings, health and vehicle capture. Use **Download trip archive (JSON)** to export the selected vehicle's complete locally observed completed-trip archive (up to 10,000 records) in a single read-only snapshot, without an Audi request or Recorder history export. It contains private trip times, distances and consumption, not raw payloads, VIN or trip IDs; keep the file private. A zero-record archive is valid; it does not imply that the vehicle has never travelled.
 - **Capabilities**: compare source mappings, actual observations, supported actions and their HA entities.
 - **Configure & test**: inspect an individual API route, its parameters and evidence; explicitly test or activate reviewed mappings.
 - **API Log**: inspect bounded local request/response evidence and read-only scans.
