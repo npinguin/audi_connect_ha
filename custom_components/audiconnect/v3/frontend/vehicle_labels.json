@@ -684,7 +684,11 @@
     "Demande enregistrée comme en attente",
     "Anfrage als ausstehend erfasst"
   ],
-  "Central locking": ["Centrale vergrendeling", "Verrouillage central", "Zentralverriegelung"],
+  "Central locking": [
+    "Centrale vergrendeling",
+    "Verrouillage central",
+    "Zentralverriegelung"
+  ],
   "Inspection": ["Inspectie", "Inspection", "Inspektion"],
   "Oil change": ["Olieverversing", "Vidange", "Ölwechsel"],
   "Powertrain": ["Aandrijflijn", "Motorisation", "Antrieb"]

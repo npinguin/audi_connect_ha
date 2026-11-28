@@ -30,45 +30,60 @@ const TAB_LABEL = {
 // Presentation groups describe user journeys, not runtime data ownership.
 const JOURNEY_GROUPS = {
   Climate: [
-    ["Cabin climate", [
-      "climate.climatisation",
-      "sensor.climatisation_state",
-      "sensor.outdoor_temperature",
-      "sensor.next_climatisation_timer_local",
-      "sensor.remaining_climatisation_time",
-    ]],
+    [
+      "Cabin climate",
+      [
+        "climate.climatisation",
+        "sensor.climatisation_state",
+        "sensor.outdoor_temperature",
+        "sensor.next_climatisation_timer_local",
+        "sensor.remaining_climatisation_time",
+      ],
+    ],
   ],
   "Access & Security": [["Central locking", ["lock.lock"]]],
   Location: [
-    ["Last reported parking position", [
-      "sensor.parked_in",
-      "sensor.parking_address",
-      "sensor.park_time",
-      "sensor.position_last_updated",
-      "device_tracker.position",
-    ]],
+    [
+      "Last reported parking position",
+      [
+        "sensor.parked_in",
+        "sensor.parking_address",
+        "sensor.park_time",
+        "sensor.position_last_updated",
+        "device_tracker.position",
+      ],
+    ],
   ],
   "Trips & Consumption": [
-    ["Last trip", [
-      "sensor.last_trip_distance",
-      "sensor.last_trip_duration",
-      "sensor.last_trip_average_fuel_consumption",
-      "sensor.last_trip_average_electric_consumption",
-      "sensor.last_trip_fuel_consumption",
-      "sensor.last_trip_electric_consumption",
-    ]],
+    [
+      "Last trip",
+      [
+        "sensor.last_trip_distance",
+        "sensor.last_trip_duration",
+        "sensor.last_trip_average_fuel_consumption",
+        "sensor.last_trip_average_electric_consumption",
+        "sensor.last_trip_fuel_consumption",
+        "sensor.last_trip_electric_consumption",
+      ],
+    ],
     ["Short-term statistics", /^sensor\.shortterm_trip_/],
     ["Long-term statistics", /^sensor\.longterm_trip_/],
   ],
   "Service & Health": [
     ["Maintenance", ["sensor.service_overview", "sensor.mileage"]],
-    ["Inspection", ["sensor.service_inspection_time", "sensor.service_inspection_distance"]],
+    [
+      "Inspection",
+      ["sensor.service_inspection_time", "sensor.service_inspection_distance"],
+    ],
     ["Oil change", ["sensor.oil_change_time", "sensor.oil_change_distance"]],
     ["Service contact", ["sensor.local_dealer"]],
   ],
   "Vehicle & Documents": [
     ["Vehicle identity", ["sensor.model", "sensor.car_type", "sensor.mileage"]],
-    ["Powertrain", ["sensor.primary_engine_type", "sensor.secondary_engine_type"]],
+    [
+      "Powertrain",
+      ["sensor.primary_engine_type", "sensor.secondary_engine_type"],
+    ],
   ],
 };
 const OVERVIEW = [
@@ -2721,13 +2736,16 @@ class AudiVehiclePanel extends HTMLElement {
       const context = this.current() ? this.selected + ":" + this.tab : "";
       const disclosures = new Map(
         this._disclosureContext === context
-          ? [...(root.querySelectorAll?.("details[data-disclosure]") || [])]
-              .map((detail) => [detail.dataset.disclosure, detail.open])
+          ? [
+              ...(root.querySelectorAll?.("details[data-disclosure]") || []),
+            ].map((detail) => [detail.dataset.disclosure, detail.open])
           : [],
       );
       this._disclosureContext = context;
       root.innerHTML = html;
-      for (const detail of root.querySelectorAll?.("details[data-disclosure]") || [])
+      for (const detail of root.querySelectorAll?.(
+        "details[data-disclosure]",
+      ) || [])
         if (disclosures.has(detail.dataset.disclosure))
           detail.open = disclosures.get(detail.dataset.disclosure);
       this._renderedHTML = html;
