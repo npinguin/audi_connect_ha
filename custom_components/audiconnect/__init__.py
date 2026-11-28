@@ -179,6 +179,15 @@ class AudiRuntimeData:
     data_snapshot: dict[str, Any] = field(default_factory=dict)
 
 
+def _device_entry_ids(device: DeviceEntry) -> set[str]:
+    """Use single-entry device ownership on current HA, legacy sets on older HA."""
+    try:
+        owner = device.config_entry_id
+    except AttributeError:
+        return set(device.config_entries)
+    return {owner} if isinstance(owner, str) and owner else set()
+
+
 def _resolve_service_call(
     hass: HomeAssistant, service: ServiceCall
 ) -> tuple[str, AudiAccount | V3Engine]:
@@ -202,10 +211,11 @@ def _resolve_service_call(
         )
     vin = next(iter(vins))
 
+    device_owners = _device_entry_ids(device)
     owners = [
         entry
         for entry in hass.config_entries.async_entries(DOMAIN)
-        if entry.entry_id in device.config_entries
+        if entry.entry_id in device_owners
     ]
     if len(owners) != 1:
         raise HomeAssistantError(
@@ -459,7 +469,7 @@ def _async_cleanup_orphaned_devices(
         if (
             device_vin is not None
             and device_vin.lower() not in active_vins
-            and device_entry.config_entries == {config_entry.entry_id}
+            and _device_entry_ids(device_entry) == {config_entry.entry_id}
         ):
             _LOGGER.info(
                 "Removing orphaned device %s (VIN no longer active)",

@@ -12,6 +12,7 @@ from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
+from .. import _device_entry_ids
 from ..const import DOMAIN
 from ..local_extensions import get_local_dealer, update_local_dealer_options
 from .engine import V3Engine
@@ -59,14 +60,13 @@ def _scoped_vehicle(hass, registered):
     if vehicle is None or not vehicle.inventory_present:
         return None
     device = dr.async_get(hass).async_get(registered.device_id)
-    if (
-        device is None
-        or (DOMAIN, vin) not in device.identifiers
-        or entry.entry_id not in device.config_entries
-    ):
+    if device is None or (DOMAIN, vin) not in device.identifiers:
         return None
-    # A shared device must not resolve through two loaded Audi accounts.
-    for other_id in device.config_entries - {entry.entry_id}:
+    owners = _device_entry_ids(device)
+    if entry.entry_id not in owners:
+        return None
+    # A legacy shared device must not resolve through two loaded Audi accounts.
+    for other_id in owners - {entry.entry_id}:
         other = _loaded_engine(hass.config_entries.async_get_entry(other_id))
         if (
             other is not None
