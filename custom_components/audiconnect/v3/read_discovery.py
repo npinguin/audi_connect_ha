@@ -419,9 +419,7 @@ def enrollment_deferred(profile, now=None):
     import time
 
     current = time.time() if now is None else now
-    deadline = getattr(profile, "native_read_retry_at", {}).get(
-        "cariad_enrollment", 0
-    )
+    deadline = getattr(profile, "native_read_retry_at", {}).get("cariad_enrollment", 0)
     return current < deadline <= current + ENROLLMENT_BACKOFF_SECONDS
 
 

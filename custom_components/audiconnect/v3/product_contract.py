@@ -196,7 +196,8 @@ def projection_reading(vehicle, attribute, *, registry=None, now=None):
         # range is also the total. Do not sum or substitute hybrid ranges.
         if powertrain_identity(vehicle)["value"] == "combustion":
             roles = [
-                slot for slot in ("primary", "secondary")
+                slot
+                for slot in ("primary", "secondary")
                 if engine_role(vehicle, slot) == "fuel"
             ]
             if len(roles) == 1 and all(

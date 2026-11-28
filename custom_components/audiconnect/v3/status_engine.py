@@ -1221,9 +1221,7 @@ class StatusEngine:
                     self._api_record(
                         profile, operation, family, "GET", response, car.vin
                     )
-                if family == "cariad" and observe_enrollment_refusal(
-                    profile, response
-                ):
+                if family == "cariad" and observe_enrollment_refusal(profile, response):
                     continue
                 for ident, route, mappings in selected:
                     self.record_attribute_response(
