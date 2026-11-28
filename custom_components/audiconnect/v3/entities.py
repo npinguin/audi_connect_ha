@@ -587,7 +587,10 @@ class V3HealthSensor(V3BaseEntity, SensorEntity):
                     "retry_at",
                     "next_poll_at",
                     "rate_limit_streak",
+                    "portal_file_created",
+                    "newer_empty_portal_files",
                 )
+                if key in data
             }
         data = self._health()
         attrs = {
