@@ -1907,3 +1907,40 @@ async def test_portal_migration_data_reads_use_new_host_and_refuse_redirect():
         headers=None,
         allow_redirects=False,
     )
+
+
+def test_portal_soc_is_not_latched_or_released_by_other_fields():
+    now = datetime.now(UTC)
+    car = V3Vehicle(VIN, "Audi", "Q8", "q8", "BE")
+    profile = DevelopmentProfile(
+        CapabilityRegistry.from_json_file(catalog_path()), car.context
+    )
+    earlier = (now - timedelta(hours=1)).isoformat()
+    primary = {
+        "key": "ae0294b4-1286-3e98-a818-1485b8d88430",
+        "dataFieldName": "state_of_charge",
+        "value": "55",
+        "timestampUtc": earlier,
+    }
+    observe_data_act(
+        car, profile, {"vin": VIN, "Data": [primary]}, now, now.isoformat()
+    )
+    assert car.readings["stateOfCharge"]["value"] == 55
+    rejected_mileage = {
+        "key": "41c0805c-43e5-313e-9dfb-356cb8d20f7c",
+        "dataFieldName": "mileage",
+        "value": "-1",
+        "timestampUtc": now.isoformat(),
+    }
+    observe_data_act(
+        car, profile, {"vin": VIN, "Data": [rejected_mileage]}, now, now.isoformat()
+    )
+    assert car.readings["stateOfCharge"]["captured"] == earlier
+    payload = {
+        "vin": VIN,
+        "Data": [sample("74", now.isoformat()), primary, rejected_mileage],
+    }
+    assert observe_data_act(car, profile, payload, now, now.isoformat())
+    row = car.readings["stateOfCharge"]
+    assert row["value"] == 74 and row["captured"] == now.isoformat()
+    assert row["path"] == SOC

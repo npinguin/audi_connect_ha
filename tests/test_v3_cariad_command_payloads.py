@@ -418,3 +418,12 @@ def test_null_optional_fahrenheit_does_not_block_celsius_update():
         "windowHeatingEnabled": False,
     }
     obj.transport.request.assert_awaited_once()
+
+
+def test_missing_ppe_climate_settings_never_invent_a_parameterized_payload():
+    # Normal start already has a reviewed bodyless operation. A temperature
+    # bearing start must not substitute it after an incomplete settings read.
+    obj = engine({"climatisation": {"climatisationSettings": {"value": {}}}})
+    with pytest.raises(ValueError, match="settings unavailable"):
+        asyncio.run(build(obj, car(), "climate_start_settings", {"temp_c": 22}))
+    assert obj.transport.request.await_count == 1
