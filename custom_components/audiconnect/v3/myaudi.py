@@ -119,7 +119,9 @@ class MyAudiPortal:
         detail = f"{self._stage} / {reason}"
         if self._http_status is not None:
             detail += f" / HTTP {self._http_status}"
-        return MyAudiUnavailable("myAudi connection could not be verified", diagnostic=detail)
+        return MyAudiUnavailable(
+            "myAudi connection could not be verified", diagnostic=detail
+        )
 
     async def _login_request(self, method, url, data=None, referer=None):
         for _ in range(24):
@@ -141,7 +143,11 @@ class MyAudiPortal:
                 or not parsed.path.startswith("/signin-service/v1/")
             ):
                 raise self._failure("unexpected_credential_destination")
-            headers = {}
+            # Standard HTTP content negotiation, not a browser identity claim.
+            headers = {
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language": "nl-BE,nl;q=0.9,en;q=0.8",
+            }
             if method == "POST":
                 headers["Origin"] = "https://" + IDENTITY_HOST
                 if referer:
@@ -188,7 +194,11 @@ class MyAudiPortal:
         self.quota.authorize(datetime.now(UTC))
         async with self.session.get(
             ORIGIN + PREFIX + "/myaudi/authenticated",
-            headers={"x-csrf-token": csrf},
+            headers={
+                "x-csrf-token": csrf,
+                "Accept": "*/*",
+                "Accept-Language": "nl-BE",
+            },
             allow_redirects=False,
         ) as response:
             self._http_status = response.status
@@ -242,7 +252,11 @@ class MyAudiPortal:
         csrf = self._csrf()
         if not csrf:
             raise MyAudiUnavailable("myAudi session unavailable")
-        headers = {"x-csrf-token": csrf, "Accept": "application/json"}
+        headers = {
+            "x-csrf-token": csrf,
+            "Accept": "application/json",
+            "Accept-Language": "nl-BE",
+        }
         if body is not None:
             headers["Origin"] = ORIGIN
         self.quota.authorize(datetime.now(UTC))

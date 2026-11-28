@@ -228,6 +228,10 @@ async def test_portal_normal_login_uses_provider_forms_and_csrf():
     assert password_posts[0][1] == "identity.vwgroup.io"
     assert calls[-2][3]["headers"]["x-csrf-token"] == "synthetic-session-csrf"
     assert calls[-1][3]["headers"]["x-csrf-token"] == "synthetic-session-csrf"
+    assert calls[0][3]["headers"]["Accept"].startswith("text/html")
+    assert calls[0][3]["headers"]["Accept-Language"].startswith("nl-BE")
+    assert calls[-1][3]["headers"]["Accept-Language"] == "nl-BE"
+    assert all("Sec-Fetch-Site" not in call[3]["headers"] for call in calls)
 
 
 def test_dossier_preserves_observed_capability_status_lists():

@@ -1302,7 +1302,8 @@ class OptionsFlowHandler(OptionsFlow):
         )
         if not vins:
             raise MyAudiUnavailable(
-                "No native vehicle available", diagnostic="vehicle_match / no_native_vehicle"
+                "No native vehicle available",
+                diagnostic="vehicle_match / no_native_vehicle",
             )
         async with ClientSession(cookie_jar=CookieJar()) as session:
             await MyAudiPortal(session, email, password).connect(vins)
