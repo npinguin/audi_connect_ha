@@ -923,5 +923,10 @@
     "Startdatum moet vóór einddatum liggen.",
     "La date de début doit précéder la date de fin.",
     "Das Startdatum muss vor dem Enddatum liegen."
+  ],
+  "Connection lost": [
+    "Verbinding verbroken",
+    "Connexion perdue",
+    "Verbindung unterbrochen"
   ]
 }

@@ -300,6 +300,15 @@ class AudiVehiclePanel extends HTMLElement {
   set hass(hass) {
     const before = this._hass;
     this._hass = hass;
+    if (hass.connected === false) {
+      if (before?.connected !== false) {
+        this.scopeVersion++;
+        this.revalidating = true;
+        this.reloadPending = this.loading;
+        this.render();
+      }
+      return;
+    }
     if (
       hass.language !== before?.language &&
       typeof hass.loadBackendTranslation === "function"
@@ -348,8 +357,7 @@ class AudiVehiclePanel extends HTMLElement {
       before.language !== hass.language ||
       rows.some((r) => before.states[r.entity_id] !== hass.states[r.entity_id])
     ) {
-      const active = this.shadowRoot.activeElement?.dataset;
-      if (!active?.editEntity && !active?.serviceField) this.render();
+      this.render();
     }
   }
   tr(label) {
@@ -421,14 +429,14 @@ class AudiVehiclePanel extends HTMLElement {
     return this.current()?.entities.find((r) => r.key === key);
   }
   async load() {
-    if (!this._hass || this.loading) return;
+    if (!this._hass || this._hass.connected === false || this.loading) return;
     this.loading = true;
     this.render();
     try {
       const result = await this._hass.callWS({
         type: "audiconnect/vehicle/list",
       });
-      if (this.reloadPending) return;
+      if (this.reloadPending || this._hass.connected === false) return;
       const previous = this.vehicles.find((v) => v.device_id === this.selected);
       this.vehicles = result.vehicles || [];
       this.labels = result.labels || this.labels;
@@ -480,11 +488,11 @@ class AudiVehiclePanel extends HTMLElement {
     } finally {
       this.loaded = true;
       this.loading = false;
-      if (!this.reloadPending) this.revalidating = false;
+      if (!this.reloadPending && this._hass?.connected !== false) this.revalidating = false;
       this.render();
       if (this.reloadPending) {
         this.reloadPending = false;
-        if (this.isConnected !== false) void this.load();
+        if (this.isConnected !== false && this._hass?.connected !== false) void this.load();
         else this.loaded = false;
       } else if (
         this.tab === "Trips & Consumption" &&
@@ -498,6 +506,7 @@ class AudiVehiclePanel extends HTMLElement {
     return (
       row.control &&
       !this.loading &&
+      this._hass?.connected !== false &&
       this.current()?.entities.some(
         (current) =>
           current.entity_id === row.entity_id &&
@@ -518,7 +527,7 @@ class AudiVehiclePanel extends HTMLElement {
       (candidate) => candidate.service === service,
     );
     const confirmation = this.tr("Send {action} to {vehicle} ({control})?")
-      .replace("{action}", this.tr(action?.label || title(service)))
+      .replace("{action}", action?.label === row.name ? this.entityLabel(row) : this.tr(action?.label || title(service)))
       .replace("{vehicle}", this.current().name)
       .replace("{control}", this.entityLabel(row));
     if (!window.confirm(confirmation)) return;
@@ -882,7 +891,7 @@ class AudiVehiclePanel extends HTMLElement {
       (this.loading || this.busy.has(row.entity_id) ? "disabled" : "") +
       ">" +
       (icon ? '<ha-icon icon="' + esc(icon) + '"></ha-icon>' : "") +
-      esc(this.tr(action.label)) +
+      esc(action.label === row.name ? this.entityLabel(row) : this.tr(action.label)) +
       "</button>"
     );
   }
@@ -1122,7 +1131,7 @@ class AudiVehiclePanel extends HTMLElement {
               '" ' +
               (o === value ? "selected" : "") +
               ">" +
-              esc(this.tr(title(o))) +
+              esc(this._hass?.formatEntityState?.({...s,state:o}) || this.tr(title(o))) +
               "</option>",
           )
           .join("") +
@@ -1210,7 +1219,7 @@ class AudiVehiclePanel extends HTMLElement {
         ? ["next_appointment_local", "warranty_expiry_local"]
             .filter((k) => a[k])
             .map(
-              (k) => "<small>" + esc(title(k)) + ": " + esc(a[k]) + "</small>",
+              (k) => "<small>" + esc(this.tr(k === "next_appointment_local" ? "Next appointment" : "Warranty expiry")) + ": " + esc(a[k]) + "</small>",
             )
             .join("")
         : "") +
@@ -1528,7 +1537,7 @@ class AudiVehiclePanel extends HTMLElement {
       " · " +
       "" +
       esc(
-        this.qualityLabel({ state: "reported", attributes: envelope }) ||
+        this.observationLabel({ state: "reported", attributes: envelope }) ||
           this.tr("Capture time unknown"),
       ) +
       "</p>" +
@@ -2290,7 +2299,7 @@ class AudiVehiclePanel extends HTMLElement {
         "<section><h2>" +
         esc(
           this.tr(
-            this.loading ? "Loading vehicles…" : "No accessible Audi vehicles",
+            this._hass?.connected === false ? "Connection lost" : this.loading ? "Loading vehicles…" : "No accessible Audi vehicles",
           ),
         ) +
         ("</h2><p>" +
@@ -2300,7 +2309,7 @@ class AudiVehiclePanel extends HTMLElement {
             ),
           ) +
           "</p></section>");
-    this.shadowRoot.innerHTML =
+    const html =
       "<style>" +
       ":host{display:block;color:var(--primary-text-color);background:var(--primary-background-color);min-height:100%;font-family:var(--paper-font-body1_-_font-family,inherit)}" +
       "*{box-sizing:border-box}main{max-width:1240px;margin:auto;padding:clamp(12px,3vw,32px)}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}header strong{font-size:1.35rem;margin-right:auto}select,button,a,input{font:inherit}button,select,a,input{min-height:42px;border:1px solid var(--divider-color);border-radius:10px;padding:9px 13px;color:var(--primary-text-color);background:var(--card-background-color);cursor:pointer}a{display:inline-flex;align-items:center;text-decoration:none}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--primary-color)}button:disabled{opacity:.5;cursor:default}" +
@@ -2328,6 +2337,31 @@ class AudiVehiclePanel extends HTMLElement {
         : "") +
       body +
       "</main>";
+    this.updateView(html);
+  }
+  updateView(html) {
+    // Avoid replacing unchanged markup and preserve focus through actual state updates.
+    const root = this.shadowRoot;
+    if (html !== this._renderedHTML) {
+      const active = root.activeElement;
+      const key = active && this.current() ? [active.tagName, active.id, JSON.stringify(active.dataset)] : null;
+      const selection = active?.selectionStart == null ? null : [active.selectionStart,active.selectionEnd];
+      const navScroll = root.querySelector?.("nav")?.scrollLeft || 0;
+      root.innerHTML = html;
+      this._renderedHTML = html;
+      const nav = root.querySelector?.("nav");
+      if (nav) nav.scrollLeft = navScroll;
+      if (key) {
+        const next = [...(root.querySelectorAll?.("button,input,select,a") || [])].find(el =>
+          el.tagName===key[0] && el.id===key[1] && JSON.stringify(el.dataset)===key[2] && !el.disabled);
+        if (next && (key[1] || key[2] !== "{}")) {
+          next.focus({preventScroll:true});
+          if (selection && next.setSelectionRange) {
+            try { next.setSelectionRange(...selection); } catch { /* unsupported input type */ }
+          }
+        }
+      }
+    }
     if (this.tab === "Location") void this.mountMap();
   }
 }

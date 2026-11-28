@@ -165,8 +165,13 @@ function browserJourney() {
     assert(calls.length === start, "Navigation must not dispatch");
     const input = root.querySelector("input[data-edit-entity='number.target']");
     assert(input, "Charge limit editor");
+    input.focus();
     input.value = "90";
     input.dispatchEvent(new Event("input", { bubbles: true }));
+    panel.hass = {...hass, states:{...hass.states,"sensor.charge_state":read("charging",{vehicle_freshness:"fresh"})}};
+    assert(root.activeElement?.dataset.editEntity === "number.target", "Focus survives relevant HA update");
+    assert(root.activeElement.value === "90", "Draft survives relevant HA update");
+    assert(root.textContent.includes("charging"), "New status visible while editing");
     root
       .querySelector("button[data-entity='number.target'][data-save]")
       .click();
@@ -213,6 +218,13 @@ function browserJourney() {
       "Distance, electric and fuel charts",
     );
     assert(root.textContent.includes("0 kWh"), "Recorded zero preserved");
+    const from = root.querySelector("input[data-trip-date='start_date']");
+    from.value="2026-11-01";
+    from.dispatchEvent(new Event("input",{bubbles:true}));
+    root.querySelector("button[data-trips='0']").click();
+    await tick();
+    assert(calls.at(-1).start_date === "2026-11-01","Trip filter uses scoped archive");
+    assert(root.querySelector("button[data-export='csv']"),"CSV export available");
     tab("Service & Health");
     assert(root.textContent.includes("Test city"), "Local service contact");
     root.querySelector("button[data-service-edit]").click();

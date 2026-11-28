@@ -685,3 +685,17 @@ test("period query scopes archive and exports preserve zero, missing and fixed C
   await panel.trips();
   assert.equal(calls.length,1);
 });
+
+
+test("offline scope immediately hides state and rejects command and restores only after revalidation",async()=>{
+  const {panel,calls}=fixture();
+  panel.hass={...panel._hass,connected:false};
+  assert.equal(panel.current(),undefined);
+  assert.match(panel.shadowRoot.innerHTML,/Connection lost/);
+  await panel.run(lock,"unlock");
+  assert.equal(calls.length,0);
+  panel.hass={...panel._hass,connected:true};
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(panel.current());
+  assert.equal(calls.length,1);
+});
