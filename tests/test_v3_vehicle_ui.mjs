@@ -220,3 +220,37 @@ test("service edits call the scoped local settings API only for admin", async ()
   assert.equal(calls[1].updates.dealer_name, "New dealer");
   assert.match(panel.message, /saved in Home Assistant/);
 });
+
+
+test("charging and climate timers consume the native structured item envelope, not a guessed array", () => {
+  const {panel} = fixture();
+  panel.current().entities.push({key:"sensor.charging_timer_enabled_count",entity_id:"sensor.timers",name:"Timers",control:false});
+  panel._hass.states["sensor.timers"]={state:"1",attributes:{charging_timers:{
+    data:{items:[{enabled:true,target_time_local:"07:30"}],received_count:1,normalized_count:1},vehicle_freshness:"stale_last_known"
+  }}};
+  panel.tab="Charging";
+  panel.render();
+  assert.match(panel.shadowRoot.innerHTML,/07:30/);
+  assert.match(panel.shadowRoot.innerHTML,/Read-only vehicle schedule/);
+  assert.match(panel.shadowRoot.innerHTML,/Last known/);
+});
+test("fuel-only car does not advertise charging from a generic range sensor", () => {
+  const {panel} = fixture();
+  panel.current().entities = [model,{key:"sensor.range",entity_id:"sensor.range",name:"Range",control:false}];
+  panel._hass.states["sensor.range"]={state:"500",attributes:{unit_of_measurement:"km"}};
+  panel.render();
+  assert.doesNotMatch(panel.shadowRoot.innerHTML,/data-tab="Charging"/);
+  assert.match(panel.shadowRoot.innerHTML,/500 km/);
+});
+test("reported tyre evidence and connected service expiration are surfaced without false clearance", () => {
+  const {panel}=fixture();
+  panel.current().entities.push({key:"sensor.service_overview",entity_id:"sensor.service",name:"Service",control:false});
+  panel._hass.states["sensor.service"]={state:"unknown",attributes:{health_warning_evidence:{
+    data:{tyre_warning_reported:true,warnings:{items:[{text:"Check tyre pressure"}]},campaigns:{items:[]}}
+  }}};
+  assert.match(panel.healthHTML(),/Tyre warning reported/);
+  panel._hass.states["sensor.model"].attributes.connected_services={data:{items:[{id:"connect",expiration_date:"2027-11-01"}]}};
+  assert.match(panel.ownershipHTML(),/2027-11-01/);
+  panel._hass.states["sensor.service"].attributes.health_warning_evidence.data={};
+  assert.match(panel.healthHTML(),/does not establish/);
+});
