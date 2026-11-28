@@ -740,3 +740,26 @@ test("climate alias fills only missing native direction",()=>{
   assert.equal(choices[0].row.entity_id,climate.entity_id);
   assert.equal(choices[1].row.entity_id,alias.entity_id);
 });
+
+
+test("offline user switch cannot restore another user's private drafts", async () => {
+  const {panel}=fixture();
+  panel.drafts.set(target.entity_id,"95");
+  panel.tripPeriod={start_date:"2026-11-01"};
+  panel.hass={...panel._hass,connected:false};
+  panel.hass={...panel._hass,user:{id:"different",is_admin:false}};
+  assert.equal(panel.drafts.size,0);
+  assert.equal(Object.keys(panel.tripPeriod).length,0);
+  assert.equal(panel.vehicles.length,0);
+});
+
+test("archive pagination back to first page uses applied period not pending edits",async()=>{
+  const {panel,calls}=fixture();
+  panel.current().entities.push({key:"sensor.trip_history",entity_id:"sensor.archive",name:"Archive",control:false});
+  panel.archive={total:60,offset:25,start_date:"2026-11-01",end_date:"2026-12-01",trips:[]};
+  panel.tripPeriod={start_date:"2026-10-01"};
+  panel._hass.callWS=async msg=>{calls.push(msg);return {total:60,offset:msg.offset,start_date:msg.start_date,end_date:msg.end_date,trips:[]};};
+  await panel.trips(0,false,false,true);
+  assert.equal(calls[0].start_date,"2026-11-01");
+  assert.equal(calls[0].end_date,"2026-12-01");
+});

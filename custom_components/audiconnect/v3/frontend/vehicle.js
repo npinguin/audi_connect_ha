@@ -265,6 +265,8 @@ class AudiVehiclePanel extends HTMLElement {
       if (event.target.dataset.editEntity) {
         this.drafts.set(event.target.dataset.editEntity, event.target.value);
       }
+      if (event.target.dataset.tripDate)
+        this.tripPeriod[event.target.dataset.tripDate] = event.target.value;
       if (event.target.id === "vehicle-select") {
         this.selected = event.target.value;
         this.resetVehicleView();
@@ -302,9 +304,16 @@ class AudiVehiclePanel extends HTMLElement {
   set hass(hass) {
     const before = this._hass;
     this._hass = hass;
+    const userChanged =
+      before &&
+      (before.user?.id !== hass.user?.id ||
+        before.user?.is_admin !== hass.user?.is_admin);
     if (hass.connected === false) {
-      if (before?.connected !== false) {
-        this.scopeVersion++;
+      if (before?.connected !== false || userChanged) {
+        if (userChanged) {
+          this.resetVehicleView();
+          this.vehicles = [];
+        } else this.scopeVersion++;
         this.revalidating = true;
         this.reloadPending = this.loading;
         this.render();
@@ -325,10 +334,6 @@ class AudiVehiclePanel extends HTMLElement {
       return;
     }
     const rows = this.current()?.entities || [];
-    const userChanged =
-      before &&
-      (before.user?.id !== hass.user?.id ||
-        before.user?.is_admin !== hass.user?.is_admin);
     const registryChanged =
       before &&
       (before.entities !== hass.entities ||
