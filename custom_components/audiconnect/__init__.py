@@ -57,7 +57,7 @@ from .const import (
     uses_auth0,
 )
 from .coordinator import AudiDataUpdateCoordinator
-from .local_extensions import DEALER_FIELDS, update_local_dealer_options
+from .local_extensions import CONF_LOCAL_DEALERS, DEALER_FIELDS, update_local_dealer_options
 from .v3.coordinator_clean import NativeStatusUnavailable, V3CleanCoordinator
 from .v3.engine import V3Engine
 from .v3.service_commands import execute as v3_execute_action
@@ -272,6 +272,19 @@ async def _async_update_listener(
     ):
         # Only the refresh token rotated; nothing the running setup depends on.
         return
+    if runtime_data is not None and runtime_data.v3 is not None:
+        current = dict(config_entry.options)
+        previous = runtime_data.options_snapshot
+        if (
+            runtime_data.data_snapshot == _reloadable_data(config_entry)
+            and {k: v for k, v in previous.items() if k != CONF_LOCAL_DEALERS}
+            == {k: v for k, v in current.items() if k != CONF_LOCAL_DEALERS}
+        ):
+            # Local service entities read the live entry options. Refresh only
+            # their existing coordinator projection; do not tear down OEM auth.
+            runtime_data.options_snapshot = current
+            runtime_data.coordinator.async_update_listeners()
+            return
     await hass.config_entries.async_reload(config_entry.entry_id)
 
 
@@ -560,9 +573,17 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
             await hass.config_entries.async_forward_entry_setups(
                 config_entry, config_entry.runtime_data.loaded_platforms
             )
-            await async_setup_vehicle_dashboard(hass)
+            # Presentation is optional to the native integration lifecycle.
+            # Keep cancellation and native setup failures visible.
+            try:
+                await async_setup_vehicle_dashboard(hass)
+            except Exception:
+                _LOGGER.warning("Audi Connect vehicle panel unavailable")
             if config_entry.options.get("v3_development_workbench", False):
-                await async_setup_dashboard(hass)
+                try:
+                    await async_setup_dashboard(hass)
+                except Exception:
+                    _LOGGER.warning("Audi Connect engineering panel unavailable")
         else:
             from .v3.registry_lifecycle import async_apply_v3_entity_visibility
 
