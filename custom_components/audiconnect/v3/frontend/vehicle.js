@@ -225,6 +225,56 @@ function actionsFor(row, state) {
     ].filter(Boolean);
   return [];
 }
+const PANEL_STYLE = `
+:host{display:block;color:var(--primary-text-color);background:var(--primary-background-color);min-height:100%;font-family:var(--paper-font-body1_-_font-family,inherit)}
+*{box-sizing:border-box}
+main{max-width:1240px;margin:auto;padding:clamp(12px,3vw,32px)}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+header strong{font-size:1.35rem}
+button,select,a,input{font:inherit;min-height:42px;border:1px solid var(--divider-color);border-radius:10px;padding:9px 13px;color:var(--primary-text-color);background:var(--card-background-color)}
+button,select,a{cursor:pointer}a{display:inline-flex;align-items:center;text-decoration:none}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--primary-color);outline-offset:1px}
+button:disabled{opacity:.5;cursor:default}
+section{margin:12px 0 24px;min-width:0}h2{font-size:1.15rem;margin:0 0 12px}
+.muted,small,.label{color:var(--secondary-text-color)}.label{font-size:.86rem}
+.hero{display:grid;gap:12px;padding:18px;border:1px solid var(--divider-color);border-radius:20px;background:var(--card-background-color)}
+.hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}
+.hero-head>div{min-width:0}.hero-head h1{font-size:clamp(1.4rem,3vw,2rem);margin:4px 0;overflow-wrap:anywhere}
+.hero-head p{margin:5px 0;color:var(--secondary-text-color)}.hero-head select{max-width:45%;min-width:0}.hero-status{font-size:.9rem}
+.hero-footer{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;color:var(--secondary-text-color);gap:8px}.hero-footer button{border:0;padding:5px;min-height:36px}
+.vehicle-picture{border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--secondary-background-color);height:clamp(180px,34vw,300px)}
+.vehicle-picture img{width:100%;height:100%;object-fit:contain}
+nav{display:flex;gap:8px;overflow:auto;padding:0 0 14px;scrollbar-width:thin}
+nav button{white-space:nowrap;flex:0 0 auto;font-weight:600;border:0;border-radius:24px;background:transparent}
+nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--primary-background-color)}
+.settings-button{border:0;background:transparent}
+.overview-layout{display:grid;gap:18px}.overview-layout>div{min-width:0}
+.energy-grid,.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.energy-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}
+.energy,.status-card,.tile{background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:16px;padding:16px;min-width:0;overflow-wrap:anywhere}
+.energy,.tile{display:flex;flex-direction:column;gap:9px}.energy strong{font-size:1.8rem}.energy ha-icon{--mdc-icon-size:18px}
+.tile{min-height:110px}.tile strong{font-size:1.35rem}.glance .tile{min-height:96px}.tile button{font-size:.85rem}
+.status-row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--divider-color);border-radius:0;text-align:left;padding:11px 0;background:transparent}
+.status-row:last-child{border:0}.status-value{margin-left:auto;text-align:right;overflow-wrap:anywhere;min-width:0}.status-value small{display:block}
+.total-range{color:var(--secondary-text-color);font-size:.9rem}
+.shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px}
+.shortcuts button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:14px 8px;border:1px solid var(--divider-color);background:var(--card-background-color);overflow-wrap:anywhere}
+.shortcuts ha-icon{--mdc-icon-size:26px}
+.disclosure{width:100%;text-align:left}.action{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.editor{display:flex;gap:6px;align-items:center}.editor input,.editor select{min-width:0;width:100%}
+.meter{height:7px;background:var(--divider-color);border-radius:7px;overflow:hidden}.meter span{display:block;height:100%;background:var(--primary-color);border-radius:7px}
+.electric .meter span{background:#64c99b}.fuel .meter span{background:#7da7d9}
+.message{padding:12px;border-left:3px solid var(--primary-color);background:var(--card-background-color)}
+.table{overflow:auto}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--divider-color);text-align:left}
+.service-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}.service-form label{display:flex;flex-direction:column;gap:6px}.service-form input{width:100%;min-width:0}
+.trip-chart{display:grid;gap:9px;margin:20px 0}.trip-chart>div{display:grid;grid-template-columns:90px minmax(0,1fr) 70px;align-items:center;gap:8px}.trip-chart>div>span{text-align:right}.trip-chart h3{margin:4px 0;font-size:.95rem}
+#parking-map{margin:12px 0}.command-feedback{margin:10px 0}
+.climate-panel{text-align:center}.climate-panel svg{display:block;width:min(100%,260px);margin:0 auto}.climate-panel .actions,.climate-panel .editor{justify-content:center;margin:12px auto;max-width:360px}
+.charge-level{display:grid;gap:8px;margin:14px 0}.charge-level strong{font-size:2.4rem}.charge-panel .actions{margin-top:16px}
+.attention{font-weight:600;color:var(--warning-color,var(--primary-text-color))}
+@media(min-width:900px){.overview-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hero:has(.vehicle-picture){grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:center}.hero:has(.vehicle-picture) .hero-head{flex-direction:column}.hero:has(.vehicle-picture) .hero-head select{max-width:100%}.hero-footer{grid-column:1/-1}}
+@media(max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{padding:12px}.tile strong{font-size:1.12rem}.status-row .action{max-width:100%}.editor{flex-wrap:wrap}.editor button{width:100%}}
+`;
 class AudiVehiclePanel extends HTMLElement {
   constructor() {
     super();
@@ -2139,7 +2189,8 @@ class AudiVehiclePanel extends HTMLElement {
       const primary = this.ordered(rows, PRIMARY[this.tab] || []);
       const used = new Set(primary.map((row) => row.entity_id));
       if (this.tab === "Overview") {
-        body += this.energyCards() + this.homeActions() + this.statusRows() + this.refreshPanel();
+        body += '<div class="overview-layout"><div>' + this.energyCards() + this.homeActions() +
+          '</div><div>' + this.statusRows() + this.refreshPanel() + '</div></div>';
         used.clear();
         for (const row of rows)
           if (
@@ -2191,6 +2242,10 @@ class AudiVehiclePanel extends HTMLElement {
         }
         const access =
           this.tab === "Access & Security" ? this.accessStatus(rows) : null;
+        const specialized = new Set(
+          this.tab === "Location" ? ["device_tracker.position"] :
+          this.tab === "Service & Health" && this.dealerHTML() ? ["sensor.local_dealer"] : []
+        );
         const featured = primary.filter(
           (row) =>
             !(
@@ -2205,7 +2260,7 @@ class AudiVehiclePanel extends HTMLElement {
               ].includes(row.key)
             ) &&
             !(this.tab === "Climate" && row.key === "climate.climatisation") &&
-            !access?.used.has(row.entity_id),
+            !access?.used.has(row.entity_id) && !specialized.has(row.key),
         );
         body += this.section(
           this.tab === "Trips & Consumption" ? "Last trip" : "Current status",
@@ -2358,14 +2413,7 @@ class AudiVehiclePanel extends HTMLElement {
             ),
           ) +
           "</p></section>");
-    const html =
-      "<style>" +
-      ":host{display:block;color:var(--primary-text-color);background:var(--primary-background-color);min-height:100%;font-family:var(--paper-font-body1_-_font-family,inherit)}" +
-      "*{box-sizing:border-box}main{max-width:1240px;margin:auto;padding:clamp(12px,3vw,32px)}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}header strong{font-size:1.35rem;margin-right:auto}select,button,a,input{font:inherit}button,select,a,input{min-height:42px;border:1px solid var(--divider-color);border-radius:10px;padding:9px 13px;color:var(--primary-text-color);background:var(--card-background-color);cursor:pointer}a{display:inline-flex;align-items:center;text-decoration:none}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--primary-color)}button:disabled{opacity:.5;cursor:default}" +
-      ".hero{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:150px;border-radius:22px;padding:clamp(18px,4vw,36px);background:var(--card-background-color);border:1px solid var(--divider-color);overflow:hidden}.hero img{width:min(48%,500px);max-height:220px;object-fit:contain}.hero h1{margin:6px 0;font-size:clamp(1.6rem,4vw,2.8rem)}.eyebrow{letter-spacing:.15em;font-size:.75rem;color:var(--secondary-text-color)}.muted,small,.label{color:var(--secondary-text-color)}" +
-      "nav{display:flex;gap:8px;overflow:auto;padding:16px 0}nav button{white-space:nowrap;flex:1;font-weight:600}.subnav{padding:0 0 8px}.subnav button{flex:0 0 auto;font-weight:400}.shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}.shortcuts button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:14px 8px}.shortcuts ha-icon{--mdc-icon-size:26px}.disclosure{width:100%;text-align:left}.glance .tile{min-height:110px}.quickbar{display:flex;gap:8px;flex-wrap:wrap}.quickbar button{flex:1 0 auto;min-width:110px}.glance .tile:not(:has(.action)):not(:has(.editor)){min-height:96px}.quick .tile{min-height:125px}nav button[aria-pressed=true],.action{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}section{margin:12px 0 24px}h2{font-size:1.15rem;margin:10px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}.tile{display:flex;flex-direction:column;gap:9px;min-height:140px;border:1px solid var(--divider-color);background:var(--card-background-color);border-radius:16px;padding:16px;overflow-wrap:anywhere}.tile strong{font-size:1.4rem;text-transform:none}.label{font-size:.86rem}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.tile button{font-size:.85rem}.editor{display:flex;gap:6px;align-items:center}.editor input,.editor select{min-width:0;width:100%}.meter{height:7px;background:var(--divider-color);border-radius:7px;overflow:hidden}.meter span{display:block;height:100%;background:var(--primary-color);border-radius:7px}.message{padding:12px;border-left:3px solid var(--primary-color);background:var(--card-background-color)}.table{overflow:auto}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--divider-color);text-align:left}" +
-      "@media(max-width:600px){.hero{flex-direction:column;align-items:flex-start;gap:4px}.hero img{width:100%;max-height:145px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{padding:12px}.tile strong{font-size:1.12rem}}" +
-      ".hero{display:block;padding:18px;border-radius:20px;min-height:0}.hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.hero-head h1{font-size:1.4rem}.hero-head p{margin:5px 0;color:var(--secondary-text-color)}.hero-head select{max-width:45%}.hero-status{font-size:.9rem}.hero-footer{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;color:var(--secondary-text-color);margin-top:10px;gap:8px}.hero-footer button{border:0;padding:5px;min-height:32px}.vehicle-picture{margin-top:12px;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--secondary-background-color);height:clamp(180px,36vw,360px)}.vehicle-picture img{width:100%;height:100%;max-height:none;object-fit:contain}.energy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px}.energy{background:var(--card-background-color);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}.energy strong{font-size:1.8rem}.energy ha-icon{--mdc-icon-size:18px}.electric .meter span{background:#64c99b}.fuel .meter span{background:#7da7d9}.status-card{background:var(--card-background-color);border-radius:16px;padding:16px}.status-row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--divider-color);border-radius:0;text-align:left;padding:11px 0;background:transparent}.status-row:last-child{border:0}.status-value{margin-left:auto;text-align:right}.status-value small{display:block}.total-range{color:var(--secondary-text-color);font-size:.9rem}.shortcuts button{background:var(--card-background-color);border:0}.shortcuts{grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}nav button{flex:0 0 auto;border:0;border-radius:24px;background:transparent}nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--primary-background-color)}.settings-button{border:0;background:transparent}.hero-head h1{overflow-wrap:anywhere}.service-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.service-form label{display:flex;flex-direction:column;gap:6px}.service-form input{width:100%}.trip-chart{display:grid;gap:9px;margin:16px 0}.trip-chart>div{display:grid;grid-template-columns:90px 1fr 70px;align-items:center;gap:8px}.trip-chart>div>span{text-align:right}#parking-map{margin:12px 0}.trip-chart h3{margin:4px 0;font-size:.95rem}.trip-chart{margin:20px 0}.command-feedback{margin:10px 0}.status-value{overflow-wrap:anywhere;min-width:0}.climate-panel{text-align:center}.climate-panel svg{display:block;width:min(100%,260px);margin:0 auto}.climate-panel .actions,.climate-panel .editor{justify-content:center;margin:12px auto;max-width:360px}.charge-level{display:grid;gap:8px;margin:14px 0}.charge-level strong{font-size:2.4rem}.charge-panel .actions{margin-top:16px}.attention{font-weight:600;color:var(--warning-color,var(--primary-text-color))}" +
+    const html = "<style>" + PANEL_STYLE +
       ('</style><main><header><div style="flex:1"><strong>Audi Connect</strong><div class="muted">' +
         esc(this.tr("My garage")) +
         "</div></div>") +

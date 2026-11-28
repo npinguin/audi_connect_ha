@@ -153,6 +153,10 @@ function browserJourney() {
       "Battery and fuel",
     );
     assert(root.querySelector(".shortcuts"), "Quick actions");
+    const layout = root.querySelector(".overview-layout");
+    assert(layout && getComputedStyle(layout).display === "grid", "Responsive overview grid");
+    const columns = getComputedStyle(layout).gridTemplateColumns.split(" ").length;
+    assert(columns === (window.innerWidth >= 900 ? 2 : 1), "Responsive overview columns");
     assert(root.querySelector("button[data-tab='Settings']"), "Settings gear");
     assert(overflow(), "Overview overflow");
     assert(
