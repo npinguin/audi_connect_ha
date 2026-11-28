@@ -75,10 +75,12 @@ jobs:
         run: pip install -r requirements-test.txt
       - name: Python regression tests
         run: pytest -q
-      - name: Workbench regression
+      - name: Workbench and consumer regression
         run: |
           node --check custom_components/audiconnect/v3/frontend/panel.js
-          node --test tests/test_v3_workbench_ui.mjs
+          node --check custom_components/audiconnect/v3/frontend/vehicle.js
+          node --test tests/test_v3_workbench_ui.mjs tests/test_v3_vehicle_ui.mjs
+          node --test tests/test_v3_vehicle_browser.mjs
       - name: Upstream pre-commit hooks
         run: |
           pip install pre-commit
