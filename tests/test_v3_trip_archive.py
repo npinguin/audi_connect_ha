@@ -284,15 +284,20 @@ def test_period_efficiency_uses_matched_distance_weighted_records_before_paging(
         },
     }
     assert page["metrics"]["totalElectricConsumption"]["sum"] == 29
-    assert trip_history_payload(rows, export=True, **period)["efficiency"] == page[
-        "efficiency"
-    ]
-    assert trip_history_payload(rows, offset=1, limit=1, **period)[
-        "efficiency"
-    ] == page["efficiency"]
-    assert trip_history_payload(rows, end_date="2026-11-02")["efficiency"][
-        "totalElectricConsumption"
-    ]["per_100_km"] == 0
+    assert (
+        trip_history_payload(rows, export=True, **period)["efficiency"]
+        == page["efficiency"]
+    )
+    assert (
+        trip_history_payload(rows, offset=1, limit=1, **period)["efficiency"]
+        == page["efficiency"]
+    )
+    assert (
+        trip_history_payload(rows, end_date="2026-11-02")["efficiency"][
+            "totalElectricConsumption"
+        ]["per_100_km"]
+        == 0
+    )
     assert trip_history_payload([], **period)["efficiency"]["totalFuelConsumption"] == {
         "per_100_km": None,
         "distance_km": 0,
