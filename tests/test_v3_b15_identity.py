@@ -188,7 +188,9 @@ def test_year_only_cache_requires_explicit_provenance(operation):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("already_loaded", [False, True])
-async def test_partial_native_inventory_persists_year_with_restored_model(already_loaded):
+async def test_partial_native_inventory_persists_year_with_restored_model(
+    already_loaded,
+):
     from unittest.mock import AsyncMock
 
     from custom_components.audiconnect.v3.development_profiles import DevelopmentProfile
