@@ -102,7 +102,10 @@ class TestVehicleTransport(unittest.IsolatedAsyncioTestCase):
             session.request.reset_mock()
             with self.assertRaises(ClientResponseError):
                 await AudiAPI(session).request(
-                    "PUT", "https://example.test" + path, data="{}", allow_redirects=True
+                    "PUT",
+                    "https://example.test" + path,
+                    data="{}",
+                    allow_redirects=True,
                 )
             session.request.assert_called_once()
             self.assertIs(session.request.call_args.kwargs["allow_redirects"], False)
