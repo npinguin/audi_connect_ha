@@ -1969,7 +1969,9 @@ def test_data_act_charge_mode_requires_known_preference(raw, expected):
     if expected is None:
         assert row["reason"] == "invalid_source_value"
         payload["Data"][0]["timestampUtc"] = None
-        assert "preferredChargeMode" not in data_act_observations(payload, now, registry)
+        assert "preferredChargeMode" not in data_act_observations(
+            payload, now, registry
+        )
 
 
 def test_unknown_dated_data_act_charge_mode_cannot_displace_native_preference():
@@ -2009,3 +2011,53 @@ def test_unknown_dated_data_act_charge_mode_cannot_displace_native_preference():
     assert car.readings[ident]["family"] == "cariad"
     assert car.family_readings[ident]["eu_data_act"]["status"] == "invalid_value"
     assert not profile.attribute_evidence and not profile.attribute_routes
+
+
+@pytest.mark.parametrize(
+    ("optional_value", "minutes_older", "expected"),
+    [(-15300, 0, True), (15300, 0, False), (-15300, 15, None)],
+)
+def test_maintenance_source_disagreement_is_evidence_not_conversion(
+    optional_value, minutes_older, expected
+):
+    from custom_components.audiconnect.v3.capability_status import diagnostic_telemetry
+
+    now = datetime.now(UTC)
+    car = V3Vehicle(VIN, "Audi", "Q8", "q8", "BE")
+    registry = CapabilityRegistry.from_json_file(catalog_path())
+    profile = DevelopmentProfile(registry, car.context)
+    ident = "MAINTENANCE_INTERVAL_DISTANCE_TO_INSPECTION"
+    assert record_observation(
+        car,
+        profile,
+        ident,
+        15300,
+        now.isoformat(),
+        now,
+        "vehicleHealthInspection.maintenanceStatus.value.inspectionDue_km",
+        "vehicleHealthInspection",
+        "cariad",
+        fresh=True,
+        operation="cariad.selectivestatus.batch",
+        persist_evidence=False,
+    )
+    payload = {
+        "vin": VIN,
+        "Data": [
+            {
+                "key": "ac86e00b-7fa1-3a59-b481-aa7cfc49b0d9",
+                "dataFieldName": "maintenance_interval_distance_until_inspection",
+                "value": optional_value,
+                "timestampUtc": (now - timedelta(minutes=minutes_older)).isoformat(),
+            }
+        ],
+    }
+    observe_data_act(car, profile, payload, now, now.isoformat())
+    before = dict(car.readings[ident])
+    telemetry = diagnostic_telemetry(car, registry)
+    row = next(item for item in telemetry["attributes"] if item["attribute"] == ident)
+    assert row["same_capture_disagreement"] is expected
+    assert row["selected_family"] == "cariad"
+    assert row["selected"]["value"] == 15300
+    assert car.family_readings[ident]["eu_data_act"]["value"] == optional_value
+    assert car.readings[ident] == before
