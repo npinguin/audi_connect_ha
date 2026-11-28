@@ -95,8 +95,9 @@ test("consumer tabs are capability-adaptive and navigation never dispatches", ()
   panel.render();
   assert.match(panel.shadowRoot.innerHTML, /Audi &lt;script&gt;/);
   assert.doesNotMatch(panel.shadowRoot.innerHTML, /data-tab="Climate"/);
-  assert.match(panel.shadowRoot.innerHTML, /data-page="Controls"/);
-  assert.match(panel.shadowRoot.innerHTML, /data-page="My Audi"/);
+  assert.match(panel.shadowRoot.innerHTML, /data-tab="Charging"/);
+  assert.match(panel.shadowRoot.innerHTML, /data-tab="Vehicle &amp; Documents"/);
+  assert.doesNotMatch(panel.shadowRoot.innerHTML, /data-page=/);
   assert.doesNotMatch(panel.shadowRoot.innerHTML, /Engineering Workbench/);
   panel.click({
     target: { closest: () => ({ dataset: { tab: "Charging" } }) },
@@ -129,19 +130,18 @@ test("inline configuration sends actual native number service and rejects out-of
   assert.equal(calls.length, 1);
 });
 
-test("home shortcuts and primary navigation reach function settings without requests", () => {
+test("direct vehicle tabs and overview actions reach settings without extra navigation or requests", () => {
   const { panel, calls } = fixture();
   panel.render();
-  assert.match(panel.shadowRoot.innerHTML, /Manage your Audi/);
-  panel.click({ target: { closest: () => ({ dataset: { page: "Controls" } }) } });
+  assert.match(panel.shadowRoot.innerHTML, /Quick actions/);
+  panel.click({ target: { closest: () => ({ dataset: { tab: "Charging" } }) } });
   assert.equal(panel.tab, "Charging");
   assert.match(panel.shadowRoot.innerHTML, /data-save/);
-  panel.click({ target: { closest: () => ({ dataset: { page: "My Audi" } }) } });
+  panel.click({ target: { closest: () => ({ dataset: { tab: "Vehicle & Documents" } }) } });
   assert.equal(panel.tab, "Vehicle & Documents");
-  assert.match(panel.shadowRoot.innerHTML, /Owner's Manual/);
+  assert.match(panel.shadowRoot.innerHTML, /Owner&#39;s Manual/);
   assert.equal(calls.length, 0);
 });
-
 test("climate has direct supported actions and native temperature configuration", async () => {
   const { panel, calls } = fixture();
   const climate = { key: "climate.climatisation", entity_id: "climate.audi", name: "Climate", control: true };
