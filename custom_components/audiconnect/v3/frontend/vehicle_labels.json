@@ -829,44 +829,44 @@
     "Plage de recharge préférée",
     "Bevorzugtes Ladefenster"
   ],
-  "mondays": [
-    "maandag",
-    "lundi",
-    "Montag"
-  ],
-  "tuesdays": [
-    "dinsdag",
-    "mardi",
-    "Dienstag"
-  ],
-  "wednesdays": [
-    "woensdag",
-    "mercredi",
-    "Mittwoch"
-  ],
-  "thursdays": [
-    "donderdag",
-    "jeudi",
-    "Donnerstag"
-  ],
-  "fridays": [
-    "vrijdag",
-    "vendredi",
-    "Freitag"
-  ],
-  "saturdays": [
-    "zaterdag",
-    "samedi",
-    "Samstag"
-  ],
-  "sundays": [
-    "zondag",
-    "dimanche",
-    "Sonntag"
-  ],
   "Integration status": [
     "Integratiestatus",
     "État de l’intégration",
     "Integrationsstatus"
+  ],
+  "Monday": [
+    "maandag",
+    "lundi",
+    "Montag"
+  ],
+  "Tuesday": [
+    "dinsdag",
+    "mardi",
+    "Dienstag"
+  ],
+  "Wednesday": [
+    "woensdag",
+    "mercredi",
+    "Mittwoch"
+  ],
+  "Thursday": [
+    "donderdag",
+    "jeudi",
+    "Donnerstag"
+  ],
+  "Friday": [
+    "vrijdag",
+    "vendredi",
+    "Freitag"
+  ],
+  "Saturday": [
+    "zaterdag",
+    "samedi",
+    "Samstag"
+  ],
+  "Sunday": [
+    "zondag",
+    "dimanche",
+    "Sonntag"
   ]
 }

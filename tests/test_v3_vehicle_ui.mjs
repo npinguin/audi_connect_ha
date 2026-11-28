@@ -376,7 +376,7 @@ test("stale UI rows cannot execute after native control permission changes", asy
   assert.equal(calls.length, 0);
 });
 
-test("registry change immediately drops the previous vehicle's archive and reloads native scope", async () => {
+test("registry change conceals prior data until native scope is checked and clears denied data", async () => {
   const { panel, calls } = fixture();
   panel.archive = { total: 1, trips: [{ mileage: 12 }] };
   panel.serviceDraft = { dealer_name: "Private" };
@@ -394,7 +394,8 @@ test("registry change immediately drops the previous vehicle's archive and reloa
   await panel.run(lock, "unlock");
   assert.equal(calls.length, 1);
   complete({ vehicles: [], labels: panelLabels });
-  await Promise.resolve();
+  // The panel executes in a separate VM realm; wait for its actual promise continuation.
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(panel.vehicles.length, 0);
   assert.equal(panel.archive, null);
   assert.equal(panel.serviceDraft, null);
@@ -544,7 +545,7 @@ test("reported timer variants from native alternate entities are visible without
   const html = panel.timersHTML();
   for (const value of [
     "08:00",
-    "monday, friday",
+    "Monday, Friday",
     "Climate on departure",
     "Preferred charging window",
     "01:00",
@@ -597,4 +598,19 @@ test("maintenance and native integration health expose actual reported quality",
   panel._hass.states["binary_sensor.problem"]={state:"on",attributes:{}};
   assert.match(panel.statusRows(),/Last known/);
   assert.match(panel.statusRows(),/Integration status/);
+});
+
+
+test("registry reconciliation keeps other authorized edits but discards revoked control", async () => {
+  const {panel}=fixture();
+  panel.drafts.set(target.entity_id,"90");
+  panel.drafts.set(lock.entity_id,"locked");
+  const changed={...panel.current(),entities:[{...lock,control:false},target,model]};
+  panel._hass.callWS=async()=>({vehicles:[changed],labels:panelLabels});
+  panel.hass={...panel._hass,entities:{}};
+  assert.equal(panel.current(),undefined);
+  await new Promise((resolve)=>setImmediate(resolve));
+  assert.equal(panel.current().device_id,"device");
+  assert.equal(panel.drafts.get(target.entity_id),"90");
+  assert.equal(panel.drafts.has(lock.entity_id),false);
 });

@@ -433,10 +433,24 @@ class AudiVehiclePanel extends HTMLElement {
       const current = this.current();
       if (
         previous?.device_id !== current?.device_id ||
-        previous?.configuration_entry !== current?.configuration_entry ||
-        JSON.stringify(previous?.entities) !== JSON.stringify(current?.entities)
-      )
-        this.resetVehicleView();
+        previous?.configuration_entry !== current?.configuration_entry
+      ) this.resetVehicleView();
+      else if (JSON.stringify(previous?.entities) !== JSON.stringify(current?.entities)) {
+        // Keep only edits and views belonging to unchanged, authorized native entities.
+        this.scopeVersion++;
+        const same = (id, control = false) => {
+          const old = previous?.entities.find((row)=>row.entity_id === id);
+          return old && current?.entities.some((row)=>row.entity_id === id &&
+            row.key === old.key && (!control || row.control));
+        };
+        for (const id of this.drafts.keys()) if (!same(id,true)) this.drafts.delete(id);
+        const archive = previous?.entities.find((row)=>row.key === "sensor.trip_history");
+        if (!archive || !same(archive.entity_id)) this.archive = null;
+        const dealer = previous?.entities.find((row)=>row.key === "sensor.local_dealer");
+        if (!dealer || !same(dealer.entity_id) || !this._hass?.user?.is_admin) this.serviceDraft = null;
+        this.mapCard = null;
+        this.mapKey = "";
+      }
       this.message = "";
     } catch {
       this.vehicles = [];
@@ -1555,7 +1569,13 @@ class AudiVehiclePanel extends HTMLElement {
                   esc(this.tr("Reported recurrence")) +
                   ": " +
                   esc(
-                    recurrence.map((day) => this.tr(String(day))).join(", "),
+                    recurrence.map((day) => {
+                const token = String(day);
+                const weekday = token.toLowerCase().replace(/s$/, "");
+                const label = ["monday","tuesday","wednesday","thursday","friday","saturday","sunday"].includes(weekday) ?
+                  weekday[0].toUpperCase()+weekday.slice(1) : token;
+                return this.tr(label);
+              }).join(", "),
                   ) +
                   "</small>"
                 : "") +
