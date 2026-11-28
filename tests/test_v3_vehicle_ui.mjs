@@ -896,7 +896,6 @@ test("charging groups native profile and settings in the same domain without dup
   assert.equal(calls.length, 0);
 });
 
-
 test("domain presentation formats recorded consumption without changing raw data", () => {
   const { panel } = fixture();
   panel._hass.language = "en";
@@ -908,4 +907,18 @@ test("domain presentation formats recorded consumption without changing raw data
   assert.match(html, /4.47 kWh/);
   assert.doesNotMatch(html, /999999/);
   assert.equal(trip.totalElectricConsumption, 4.469999999999995);
+});
+
+
+test("historical request is not presented as a currently awaiting operation", () => {
+  const { panel } = fixture();
+  panel._hass.states["number.audi"].attributes.command_status =
+    "accepted_unconfirmed";
+  panel._hass.states["number.audi"].attributes.command_requested_at =
+    "2026-11-19T18:00:00Z";
+  const html = panel.domainRows("Settings", [target], true);
+  assert.match(html, /Last request/);
+  assert.match(html, /vehicle result unconfirmed/);
+  assert.doesNotMatch(html, /awaiting vehicle/);
+  assert.equal((html.match(/data-save/g) || []).length, 1);
 });

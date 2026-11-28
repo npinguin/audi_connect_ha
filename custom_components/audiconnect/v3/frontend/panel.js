@@ -69,6 +69,11 @@ const stateTone = (value) =>
 const pill = (value, label) =>
   `<span class="state ${stateTone(value)}">${escapeHTML(label || friendly(value))}</span>`;
 
+const PRESENTATION_URL =
+  typeof document !== "undefined" && document.currentScript?.src
+    ? new URL("presentation.css", document.currentScript.src).href
+    : "/audiconnect_v3/presentation.css";
+
 class AudiConnectV3Panel extends HTMLElement {
   constructor() {
     super();
@@ -2008,10 +2013,10 @@ class AudiConnectV3Panel extends HTMLElement {
     const body = "var(--primary-text-color, #111827)";
     this.shadowRoot.innerHTML = `
       <style>
+        @import url("${PRESENTATION_URL}");
         :host {display:block; min-height:100%; background:${bg}; color:${body};
           font-family:var(--ha-font-family-body,Roboto,Noto,sans-serif);font-size:var(--ha-font-size-m,16px);line-height:var(--ha-line-height-normal,1.6);}
-        *{box-sizing:border-box}
-        main{max-width:1240px;margin:auto;padding:clamp(12px,3vw,32px)}
+         main{max-width:1240px;margin:auto;padding:clamp(12px,3vw,32px)}
         .eyebrow{letter-spacing:.12em;text-transform:uppercase;font-weight:700;
           font-size:var(--ha-font-size-s,12px);color:var(--secondary-text-color,#64748b)}
         h1{font-size:var(--ha-font-size-2xl,24px);margin:8px 0 4px;font-weight:750}
@@ -2081,8 +2086,7 @@ class AudiConnectV3Panel extends HTMLElement {
         .family-toolbar select{width:auto;min-width:240px}
         .discovery-summary{padding:16px;border-radius:12px;background:var(--secondary-background-color,#f3f6f9);margin:14px 0 18px}
         .family-hint{color:var(--secondary-text-color);font-size:var(--ha-font-size-m,14px)}
-        button:focus-visible,select:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
-        .record{border-top:1px solid var(--divider-color);padding:12px 0}
+         .record{border-top:1px solid var(--divider-color);padding:12px 0}
         .record summary{cursor:pointer;font-weight:600}
         .definition-row{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,3fr);align-items:center;gap:8px;margin:6px 0}
         .definition-row label{margin:0}

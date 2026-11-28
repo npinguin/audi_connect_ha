@@ -973,5 +973,15 @@
     "Laatste verzoek",
     "Dernière demande",
     "Letzte Anfrage"
+  ],
+  "Request accepted · vehicle result unconfirmed": [
+    "Verzoek geaccepteerd · voertuigresultaat onbevestigd",
+    "Demande acceptée · résultat véhicule non confirmé",
+    "Anfrage angenommen · Fahrzeugergebnis unbestätigt"
+  ],
+  "Request recorded as pending": [
+    "Verzoek geregistreerd als in behandeling",
+    "Demande enregistrée comme en attente",
+    "Anfrage als ausstehend erfasst"
   ]
 }
