@@ -444,7 +444,10 @@ class StatusEngine:
         )
         operations = [
             ident
-            for ident in (*CARIAD_TRIP_OPERATIONS, "cariad.mobility.status.tripStatistics")
+            for ident in (
+                *CARIAD_TRIP_OPERATIONS,
+                "cariad.mobility.status.tripStatistics",
+            )
             if ident in available and not read_excluded(profile, ident)
         ]
         expected = [
