@@ -288,8 +288,12 @@ function browserJourney() {
     await tick();
     assert(
       root.querySelectorAll(".trip-scroll tbody tr").length === 1 &&
-        root.querySelector(".trip-scroll tbody tr").textContent.includes("12 km") &&
-        root.querySelector(".trip-scroll tbody tr").textContent.includes("1.4 L"),
+        root
+          .querySelector(".trip-scroll tbody tr")
+          .textContent.includes("12 km") &&
+        root
+          .querySelector(".trip-scroll tbody tr")
+          .textContent.includes("1.4 L"),
       "One trip row with distance, electric and fuel",
     );
     assert(root.textContent.includes("0 kWh"), "Recorded zero preserved");
