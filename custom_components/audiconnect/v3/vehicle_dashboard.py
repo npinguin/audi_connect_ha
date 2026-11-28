@@ -9,6 +9,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from ..const import DOMAIN
+from ..local_extensions import get_local_dealer, update_local_dealer_options
 from .engine import V3Engine
 from .product_contract import entity_key, product_inventory
 from .runtime import V3_DEFAULT, V3_ENABLED, V3_RUNTIME_OPTION
@@ -167,3 +168,43 @@ async def ws_vehicle_trips(hass, connection, msg):
         connection.send_error(msg["id"], "unauthorized", "Trip history unavailable")
     except (KeyError, ValueError, RuntimeError):
         connection.send_error(msg["id"], "invalid_request", "Trip history unavailable")
+
+
+def local_service_details(hass, user, entity_id, updates=None):
+    """One local options owner, with the same validation as HA OptionsFlow."""
+    if not user.is_admin or not user.permissions.check_entity(entity_id, POLICY_READ):
+        raise PermissionError("Service settings unavailable")
+    scoped = _scoped_vehicle(hass, er.async_get(hass).async_get(entity_id))
+    if scoped is None or scoped[3] != "sensor.local_dealer":
+        raise ValueError("Service settings unavailable")
+    entry, vehicle, _, _ = scoped
+    if updates is not None:
+        options = update_local_dealer_options(dict(entry.options), vehicle.vin, updates)
+        if options != dict(entry.options):
+            hass.config_entries.async_update_entry(entry, options=options)
+        return get_local_dealer(options, vehicle.vin)
+    return get_local_dealer(entry.options, vehicle.vin)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "audiconnect/vehicle/service_details",
+        vol.Required("entity_id"): str,
+        vol.Optional("updates"): dict,
+    }
+)
+@websocket_api.async_response
+async def ws_service_details(hass, connection, msg):
+    """Read or update only the selected vehicle's local service settings."""
+    try:
+        connection.send_result(
+            msg["id"],
+            {"settings": local_service_details(
+                hass, connection.user, msg["entity_id"], msg.get("updates")
+            )},
+        )
+    except PermissionError:
+        connection.send_error(msg["id"], "unauthorized", "Service settings unavailable")
+    except (KeyError, ValueError, RuntimeError):
+        connection.send_error(msg["id"], "invalid_request", "Check service details")

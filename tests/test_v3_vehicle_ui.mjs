@@ -164,3 +164,31 @@ test("climate has direct supported actions and native temperature configuration"
   await panel.save(climate);
   assert.equal(calls.length, 2);
 });
+
+
+test("trip chart uses only actual nonnegative distances and preserves zero", () => {
+  const { panel } = fixture();
+  const result = panel.tripChart([
+    {timestamp:"2026-11-27T10:00:00Z",mileage:12},
+    {timestamp:"2026-11-26T10:00:00Z",mileage:0},
+    {timestamp:"2026-11-25T10:00:00Z",mileage:null},
+  ]);
+  assert.match(result,/12 km/);
+  assert.match(result,/0 km/);
+  assert.doesNotMatch(result,/null km/);
+});
+test("service edits call the scoped local settings API only for admin", async () => {
+  const { panel, calls } = fixture();
+  panel.current().entities.push({key:"sensor.local_dealer",entity_id:"sensor.dealer",name:"Dealer",control:false});
+  await panel.serviceDetails();
+  assert.equal(calls.length,0);
+  panel._hass.user.is_admin=true;
+  panel._hass.callWS=async (msg)=>{calls.push(msg);return {settings:{dealer_name:"Audi"}};};
+  await panel.serviceDetails();
+  assert.equal(calls[0].entity_id,"sensor.dealer");
+  assert.equal(panel.serviceDraft.dealer_name,"Audi");
+  panel.serviceDraft.dealer_name="New dealer";
+  await panel.serviceDetails(true);
+  assert.equal(calls[1].updates.dealer_name,"New dealer");
+  assert.match(panel.message,/saved in Home Assistant/);
+});

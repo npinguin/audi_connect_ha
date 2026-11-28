@@ -133,3 +133,29 @@ def test_trip_archive_uses_same_native_read_permission_and_owner(native):
     native.trips.config_entry_id = "unrelated"
     with pytest.raises(ValueError):
         panel.vehicle_trips(native.hass, allowed, "sensor.audi_trips")
+
+
+def test_local_service_settings_reuse_entry_options_and_scope(native):
+    dealer = NS(**vars(native.model))
+    dealer.entity_id = "sensor.audi_dealer"
+    dealer.unique_id = native.vin + "_sensor_local_dealer"
+    native.entities.append(dealer)
+    denied = user({"sensor.audi_dealer"})
+    denied.is_admin = False
+    with pytest.raises(PermissionError):
+        panel.local_service_details(native.hass, denied, dealer.entity_id)
+    admin = user({"sensor.audi_dealer"})
+    admin.is_admin = True
+    native.hass.config_entries.async_update_entry = Mock()
+    result = panel.local_service_details(
+        native.hass, admin, dealer.entity_id, {"dealer_name": "Audi Service"}
+    )
+    assert result == {"dealer_name": "Audi Service"}
+    options = native.hass.config_entries.async_update_entry.call_args.kwargs["options"]
+    assert options["local_dealers"][native.vin]["dealer_name"] == "Audi Service"
+    assert options["runtime_version"] == "v3_climate"
+    with pytest.raises(ValueError):
+        panel.local_service_details(
+            native.hass, admin, dealer.entity_id, {"warranty_expiry": "invalid"}
+        )
+    assert native.hass.config_entries.async_update_entry.call_count == 1

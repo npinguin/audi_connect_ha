@@ -24,7 +24,7 @@ const PRIMARY = {
   "Access & Security": ["lock.lock", "sensor.door_status", "sensor.window_status", "binary_sensor.any_door_open", "binary_sensor.any_door_unlocked", "binary_sensor.any_window_open"],
   Location: ["sensor.parked_in", "sensor.parking_address", "sensor.park_time", "sensor.position_last_updated", "device_tracker.position"],
   "Trips & Consumption": ["sensor.last_trip_distance", "sensor.last_trip_duration", "sensor.last_trip_average_fuel_consumption", "sensor.last_trip_average_electric_consumption", "sensor.last_trip_fuel_consumption", "sensor.last_trip_electric_consumption"],
-  "Service & Health": ["sensor.service_overview", "sensor.service_inspection_time", "sensor.service_inspection_distance", "sensor.oil_change_time", "sensor.local_dealer"],
+  "Service & Health": ["sensor.service_overview", "sensor.service_inspection_time", "sensor.service_inspection_distance", "sensor.oil_change_time", "sensor.oil_change_distance", "sensor.local_dealer"],
   "Vehicle & Documents": ["sensor.model", "sensor.car_type", "sensor.primary_engine_type", "sensor.secondary_engine_type"],
 };
 const OVERVIEW = [
@@ -43,7 +43,7 @@ const OVERVIEW = [
 ];
 const GROUPS = {
   Charging:
-    /^(sensor\.(state_of_charge|range|hybrid_range|primary_engine_range|secondary_engine_range|charging_|charge_power_|energy_flow|external_power|max_charge_current|actual_charge_rate|plug_led|remaining_charging|target_state_of_charge|active_charging_profile|preferred_charging|charging_timer_)|binary_sensor\.plug_|number\.|select\.|switch\.charging$|button\.(start_charging|stop_charging))/,
+    /^(sensor\.(state_of_charge|range|hybrid_range|primary_engine_range|secondary_engine_range|charging_|charge_power_|energy_flow|external_power|max_charge_current|actual_charge_rate|plug_led|remaining_charging|target_state_of_charge|active_charging_profile|preferred_charging|charging_timer_|charging_current_|charging_plug_auto_unlock)|binary_sensor\.plug_|number\.|select\.|switch\.charging$|button\.(start_charging|stop_charging))/,
   Climate:
     /^(climate\.|sensor\.(climatisation_|outdoor_temperature|remaining_climatisation|next_climatisation|preheater_)|switch\.(climate|climatisation|preheater|window_heating)|binary_sensor\.glass_surface_heating|button\.(start_window|stop_window))/,
   "Access & Security":
@@ -55,7 +55,7 @@ const GROUPS = {
   "Service & Health":
     /^(sensor\.(service_|oil_|local_dealer|mileage)|binary_sensor\.(oil_level|braking_status))/,
   "Vehicle & Documents":
-    /^sensor\.(model|car_type|primary_engine_type|secondary_engine_type|vehicle_reported_|vehicle_data_|last_update_time|mileage)/,
+    /^sensor\.(model|car_type|primary_engine_type|secondary_engine_type|vehicle_reported_|vehicle_data_|last_update_time|mileage|cloud_last_successful_poll)/,
 };
 const QUICK = [
   "switch.charging",
@@ -163,8 +163,14 @@ class AudiVehiclePanel extends HTMLElement {
     this.archive = null;
     this.archiveLoading = false;
     this.expanded = new Set();
+    this.serviceDraft = null;
+    this.serviceBusy = false;
+    this.mapCard = null;
+    this.mapKey = "";
+    this.mapLoading = false;
     this.shadowRoot.addEventListener("click", (event) => this.click(event));
     this.shadowRoot.addEventListener("input", (event) => {
+      if (event.target.dataset.serviceField && this.serviceDraft) this.serviceDraft[event.target.dataset.serviceField] = event.target.value;
       if (event.target.dataset.editEntity)
         this.drafts.set(event.target.dataset.editEntity, event.target.value);
     });
@@ -176,6 +182,9 @@ class AudiVehiclePanel extends HTMLElement {
         this.selected = event.target.value;
         this.archive = null;
         this.expanded.clear();
+        this.serviceDraft = null;
+        this.mapCard = null;
+        this.mapKey = "";
         this.message = "";
         this.render();
       }
@@ -196,7 +205,8 @@ class AudiVehiclePanel extends HTMLElement {
       !before ||
       rows.some((r) => before.states[r.entity_id] !== hass.states[r.entity_id])
     ) {
-      if (!this.shadowRoot.activeElement?.dataset?.editEntity) this.render();
+      const active = this.shadowRoot.activeElement?.dataset;
+      if (!active?.editEntity && !active?.serviceField) this.render();
     }
   }
   current() {
@@ -377,8 +387,12 @@ class AudiVehiclePanel extends HTMLElement {
       this.tab = data.tab;
       this.message = "";
       this.render();
+      if (this.tab === "Trips & Consumption" && !this.archive && this.row("sensor.trip_history")) void this.trips();
       return;
     }
+    if (data.serviceEdit !== undefined) { void this.serviceDetails(); return; }
+    if (data.serviceSave !== undefined) { void this.serviceDetails(true); return; }
+    if (data.serviceCancel !== undefined) { this.serviceDraft = null; this.render(); return; }
     if (data.refresh !== undefined) {
       void this.load();
       return;
@@ -635,7 +649,7 @@ class AudiVehiclePanel extends HTMLElement {
             .join("")
         : "") +
       (command && typeof command === "string"
-        ? "<small>Command: " + esc(title(command)) + "</small>"
+        ? "<small>" + esc(({pending:"Request pending",accepted_unconfirmed:"Request accepted · awaiting vehicle",backend_completed:"Audi reports completion · check vehicle",verified:"Matching vehicle observation",rejected:"Request rejected",uncertain:"Outcome uncertain · check before retrying"})[command] || "Check request status") + "</small>"
         : "") +
       this.editor(row, s) +
       '<div class="actions">' +
@@ -646,6 +660,115 @@ class AudiVehiclePanel extends HTMLElement {
       (control ? "Control / edit" : "Details") +
       "</button>") + "</div></article>"
     );
+  }
+  async serviceDetails(save = false) {
+    const row = this.row("sensor.local_dealer");
+    if (!row || !this._hass?.user?.is_admin || this.serviceBusy || (save && !this.serviceDraft)) return;
+    const selected = this.selected;
+    this.serviceBusy = true;
+    this.render();
+    try {
+      const result = await this._hass.callWS({type: "audiconnect/vehicle/service_details",
+        entity_id: row.entity_id, ...(save ? {updates: {...this.serviceDraft}} : {})});
+      if (this.selected !== selected) return;
+      this.serviceDraft = {...result.settings};
+      if (save) this.message = "Service details saved in Home Assistant.";
+    } catch {
+      if (this.selected === selected) this.message = "Service details could not be saved or loaded. Check the entries and access.";
+    } finally {
+      this.serviceBusy = false;
+      this.render();
+    }
+  }
+  serviceHTML() {
+    if (!this.row("sensor.local_dealer") || !this._hass?.user?.is_admin) return "";
+    const fields = [["dealer_name","Dealer"],["dealer_city","City"],["dealer_address","Address"],
+      ["dealer_phone","Phone"],["dealer_website","Website"],["next_service_date","Next appointment"],
+      ["warranty_expiry","Warranty expiry"]];
+    return '<section class="status-card"><h2>Service preferences</h2><p class="muted">Your local information, not manufacturer records.</p>' +
+      (this.serviceDraft ? '<div class="service-form">' + fields.map(([key,label]) =>
+        '<label>' + label + '<input maxlength="255" type="' +
+        (key.endsWith("_date") || key === "warranty_expiry" ? "date" : "text") +
+        '" data-service-field="' + key + '" value="' + esc(this.serviceDraft[key] || "") + '"></label>').join("") +
+        '</div><div class="actions"><button class="action" data-service-save ' + (this.serviceBusy ? "disabled" : "") +
+        '>Save details</button><button data-service-cancel ' + (this.serviceBusy ? "disabled" : "") + '>Close</button></div>' :
+        '<button data-service-edit ' + (this.serviceBusy ? "disabled" : "") + '>Edit service details</button>') +
+      '</section>';
+  }
+  timersHTML() {
+    const groups = this.tab === "Charging" ? [
+      ["sensor.charging_timer_enabled_count", "charging_timers", "Charging schedules"],
+      ["sensor.charging_state", "departure_charging_timers", "Departure schedules"],
+    ] : [
+      ["climate.climatisation", "climate_timers", "Climate schedules"],
+      ["climate.climatisation", "departure_climate_timers", "Departure schedules"],
+      ["climate.climatisation", "ventilation_timers", "Ventilation schedules"],
+    ];
+    return groups.map(([key, detail, label]) => {
+      const state = this.reading(key);
+      const envelope = state?.attributes?.[detail];
+      const list = envelope?.data;
+      if (!Array.isArray(list)) return "";
+      const content = list.map((timer) => {
+        const time = timer.departure_datetime_local || timer.target_datetime_local ||
+          timer.start_datetime_local || timer.departure_time_local || timer.target_time_local ||
+          timer.start_time_local || timer.target_datetime || timer.start_datetime;
+        const days = timer.recurring_on && Object.keys(timer.recurring_on).filter((day) => timer.recurring_on[day] === true);
+        return '<div class="status-row"><span>' + esc(time || "Time not reported") +
+          (days?.length ? '<small>' + esc(days.join(", ")) + '</small>' : '') +
+          '</span><span class="status-value">' + (timer.enabled === true ? "Enabled" : timer.enabled === false ? "Disabled" : "Unknown") + '</span></div>';
+      }).join("");
+      return '<section class="status-card"><h2>' + label + '</h2><p class="muted">' +
+        esc(quality({state:"reported",attributes:envelope}) || "Reported schedule") +
+        ' · Read-only vehicle schedule</p>' + (content || '<p>No schedules reported in this response.</p>') + '</section>';
+    }).join("");
+  }
+  locationHTML() {
+    const row = this.row("device_tracker.position");
+    if (!row) return "";
+    const state = this.state(row);
+    const coordinates = state?.attributes;
+    const valid = available(state) && typeof coordinates?.latitude === "number" &&
+      Number.isFinite(coordinates.latitude) && Math.abs(coordinates.latitude) <= 90 &&
+      typeof coordinates.longitude === "number" && Number.isFinite(coordinates.longitude) &&
+      Math.abs(coordinates.longitude) <= 180;
+    return '<section class="status-card"><h2>Last reported parking position</h2>' +
+      '<p class="muted">Not live driving GPS. ' + esc(quality(state)) + '</p>' +
+      (valid ? '<div id="parking-map"></div><button data-entity="' + esc(row.entity_id) +
+        '" data-details>Open parking map</button>' : '<p>Parking position unavailable.</p>') + '</section>';
+  }
+  async mountMap() {
+    const host = this.shadowRoot.getElementById?.("parking-map");
+    const row = this.row("device_tracker.position");
+    if (!host || !row || this.tab !== "Location" || typeof window.loadCardHelpers !== "function") return;
+    const key = row.entity_id;
+    if (this.mapCard && this.mapKey === key) {
+      this.mapCard.hass = this._hass;
+      host.append(this.mapCard);
+      return;
+    }
+    if (this.mapLoading) return;
+    this.mapLoading = true;
+    try {
+      const helpers = await window.loadCardHelpers();
+      if (this.tab !== "Location" || this.row("device_tracker.position")?.entity_id !== key) return;
+      const card = helpers.createCardElement({type: "map", entities: [key], hours_to_show: 0, default_zoom: 15});
+      card.hass = this._hass;
+      this.mapCard = card;
+      this.mapKey = key;
+      this.shadowRoot.getElementById?.("parking-map")?.append(card);
+    } catch {
+      // Native more-info remains available; do not send coordinates to another provider.
+    } finally { this.mapLoading = false; }
+  }
+  tripChart(trips) {
+    const values = trips.filter((trip) => typeof trip.mileage === "number" && Number.isFinite(trip.mileage) && trip.mileage >= 0).slice(0, 12).reverse();
+    if (!values.length) return "";
+    const max = Math.max(1, ...values.map((trip) => trip.mileage));
+    return '<div class="trip-chart" aria-label="Distance per recorded trip">' +
+      values.map((trip) => '<div><small>' + esc(new Date(trip.timestamp).toLocaleDateString()) +
+        '</small><div class="meter"><span style="width:' + 100*trip.mileage/max +
+        '%"></span></div><span>' + esc(trip.mileage) + ' km</span></div>').join("") + '</div>';
   }
   archiveHTML() {
     const row = this.row("sensor.trip_history");
@@ -663,7 +786,7 @@ class AudiVehiclePanel extends HTMLElement {
       html +=
         "<p>" +
         esc(data.total) +
-        ' archived records</p><div class="table"><table><thead><tr><th>Date</th><th>Distance</th><th>Electric</th><th>Fuel</th></tr></thead><tbody>';
+        ' archived records</p>' + this.tripChart(data.trips || []) + '<div class="table"><table><thead><tr><th>Date</th><th>Distance</th><th>Electric</th><th>Fuel</th></tr></thead><tbody>';
       for (const trip of data.trips || [])
         html +=
           "<tr><td>" +
@@ -775,6 +898,9 @@ class AudiVehiclePanel extends HTMLElement {
           (expanded ? this.section("Additional information", remaining) : "") + '</section>';
       }
       if (this.tab === "Trips & Consumption") body += this.archiveHTML();
+      if (this.tab === "Location") body += this.locationHTML();
+      if (this.tab === "Charging" || this.tab === "Climate") body += this.timersHTML();
+      if (this.tab === "Service & Health") body += this.serviceHTML();
       if (this.tab === "Vehicle & Documents" && available(modelState))
         body +=
           "<section><h2>Vehicle identity</h2><p>" +
@@ -826,7 +952,7 @@ class AudiVehiclePanel extends HTMLElement {
       ".hero{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:150px;border-radius:22px;padding:clamp(18px,4vw,36px);background:var(--card-background-color);border:1px solid var(--divider-color);overflow:hidden}.hero img{width:min(48%,500px);max-height:220px;object-fit:contain}.hero h1{margin:6px 0;font-size:clamp(1.6rem,4vw,2.8rem)}.eyebrow{letter-spacing:.15em;font-size:.75rem;color:var(--secondary-text-color)}.muted,small,.label{color:var(--secondary-text-color)}" +
       "nav{display:flex;gap:8px;overflow:auto;padding:16px 0}nav button{white-space:nowrap;flex:1;font-weight:600}.subnav{padding:0 0 8px}.subnav button{flex:0 0 auto;font-weight:400}.shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}.shortcuts button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:14px 8px}.shortcuts ha-icon{--mdc-icon-size:26px}.disclosure{width:100%;text-align:left}.glance .tile{min-height:110px}.quickbar{display:flex;gap:8px;flex-wrap:wrap}.quickbar button{flex:1 0 auto;min-width:110px}.glance .tile:not(:has(.action)):not(:has(.editor)){min-height:96px}.quick .tile{min-height:125px}nav button[aria-pressed=true],.action{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}section{margin:12px 0 24px}h2{font-size:1.15rem;margin:10px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}.tile{display:flex;flex-direction:column;gap:9px;min-height:140px;border:1px solid var(--divider-color);background:var(--card-background-color);border-radius:16px;padding:16px;overflow-wrap:anywhere}.tile strong{font-size:1.4rem;text-transform:none}.label{font-size:.86rem}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.tile button{font-size:.85rem}.editor{display:flex;gap:6px;align-items:center}.editor input,.editor select{min-width:0;width:100%}.meter{height:7px;background:var(--divider-color);border-radius:7px;overflow:hidden}.meter span{display:block;height:100%;background:var(--primary-color);border-radius:7px}.message{padding:12px;border-left:3px solid var(--primary-color);background:var(--card-background-color)}.table{overflow:auto}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--divider-color);text-align:left}" +
       "@media(max-width:600px){.hero{flex-direction:column;align-items:flex-start;gap:4px}.hero img{width:100%;max-height:145px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{padding:12px}.tile strong{font-size:1.12rem}}" +
-      ".hero{display:block;padding:18px;border-radius:20px;min-height:0}.hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.hero-head h1{font-size:1.4rem}.hero-head p{margin:5px 0;color:var(--secondary-text-color)}.hero-head select{max-width:45%}.hero-status{font-size:.9rem}.hero-footer{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;color:var(--secondary-text-color);margin-top:10px;gap:8px}.hero-footer button{border:0;padding:5px;min-height:32px}.vehicle-picture{margin-top:12px;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--secondary-background-color);height:clamp(180px,36vw,360px)}.vehicle-picture img{width:100%;height:100%;max-height:none;object-fit:contain}.energy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px}.energy{background:var(--card-background-color);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}.energy strong{font-size:1.8rem}.energy ha-icon{--mdc-icon-size:18px}.electric .meter span{background:#64c99b}.fuel .meter span{background:#7da7d9}.status-card{background:var(--card-background-color);border-radius:16px;padding:16px}.status-row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--divider-color);border-radius:0;text-align:left;padding:11px 0;background:transparent}.status-row:last-child{border:0}.status-value{margin-left:auto;text-align:right}.status-value small{display:block}.total-range{color:var(--secondary-text-color);font-size:.9rem}.shortcuts button{background:var(--card-background-color);border:0}.shortcuts{grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}nav button{flex:0 0 auto;border:0;border-radius:24px;background:transparent}nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--primary-background-color)}.settings-button{border:0;background:transparent}.hero-head h1{overflow-wrap:anywhere}" +
+      ".hero{display:block;padding:18px;border-radius:20px;min-height:0}.hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.hero-head h1{font-size:1.4rem}.hero-head p{margin:5px 0;color:var(--secondary-text-color)}.hero-head select{max-width:45%}.hero-status{font-size:.9rem}.hero-footer{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;color:var(--secondary-text-color);margin-top:10px;gap:8px}.hero-footer button{border:0;padding:5px;min-height:32px}.vehicle-picture{margin-top:12px;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--secondary-background-color);height:clamp(180px,36vw,360px)}.vehicle-picture img{width:100%;height:100%;max-height:none;object-fit:contain}.energy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px}.energy{background:var(--card-background-color);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}.energy strong{font-size:1.8rem}.energy ha-icon{--mdc-icon-size:18px}.electric .meter span{background:#64c99b}.fuel .meter span{background:#7da7d9}.status-card{background:var(--card-background-color);border-radius:16px;padding:16px}.status-row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--divider-color);border-radius:0;text-align:left;padding:11px 0;background:transparent}.status-row:last-child{border:0}.status-value{margin-left:auto;text-align:right}.status-value small{display:block}.total-range{color:var(--secondary-text-color);font-size:.9rem}.shortcuts button{background:var(--card-background-color);border:0}.shortcuts{grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}nav button{flex:0 0 auto;border:0;border-radius:24px;background:transparent}nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--primary-background-color)}.settings-button{border:0;background:transparent}.hero-head h1{overflow-wrap:anywhere}.service-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.service-form label{display:flex;flex-direction:column;gap:6px}.service-form input{width:100%}.trip-chart{display:grid;gap:9px;margin:16px 0}.trip-chart>div{display:grid;grid-template-columns:90px 1fr 70px;align-items:center;gap:8px}.trip-chart>div>span{text-align:right}#parking-map{margin:12px 0}" +
       '</style><main><header><div style="flex:1"><strong>Audi Connect</strong><div class="muted">My garage</div></div>' +
       (vehicle ? '<button class="settings-button" data-tab="Settings" aria-label="Settings" title="Settings"><ha-icon icon="mdi:cog-outline"></ha-icon></button>' :
         '<button data-refresh ' + (this.loading ? "disabled" : "") + '>Refresh view</button>') +
@@ -836,6 +962,7 @@ class AudiVehiclePanel extends HTMLElement {
         : "") +
       body +
       "</main>";
+    if (this.tab === "Location") void this.mountMap();
   }
 }
 customElements.define("audiconnect-vehicle-panel", AudiVehiclePanel);
