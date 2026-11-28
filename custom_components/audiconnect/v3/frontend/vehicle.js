@@ -392,7 +392,9 @@ class AudiVehiclePanel extends HTMLElement {
       )
         return;
       if (!this.engineeringElement) {
-        this.engineeringElement = document.createElement("audiconnect-v3-panel");
+        this.engineeringElement = document.createElement(
+          "audiconnect-v3-panel",
+        );
         this.engineeringElement.applicationContext = context;
       }
       if (this.engineeringElement.parentNode !== host)

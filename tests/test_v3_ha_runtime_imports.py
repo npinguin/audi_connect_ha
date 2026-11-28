@@ -223,7 +223,6 @@ async def test_panel_resource_registration_can_retry_without_duplicate_static_pa
     hass.http.async_register_static_paths.assert_awaited_once()
 
 
-
 async def test_single_application_registration_and_multi_account_unload(monkeypatch):
     from homeassistant.config_entries import ConfigEntryState
 

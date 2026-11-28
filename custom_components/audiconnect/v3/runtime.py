@@ -23,8 +23,7 @@ def dashboard_enabled(options) -> bool:
 
 def workbench_enabled(options) -> bool:
     return (
-        dashboard_enabled(options)
-        and options.get(V3_WORKBENCH_OPTION, False) is True
+        dashboard_enabled(options) and options.get(V3_WORKBENCH_OPTION, False) is True
     )
 
 
