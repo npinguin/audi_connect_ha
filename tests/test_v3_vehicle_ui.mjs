@@ -943,7 +943,6 @@ test("journey groups place inspection and oil change in their own maintenance co
   assert.equal(calls.length, 0);
 });
 
-
 test("manufacturer identity presents independent model year capture without duplicated identity panels", () => {
   const { panel } = fixture();
   panel._hass.language = "en";

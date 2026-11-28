@@ -703,11 +703,7 @@
     "Identité constructeur",
     "Herstelleridentität"
   ],
-  "Model year": [
-    "Modeljaar",
-    "Année modèle",
-    "Modelljahr"
-  ],
+  "Model year": ["Modeljaar", "Année modèle", "Modelljahr"],
   "Next appointment (local)": [
     "Volgende afspraak (lokaal)",
     "Prochain rendez-vous (local)",

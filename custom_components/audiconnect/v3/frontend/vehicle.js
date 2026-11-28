@@ -1583,7 +1583,10 @@ class AudiVehiclePanel extends HTMLElement {
   }
   officialDocuments(maintenance = false) {
     const links = maintenance
-      ? [["Owner's Manual", this.manualURL()], ["myAudi", "https://my.audi.com/"]]
+      ? [
+          ["Owner's Manual", this.manualURL()],
+          ["myAudi", "https://my.audi.com/"],
+        ]
       : DOCS.map(([label, url]) => [
           label,
           label === "Owner's Manual" ? this.manualURL() : url,
@@ -2749,8 +2752,7 @@ class AudiVehiclePanel extends HTMLElement {
             : "") +
           "</section>";
       }
-      if (this.tab === "Vehicle & Documents")
-        body += this.officialDocuments();
+      if (this.tab === "Vehicle & Documents") body += this.officialDocuments();
       if (this.tab === "Service & Health" && this._hass?.user?.is_admin)
         body +=
           "<section><h2>" +
