@@ -231,9 +231,7 @@ def test_graphql_nested_vin_binds_identity_and_media(nested_vin, accepted):
     assert car.model_year == ("2025" if accepted else "")
     assert car.car_type == ("phev" if accepted else "")
     assert select_vehicle_image(row["vehicle"], VIN) == (url if accepted else None)
-    response = V3Response(
-        200, {"data": {"userVehicles": [row]}}, datetime.now(UTC)
-    )
+    response = V3Response(200, {"data": {"userVehicles": [row]}}, datetime.now(UTC))
     selected = selected_identity_response(response, VIN)
     vehicle = selected.data["data"]["userVehicles"][0]["vehicle"]
     if accepted:
