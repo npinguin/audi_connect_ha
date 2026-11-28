@@ -320,3 +320,17 @@ test("unknown HVAC mode still allows a supported native target preference withou
   assert.equal(calls[0][1],"set_temperature");
   assert.equal(panel._hass.states[climate.entity_id].state,"unknown");
 });
+
+
+test("consumer navigation and native state labels follow the signed-in user's language", () => {
+  const {panel}=fixture();
+  for (const [language,overview,charge] of [["nl","Overzicht","Laden"],["fr","Vue d’ensemble","Recharge"],["de","Übersicht","Laden"],["es","Overview","Charging"]]) {
+    panel._hass.language=language;
+    panel.render();
+    assert.match(panel.shadowRoot.innerHTML,new RegExp(">"+overview+"</button>"));
+    assert.match(panel.shadowRoot.innerHTML,new RegExp(">"+charge+"</button>"));
+  }
+  panel._hass.language="nl";
+  panel._hass.formatEntityState=()=>"Vergrendeld";
+  assert.equal(panel.display(panel._hass.states["lock.audi"]),"Vergrendeld");
+});

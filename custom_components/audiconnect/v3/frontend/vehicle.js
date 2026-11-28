@@ -224,6 +224,783 @@ function actionsFor(row, state) {
     ].filter(Boolean);
   return [];
 }
+const PANEL_LABELS = {
+  "Overview": [
+    "Overzicht",
+    "Vue d’ensemble",
+    "Übersicht"
+  ],
+  "Charging": [
+    "Laden",
+    "Recharge",
+    "Laden"
+  ],
+  "Climate": [
+    "Klimaat",
+    "Climatisation",
+    "Klima"
+  ],
+  "Access": [
+    "Toegang",
+    "Accès",
+    "Zugang"
+  ],
+  "Location": [
+    "Locatie",
+    "Localisation",
+    "Standort"
+  ],
+  "Trips": [
+    "Ritten",
+    "Trajets",
+    "Fahrten"
+  ],
+  "Service": [
+    "Onderhoud",
+    "Entretien",
+    "Service"
+  ],
+  "Vehicle": [
+    "Voertuig",
+    "Véhicule",
+    "Fahrzeug"
+  ],
+  "Settings": [
+    "Instellingen",
+    "Paramètres",
+    "Einstellungen"
+  ],
+  "My garage": [
+    "Mijn garage",
+    "Mon garage",
+    "Meine Garage"
+  ],
+  "Quick actions": [
+    "Snelle acties",
+    "Actions rapides",
+    "Schnellaktionen"
+  ],
+  "Vehicle status": [
+    "Voertuigstatus",
+    "État du véhicule",
+    "Fahrzeugstatus"
+  ],
+  "Battery": [
+    "Batterij",
+    "Batterie",
+    "Batterie"
+  ],
+  "Fuel": [
+    "Brandstof",
+    "Carburant",
+    "Kraftstoff"
+  ],
+  "Charge": [
+    "Laden",
+    "Recharger",
+    "Laden"
+  ],
+  "Flash": [
+    "Lichtsignaal",
+    "Appel de phares",
+    "Lichthupe"
+  ],
+  "Lock": [
+    "Vergrendelen",
+    "Verrouiller",
+    "Verriegeln"
+  ],
+  "Unlock": [
+    "Ontgrendelen",
+    "Déverrouiller",
+    "Entriegeln"
+  ],
+  "Doors": [
+    "Deuren",
+    "Portes",
+    "Türen"
+  ],
+  "Windows": [
+    "Ramen",
+    "Vitres",
+    "Fenster"
+  ],
+  "Odometer": [
+    "Kilometerstand",
+    "Kilométrage",
+    "Kilometerstand"
+  ],
+  "Maintenance": [
+    "Onderhoud",
+    "Entretien",
+    "Wartung"
+  ],
+  "Service & maintenance": [
+    "Service en onderhoud",
+    "Service et entretien",
+    "Service und Wartung"
+  ],
+  "Vehicle data": [
+    "Voertuiggegevens",
+    "Données du véhicule",
+    "Fahrzeugdaten"
+  ],
+  "Vehicle functions": [
+    "Voertuigfuncties",
+    "Fonctions du véhicule",
+    "Fahrzeugfunktionen"
+  ],
+  "Total range": [
+    "Totale actieradius",
+    "Autonomie totale",
+    "Gesamtreichweite"
+  ],
+  "electric range": [
+    "Elektrische actieradius",
+    "Autonomie électrique",
+    "Elektrische Reichweite"
+  ],
+  "fuel range": [
+    "Actieradius brandstof",
+    "Autonomie carburant",
+    "Kraftstoffreichweite"
+  ],
+  "Parked": [
+    "Geparkeerd",
+    "Stationné",
+    "Geparkt"
+  ],
+  "Fresh": [
+    "Actueel",
+    "Récent",
+    "Aktuell"
+  ],
+  "Last known": [
+    "Laatst bekend",
+    "Dernière valeur connue",
+    "Zuletzt bekannt"
+  ],
+  "Current state unknown": [
+    "Huidige toestand onbekend",
+    "État actuel inconnu",
+    "Aktueller Zustand unbekannt"
+  ],
+  "Freshness unknown": [
+    "Actualiteit onbekend",
+    "Actualité inconnue",
+    "Aktualität unbekannt"
+  ],
+  "Unknown": [
+    "Onbekend",
+    "Inconnu",
+    "Unbekannt"
+  ],
+  "Unavailable": [
+    "Niet beschikbaar",
+    "Indisponible",
+    "Nicht verfügbar"
+  ],
+  "Available": [
+    "Beschikbaar",
+    "Disponible",
+    "Verfügbar"
+  ],
+  "Requested — awaiting vehicle": [
+    "Aangevraagd — wacht op voertuig",
+    "Demandé — en attente du véhicule",
+    "Angefordert — warte auf Fahrzeug"
+  ],
+  "Requested · awaiting vehicle": [
+    "Aangevraagd · wacht op voertuig",
+    "Demandé · en attente du véhicule",
+    "Angefordert · warte auf Fahrzeug"
+  ],
+  "Requested: ": [
+    "Aangevraagd: ",
+    "Demandé : ",
+    "Angefordert: "
+  ],
+  "Refresh view": [
+    "Weergave vernieuwen",
+    "Actualiser l’affichage",
+    "Ansicht aktualisieren"
+  ],
+  "Manufacturer vehicle image": [
+    "Voertuigafbeelding van Audi",
+    "Image du véhicule Audi",
+    "Audi-Fahrzeugbild"
+  ],
+  "Actions": [
+    "Acties",
+    "Actions",
+    "Aktionen"
+  ],
+  "Current status": [
+    "Huidige status",
+    "État actuel",
+    "Aktueller Status"
+  ],
+  "Additional information": [
+    "Aanvullende informatie",
+    "Informations complémentaires",
+    "Weitere Informationen"
+  ],
+  "More details": [
+    "Meer details",
+    "Plus de détails",
+    "Mehr Details"
+  ],
+  "Hide details": [
+    "Details verbergen",
+    "Masquer les détails",
+    "Details ausblenden"
+  ],
+  "Details": [
+    "Details",
+    "Détails",
+    "Details"
+  ],
+  "Control / edit": [
+    "Bedienen / wijzigen",
+    "Commander / modifier",
+    "Bedienen / ändern"
+  ],
+  "Apply": [
+    "Toepassen",
+    "Appliquer",
+    "Übernehmen"
+  ],
+  "Start charging": [
+    "Laden starten",
+    "Démarrer la recharge",
+    "Laden starten"
+  ],
+  "Stop charging": [
+    "Laden stoppen",
+    "Arrêter la recharge",
+    "Laden stoppen"
+  ],
+  "Start climate": [
+    "Klimaat starten",
+    "Démarrer la climatisation",
+    "Klimatisierung starten"
+  ],
+  "Stop climate": [
+    "Klimaat stoppen",
+    "Arrêter la climatisation",
+    "Klimatisierung stoppen"
+  ],
+  "Turn on": [
+    "Inschakelen",
+    "Activer",
+    "Einschalten"
+  ],
+  "Turn off": [
+    "Uitschakelen",
+    "Désactiver",
+    "Ausschalten"
+  ],
+  "Cabin climate": [
+    "Interieurklimaat",
+    "Climatisation de l’habitacle",
+    "Innenraumklima"
+  ],
+  "Climate details": [
+    "Klimaatdetails",
+    "Détails de climatisation",
+    "Klimadetails"
+  ],
+  "Target temperature": [
+    "Gewenste temperatuur",
+    "Température cible",
+    "Zieltemperatur"
+  ],
+  "Target temperature unavailable": [
+    "Gewenste temperatuur niet beschikbaar",
+    "Température cible indisponible",
+    "Zieltemperatur nicht verfügbar"
+  ],
+  "Local preference · applied on next start": [
+    "Lokale voorkeur · toegepast bij volgende start",
+    "Préférence locale · au prochain démarrage",
+    "Lokale Einstellung · beim nächsten Start"
+  ],
+  "Requested temperature · awaiting vehicle": [
+    "Temperatuur aangevraagd · wacht op voertuig",
+    "Température demandée · en attente du véhicule",
+    "Temperatur angefordert · warte auf Fahrzeug"
+  ],
+  "Last reported target": [
+    "Laatst gemelde temperatuur",
+    "Dernière consigne signalée",
+    "Zuletzt gemeldete Zieltemperatur"
+  ],
+  "Charging status": [
+    "Laadstatus",
+    "État de recharge",
+    "Ladestatus"
+  ],
+  "Plug": [
+    "Laadstekker",
+    "Prise",
+    "Ladestecker"
+  ],
+  "Charging power": [
+    "Laadvermogen",
+    "Puissance de recharge",
+    "Ladeleistung"
+  ],
+  "Time remaining": [
+    "Resterende tijd",
+    "Temps restant",
+    "Restzeit"
+  ],
+  "Estimated completion": [
+    "Verwacht einde",
+    "Fin estimée",
+    "Voraussichtliches Ende"
+  ],
+  "Charging schedules": [
+    "Laadschema’s",
+    "Programmes de recharge",
+    "Ladezeitpläne"
+  ],
+  "Departure schedules": [
+    "Vertrekschema’s",
+    "Horaires de départ",
+    "Abfahrtszeitpläne"
+  ],
+  "Climate schedules": [
+    "Klimaatschema’s",
+    "Programmes de climatisation",
+    "Klimazeitpläne"
+  ],
+  "Ventilation schedules": [
+    "Ventilatieschema’s",
+    "Programmes de ventilation",
+    "Lüftungszeitpläne"
+  ],
+  "Time not reported": [
+    "Tijd niet gemeld",
+    "Heure non communiquée",
+    "Uhrzeit nicht gemeldet"
+  ],
+  "Reported schedule": [
+    "Gemeld schema",
+    "Programme signalé",
+    "Gemeldeter Zeitplan"
+  ],
+  "Enabled": [
+    "Actief",
+    "Activé",
+    "Aktiv"
+  ],
+  "Disabled": [
+    "Uitgeschakeld",
+    "Désactivé",
+    "Deaktiviert"
+  ],
+  "Read-only vehicle schedule": [
+    "Alleen-lezen voertuigschema",
+    "Programme du véhicule en lecture seule",
+    "Fahrzeugzeitplan nur lesbar"
+  ],
+  "Schedules were returned but could not be interpreted.": [
+    "Schema’s ontvangen maar niet interpreteerbaar.",
+    "Programmes reçus mais non interprétables.",
+    "Zeitpläne empfangen, aber nicht interpretierbar."
+  ],
+  "No schedules reported in this response.": [
+    "Geen schema’s gemeld in dit antwoord.",
+    "Aucun programme signalé dans cette réponse.",
+    "Keine Zeitpläne in dieser Antwort gemeldet."
+  ],
+  "Last reported parking position": [
+    "Laatst gemelde parkeerlocatie",
+    "Dernière position de stationnement",
+    "Zuletzt gemeldete Parkposition"
+  ],
+  "Not live driving GPS.": [
+    "Geen live GPS tijdens het rijden.",
+    "Pas de GPS en direct.",
+    "Kein Live-GPS während der Fahrt."
+  ],
+  "Open parking map": [
+    "Open parkeerkaart",
+    "Ouvrir la carte",
+    "Parkkarte öffnen"
+  ],
+  "Parking position unavailable.": [
+    "Parkeerlocatie niet beschikbaar.",
+    "Position de stationnement indisponible.",
+    "Parkposition nicht verfügbar."
+  ],
+  "Last trip": [
+    "Laatste rit",
+    "Dernier trajet",
+    "Letzte Fahrt"
+  ],
+  "Observed trip archive": [
+    "Beschikbare rittenhistoriek",
+    "Historique des trajets observés",
+    "Erfasste Fahrtenhistorie"
+  ],
+  "Recorded trips only; not a complete lifetime history.": [
+    "Alleen geregistreerde ritten; geen volledige historiek.",
+    "Trajets enregistrés uniquement ; historique incomplet.",
+    "Nur erfasste Fahrten; keine vollständige Historie."
+  ],
+  "Load latest": [
+    "Laatste ritten laden",
+    "Charger les derniers trajets",
+    "Neueste Fahrten laden"
+  ],
+  "Export JSON": [
+    "JSON exporteren",
+    "Exporter JSON",
+    "JSON exportieren"
+  ],
+  "Date": [
+    "Datum",
+    "Date",
+    "Datum"
+  ],
+  "Distance": [
+    "Afstand",
+    "Distance",
+    "Strecke"
+  ],
+  "Electric": [
+    "Elektrisch",
+    "Électrique",
+    "Elektrisch"
+  ],
+  "Previous": [
+    "Vorige",
+    "Précédent",
+    "Zurück"
+  ],
+  "Next": [
+    "Volgende",
+    "Suivant",
+    "Weiter"
+  ],
+  "Distance per recorded trip": [
+    "Afstand per geregistreerde rit",
+    "Distance par trajet enregistré",
+    "Strecke pro erfasster Fahrt"
+  ],
+  "archived records": [
+    "geregistreerde ritten",
+    "trajets enregistrés",
+    "erfasste Fahrten"
+  ],
+  "Service preferences": [
+    "Onderhoudsvoorkeuren",
+    "Préférences d’entretien",
+    "Serviceeinstellungen"
+  ],
+  "Your local information, not manufacturer records.": [
+    "Jouw lokale gegevens, geen fabrikantgegevens.",
+    "Vos données locales, pas celles du constructeur.",
+    "Ihre lokalen Angaben, keine Herstellerdaten."
+  ],
+  "Dealer": [
+    "Dealer",
+    "Concessionnaire",
+    "Händler"
+  ],
+  "City": [
+    "Gemeente",
+    "Ville",
+    "Ort"
+  ],
+  "Address": [
+    "Adres",
+    "Adresse",
+    "Adresse"
+  ],
+  "Phone": [
+    "Telefoon",
+    "Téléphone",
+    "Telefon"
+  ],
+  "Website": [
+    "Website",
+    "Site web",
+    "Website"
+  ],
+  "Next appointment": [
+    "Volgende afspraak",
+    "Prochain rendez-vous",
+    "Nächster Termin"
+  ],
+  "Warranty expiry": [
+    "Einde garantie",
+    "Fin de garantie",
+    "Garantieablauf"
+  ],
+  "Save details": [
+    "Gegevens bewaren",
+    "Enregistrer",
+    "Angaben speichern"
+  ],
+  "Close": [
+    "Sluiten",
+    "Fermer",
+    "Schließen"
+  ],
+  "Edit service details": [
+    "Onderhoudsgegevens wijzigen",
+    "Modifier les données d’entretien",
+    "Servicedaten ändern"
+  ],
+  "Vehicle health & notices": [
+    "Voertuigconditie en meldingen",
+    "État du véhicule et alertes",
+    "Fahrzeugzustand und Hinweise"
+  ],
+  "Tyre warning reported by Audi.": [
+    "Audi meldt een bandenwaarschuwing.",
+    "Alerte pneumatiques signalée par Audi.",
+    "Audi meldet eine Reifenwarnung."
+  ],
+  "No specific warning was returned. This does not establish that the vehicle has no faults or recalls.": [
+    "Geen specifieke waarschuwing ontvangen. Dit bewijst niet dat er geen defecten of terugroepacties zijn.",
+    "Aucune alerte précise reçue. Cela ne prouve pas l’absence de défauts ou de rappels.",
+    "Keine konkrete Warnung erhalten. Das beweist nicht, dass keine Fehler oder Rückrufe vorliegen."
+  ],
+  "Reported vehicle notice": [
+    "Gemelde voertuigmelding",
+    "Avis véhicule signalé",
+    "Gemeldeter Fahrzeughinweis"
+  ],
+  "Capture time unknown": [
+    "Meettijd onbekend",
+    "Heure de mesure inconnue",
+    "Messzeit unbekannt"
+  ],
+  "Connected services": [
+    "Verbonden diensten",
+    "Services connectés",
+    "Vernetzte Dienste"
+  ],
+  "Reported by Audi": [
+    "Gemeld door Audi",
+    "Signalé par Audi",
+    "Von Audi gemeldet"
+  ],
+  "Expires": [
+    "Vervalt",
+    "Expire",
+    "Läuft ab"
+  ],
+  "Expiry not reported": [
+    "Vervaldatum niet gemeld",
+    "Expiration non communiquée",
+    "Ablaufdatum nicht gemeldet"
+  ],
+  "No service records returned.": [
+    "Geen dienstgegevens ontvangen.",
+    "Aucune donnée de service reçue.",
+    "Keine Dienstdaten erhalten."
+  ],
+  "Vehicle identity": [
+    "Voertuigidentiteit",
+    "Identité du véhicule",
+    "Fahrzeugidentität"
+  ],
+  "Model year unknown": [
+    "Modeljaar onbekend",
+    "Année-modèle inconnue",
+    "Modelljahr unbekannt"
+  ],
+  "Powertrain unknown": [
+    "Aandrijving onbekend",
+    "Motorisation inconnue",
+    "Antrieb unbekannt"
+  ],
+  "Last known manufacturer identity": [
+    "Laatst bekende fabrikantidentiteit",
+    "Dernière identité constructeur connue",
+    "Zuletzt bekannte Herstelleridentität"
+  ],
+  "Last known registry identity": [
+    "Laatst bekende registratie-identiteit",
+    "Dernière identité enregistrée connue",
+    "Zuletzt bekannte Registry-Identität"
+  ],
+  "Manufacturer information when reported": [
+    "Fabrikantgegevens indien gemeld",
+    "Données constructeur si disponibles",
+    "Herstellerangaben soweit gemeldet"
+  ],
+  "Official documents & information": [
+    "Officiële documenten en informatie",
+    "Documents et informations officiels",
+    "Offizielle Dokumente und Informationen"
+  ],
+  "Open the official Audi services for your vehicle.": [
+    "Open de officiële Audi-diensten voor jouw voertuig.",
+    "Ouvrez les services Audi officiels pour votre véhicule.",
+    "Öffnen Sie die offiziellen Audi-Dienste für Ihr Fahrzeug."
+  ],
+  "Owner's Manual": [
+    "Instructieboekje",
+    "Manuel du propriétaire",
+    "Betriebsanleitung"
+  ],
+  "Manage service details": [
+    "Onderhoudsgegevens beheren",
+    "Gérer les données d’entretien",
+    "Servicedaten verwalten"
+  ],
+  "Open Audi Connect configuration": [
+    "Open Audi Connect-configuratie",
+    "Ouvrir la configuration Audi Connect",
+    "Audi Connect konfigurieren"
+  ],
+  "Edit local dealer, warranty and appointment information in Service & maintenance.": [
+    "Wijzig lokale dealer-, garantie- en afspraakgegevens bij Service en onderhoud.",
+    "Modifiez les données locales de concessionnaire, garantie et rendez-vous dans Service et entretien.",
+    "Lokale Händler-, Garantie- und Termindaten unter Service und Wartung ändern."
+  ],
+  "Configuration": [
+    "Configuratie",
+    "Configuration",
+    "Konfiguration"
+  ],
+  "Manage your account, vehicle preferences, service details and connected data sources.": [
+    "Beheer je account, voertuigvoorkeuren, onderhoudsgegevens en verbonden databronnen.",
+    "Gérez votre compte, vos préférences, vos données d’entretien et les sources connectées.",
+    "Verwalten Sie Konto, Fahrzeugeinstellungen, Servicedaten und verbundene Datenquellen."
+  ],
+  "Manage account & preferences": [
+    "Account en voorkeuren beheren",
+    "Gérer le compte et les préférences",
+    "Konto und Einstellungen verwalten"
+  ],
+  "Vehicle device & entities": [
+    "Home Assistant-voertuiginstellingen",
+    "Paramètres du véhicule dans Home Assistant",
+    "Fahrzeugeinstellungen in Home Assistant"
+  ],
+  "Account configuration requires a Home Assistant administrator. You can manage permitted vehicle controls on the function tabs.": [
+    "Accountconfiguratie vereist een Home Assistant-beheerder. Gebruik de toegestane bediening op de functietabs.",
+    "La configuration du compte nécessite un administrateur Home Assistant. Utilisez les commandes autorisées dans les onglets.",
+    "Die Kontokonfiguration erfordert einen Home Assistant-Administrator. Erlaubte Fahrzeugsteuerungen finden Sie in den Funktionsreitern."
+  ],
+  "Check that your Audi account is connected and that you have access to a vehicle.": [
+    "Controleer je Audi-account en toegang tot een voertuig.",
+    "Vérifiez votre compte Audi et l’accès à un véhicule.",
+    "Prüfen Sie Ihr Audi-Konto und den Fahrzeugzugriff."
+  ],
+  "Loading vehicles…": [
+    "Voertuigen laden…",
+    "Chargement des véhicules…",
+    "Fahrzeuge werden geladen…"
+  ],
+  "No accessible Audi vehicles": [
+    "Geen toegankelijke Audi-voertuigen",
+    "Aucun véhicule Audi accessible",
+    "Keine zugänglichen Audi-Fahrzeuge"
+  ],
+  "Request pending": [
+    "Aanvraag loopt",
+    "Demande en cours",
+    "Anfrage ausstehend"
+  ],
+  "Request accepted · awaiting vehicle": [
+    "Aanvraag aanvaard · wacht op voertuig",
+    "Demande acceptée · en attente du véhicule",
+    "Anfrage angenommen · warte auf Fahrzeug"
+  ],
+  "Audi reports completion · check vehicle": [
+    "Audi meldt voltooiing · controleer voertuig",
+    "Audi signale la fin · vérifier le véhicule",
+    "Audi meldet Abschluss · Fahrzeug prüfen"
+  ],
+  "Matching vehicle observation": [
+    "Overeenstemmende voertuigmeting",
+    "Observation correspondante du véhicule",
+    "Übereinstimmende Fahrzeugbeobachtung"
+  ],
+  "Request rejected": [
+    "Aanvraag geweigerd",
+    "Demande refusée",
+    "Anfrage abgelehnt"
+  ],
+  "Outcome uncertain · check before retrying": [
+    "Uitkomst onzeker · controleer vóór herhaling",
+    "Résultat incertain · vérifier avant de réessayer",
+    "Ergebnis ungewiss · vor erneutem Versuch prüfen"
+  ],
+  "Check request status": [
+    "Controleer de aanvraagstatus",
+    "Vérifier l’état de la demande",
+    "Anfragestatus prüfen"
+  ],
+  "Vehicle list unavailable. Refresh to try again.": [
+    "Voertuiglijst niet beschikbaar. Vernieuw om opnieuw te proberen.",
+    "Liste des véhicules indisponible. Actualisez pour réessayer.",
+    "Fahrzeugliste nicht verfügbar. Aktualisieren und erneut versuchen."
+  ],
+  "Sending request…": [
+    "Aanvraag versturen…",
+    "Envoi de la demande…",
+    "Anfrage wird gesendet…"
+  ],
+  "Request returned. Check the reported vehicle state; physical execution is not confirmed.": [
+    "Aanvraag beantwoord. Controleer de voertuigstatus; fysieke uitvoering is niet bevestigd.",
+    "Réponse reçue. Vérifiez l’état du véhicule ; l’exécution physique n’est pas confirmée.",
+    "Antwort erhalten. Fahrzeugstatus prüfen; physische Ausführung nicht bestätigt."
+  ],
+  "Request failed or outcome is uncertain. Check vehicle status before trying again.": [
+    "Aanvraag mislukt of uitkomst onzeker. Controleer het voertuig vóór herhaling.",
+    "Échec ou résultat incertain. Vérifiez le véhicule avant de réessayer.",
+    "Anfrage fehlgeschlagen oder Ergebnis ungewiss. Fahrzeug vor erneutem Versuch prüfen."
+  ],
+  "Choose a value within the available range.": [
+    "Kies een waarde binnen het beschikbare bereik.",
+    "Choisissez une valeur dans la plage autorisée.",
+    "Wählen Sie einen Wert im verfügbaren Bereich."
+  ],
+  "Settings request returned. Check the reported value before relying on the change.": [
+    "Instellingsaanvraag beantwoord. Controleer de gemelde waarde.",
+    "Réponse reçue. Vérifiez la valeur signalée avant de vous fier au changement.",
+    "Einstellungsanfrage beantwortet. Gemeldeten Wert prüfen."
+  ],
+  "Settings request failed or is uncertain. Your edit is retained.": [
+    "Instellingsaanvraag mislukt of onzeker. Je wijziging blijft bewaard.",
+    "Échec ou résultat incertain. Votre modification est conservée.",
+    "Einstellungsanfrage fehlgeschlagen oder ungewiss. Änderung bleibt erhalten."
+  ],
+  "Trip archive unavailable.": [
+    "Rittenhistoriek niet beschikbaar.",
+    "Historique des trajets indisponible.",
+    "Fahrtenhistorie nicht verfügbar."
+  ],
+  "Service details saved in Home Assistant.": [
+    "Onderhoudsgegevens bewaard in Home Assistant.",
+    "Données d’entretien enregistrées dans Home Assistant.",
+    "Servicedaten in Home Assistant gespeichert."
+  ],
+  "Service details could not be saved or loaded. Check the entries and access.": [
+    "Onderhoudsgegevens konden niet worden geladen of bewaard. Controleer invoer en toegang.",
+    "Impossible de charger ou enregistrer les données d’entretien. Vérifiez les données et l’accès.",
+    "Servicedaten konnten nicht geladen oder gespeichert werden. Eingaben und Zugriff prüfen."
+  ],
+  "Send {action} to {vehicle} ({control})?": [
+    "{action} sturen naar {vehicle} ({control})?",
+    "Envoyer {action} à {vehicle} ({control}) ?",
+    "{action} an {vehicle} senden ({control})?"
+  ],
+  "Apply {control} to {vehicle}?": [
+    "{control} toepassen op {vehicle}?",
+    "Appliquer {control} à {vehicle} ?",
+    "{control} für {vehicle} übernehmen?"
+  ]
+};
 class AudiVehiclePanel extends HTMLElement {
   constructor() {
     super();
@@ -285,11 +1062,27 @@ class AudiVehiclePanel extends HTMLElement {
     const rows = this.current()?.entities || [];
     if (
       !before ||
+      before.language !== hass.language ||
       rows.some((r) => before.states[r.entity_id] !== hass.states[r.entity_id])
     ) {
       const active = this.shadowRoot.activeElement?.dataset;
       if (!active?.editEntity && !active?.serviceField) this.render();
     }
+  }
+  tr(label) {
+    const lang = String(this._hass?.language || "en").split("-")[0].toLowerCase();
+    const index = ["nl", "fr", "de"].indexOf(lang);
+    return index >= 0 ? PANEL_LABELS[label]?.[index] || label : label;
+  }
+  qualityLabel(state) {
+    return this.tr(quality(state));
+  }
+  display(state) {
+    if (!available(state)) return this.tr(valueText(state));
+    const value = this._hass?.formatEntityState?.(state) || valueText({
+      ...state, attributes: {...state.attributes, state_is_optimistic:false}
+    });
+    return (state.attributes?.state_is_optimistic ? this.tr("Requested: ") : "") + value;
   }
   entityLabel(row) {
     const key = row.translation_key;
@@ -561,7 +1354,7 @@ class AudiVehiclePanel extends HTMLElement {
   section(label, rows, className = "grid") {
     return rows.length
       ? "<section><h2>" +
-          esc(label) +
+          esc(this.tr(label)) +
           '</h2><div class="' +
           className +
           '">' +
@@ -613,23 +1406,23 @@ class AudiVehiclePanel extends HTMLElement {
           '"><span class="label"><ha-icon icon="' +
           icon +
           '"></ha-icon> ' +
-          label +
+          esc(this.tr(label)) +
           "</span><strong>" +
-          esc(valueText(state)) +
+          esc(this.display(state)) +
           "</strong>" +
           (pct
             ? '<div class="meter"><span style="width:' + n + '%"></span></div>'
             : "") +
           (range
             ? "<small>" +
-              esc(valueText(range)) +
+              esc(this.display(range)) +
               " " +
               role +
               " range" +
-              (quality(range) ? " · " + esc(quality(range)) : "") +
+              (this.qualityLabel(range) ? " · " + esc(this.qualityLabel(range)) : "") +
               "</small>"
             : "") +
-          (quality(state) ? "<small>" + esc(quality(state)) + "</small>" : "") +
+          (this.qualityLabel(state) ? "<small>" + esc(this.qualityLabel(state)) + "</small>" : "") +
           "</article>"
         );
       })
@@ -638,9 +1431,9 @@ class AudiVehiclePanel extends HTMLElement {
     return (
       (html ? '<div class="energy-grid">' + html + "</div>" : "") +
       (available(range)
-        ? '<p class="total-range">Total range · ' +
-          esc(valueText(range)) +
-          (quality(range) ? " · " + esc(quality(range)) : "") +
+        ? '<p class="total-range">' + esc(this.tr("Total range")) + " · " +
+          esc(this.display(range)) +
+          (this.qualityLabel(range) ? " · " + esc(this.qualityLabel(range)) : "") +
           "</p>"
         : "")
     );
@@ -653,7 +1446,7 @@ class AudiVehiclePanel extends HTMLElement {
           '"><ha-icon icon="' +
           icon +
           '"></ha-icon>' +
-          label +
+          esc(this.tr(label)) +
           "</button>"
         : "";
     const button = (row, action, icon, label) =>
@@ -667,7 +1460,7 @@ class AudiVehiclePanel extends HTMLElement {
           '><ha-icon icon="' +
           icon +
           '"></ha-icon>' +
-          esc(label) +
+          esc(this.tr(label)) +
           "</button>"
         : "";
     const lock = this.row("lock.lock");
@@ -701,7 +1494,7 @@ class AudiVehiclePanel extends HTMLElement {
         : link("Access & Security", "Access", "mdi:lock-outline")) +
       button(flash, flashAction, "mdi:lightbulb-outline", "Flash");
     return content
-      ? '<section><h2>Quick actions</h2><div class="shortcuts">' +
+      ? ('<section><h2>' + esc(this.tr("Quick actions")) + '</h2><div class="shortcuts">') +
           content +
           "</div></section>"
       : "";
@@ -726,23 +1519,23 @@ class AudiVehiclePanel extends HTMLElement {
           '"><ha-icon icon="' +
           icon +
           '"></ha-icon><span>' +
-          label +
+          esc(this.tr(label)) +
           '</span><span class="status-value">' +
-          esc(valueText(state)) +
-          (quality(state) ? "<small>" + esc(quality(state)) + "</small>" : "") +
+          esc(this.display(state)) +
+          (this.qualityLabel(state) ? "<small>" + esc(this.qualityLabel(state)) + "</small>" : "") +
           '</span><ha-icon icon="mdi:chevron-right"></ha-icon></button>'
         );
       })
       .join("");
     const service = this.reading("sensor.service_overview");
     const serviceHtml = this.row("sensor.service_overview")
-      ? '<section class="status-card"><h2>Service &amp; maintenance</h2><button class="status-row" data-tab="Service &amp; Health"><ha-icon icon="mdi:wrench-outline"></ha-icon><span>Maintenance</span><span class="status-value">' +
-        esc(valueText(service)) +
+      ? ('<section class="status-card"><h2>' + esc(this.tr("Service & maintenance")) + '</h2><button class="status-row" data-tab="Service &amp; Health"><ha-icon icon="mdi:wrench-outline"></ha-icon><span>' + esc(this.tr("Maintenance")) + '</span><span class="status-value">') +
+        esc(this.display(service)) +
         '</span><ha-icon icon="mdi:chevron-right"></ha-icon></button></section>'
       : "";
     return (
       (rows
-        ? '<section class="status-card"><h2>Vehicle status</h2>' +
+        ? ('<section class="status-card"><h2>' + esc(this.tr("Vehicle status")) + '</h2>') +
           rows +
           "</section>"
         : "") + serviceHtml
@@ -786,7 +1579,7 @@ class AudiVehiclePanel extends HTMLElement {
       Number.isFinite(attrs.max_temp)
     ) {
       field =
-        '<input type="number" aria-label="Target temperature" data-edit-entity="' +
+        ('<input type="number" aria-label="' + esc(this.tr("Target temperature")) + '" data-edit-entity="') +
         id +
         '" min="' +
         esc(attrs.min_temp) +
@@ -820,7 +1613,7 @@ class AudiVehiclePanel extends HTMLElement {
               '" ' +
               (o === value ? "selected" : "") +
               ">" +
-              esc(title(o)) +
+              esc(this.tr(title(o))) +
               "</option>",
           )
           .join("") +
@@ -833,13 +1626,13 @@ class AudiVehiclePanel extends HTMLElement {
           id +
           '" data-save ' +
           disabled +
-          ">Apply</button></div>"
+          (">" + esc(this.tr("Apply")) + "</button></div>")
       : "";
   }
   tile(row, compact = false) {
     const s = this.state(row);
     const a = s?.attributes || {};
-    const q = quality(s);
+    const q = this.qualityLabel(s);
     const actions = actionsFor(row, s);
     const control =
       row.control && /^(number|select|climate|switch|lock)\./.test(row.key);
@@ -863,7 +1656,7 @@ class AudiVehiclePanel extends HTMLElement {
           '" ' +
           (busy ? "disabled" : "") +
           ">" +
-          esc(x.label) +
+          esc(this.tr(x.label)) +
           "</button>",
       )
       .join("");
@@ -872,9 +1665,9 @@ class AudiVehiclePanel extends HTMLElement {
       esc(this.entityLabel(row)) +
       "</span>" +
       (!button
-        ? "<strong>" + esc(valueText(s)) + "</strong>"
+        ? "<strong>" + esc(this.display(s)) + "</strong>"
         : "<strong>" +
-          (actions.length ? "Available" : "Unavailable") +
+          esc(this.tr(actions.length ? "Available" : "Unavailable")) +
           "</strong>") +
       (detail ? "<small>" + esc(detail) + "</small>" : "") +
       (available(s) &&
@@ -898,7 +1691,7 @@ class AudiVehiclePanel extends HTMLElement {
         : "") +
       (command && typeof command === "string"
         ? "<small>" +
-          esc(
+          esc(this.tr(
             {
               pending: "Request pending",
               accepted_unconfirmed: "Request accepted · awaiting vehicle",
@@ -907,7 +1700,7 @@ class AudiVehiclePanel extends HTMLElement {
               rejected: "Request rejected",
               uncertain: "Outcome uncertain · check before retrying",
             }[command] || "Check request status",
-          ) +
+          )) +
           "</small>"
         : "") +
       this.editor(row, s) +
@@ -918,7 +1711,7 @@ class AudiVehiclePanel extends HTMLElement {
         : '<button data-entity="' +
           esc(row.entity_id) +
           '" data-details>' +
-          (control ? "Control / edit" : "Details") +
+          esc(this.tr(control ? "Control / edit" : "Details")) +
           "</button>") +
       "</div></article>"
     );
@@ -970,14 +1763,14 @@ class AudiVehiclePanel extends HTMLElement {
       ["warranty_expiry", "Warranty expiry"],
     ];
     return (
-      '<section class="status-card"><h2>Service preferences</h2><p class="muted">Your local information, not manufacturer records.</p>' +
+      ('<section class="status-card"><h2>' + esc(this.tr("Service preferences")) + '</h2><p class="muted">' + esc(this.tr("Your local information, not manufacturer records.")) + '</p>') +
       (this.serviceDraft
         ? '<div class="service-form">' +
           fields
             .map(
               ([key, label]) =>
                 "<label>" +
-                label +
+                esc(this.tr(label)) +
                 '<input maxlength="255" type="' +
                 (key.endsWith("_date") || key === "warranty_expiry"
                   ? "date"
@@ -991,12 +1784,12 @@ class AudiVehiclePanel extends HTMLElement {
             .join("") +
           '</div><div class="actions"><button class="action" data-service-save ' +
           (this.serviceBusy ? "disabled" : "") +
-          ">Save details</button><button data-service-cancel " +
+          (">" + esc(this.tr("Save details")) + "</button><button data-service-cancel ") +
           (this.serviceBusy ? "disabled" : "") +
-          ">Close</button></div>"
+          (">" + esc(this.tr("Close")) + "</button></div>")
         : "<button data-service-edit " +
           (this.serviceBusy ? "disabled" : "") +
-          ">Edit service details</button>") +
+          (">" + esc(this.tr("Edit service details")) + "</button>")) +
       "</section>"
     );
   }
@@ -1014,7 +1807,7 @@ class AudiVehiclePanel extends HTMLElement {
     const targetSource = a.target_temperature_source === "local_pending" ? "Local preference · applied on next start" : a.target_temperature_source === "optimistic" ? "Requested temperature · awaiting vehicle" : a.target_temperature_source === "last_known_vehicle" ? "Last reported target" : "";
     const source = a.state_is_optimistic
       ? "Requested · awaiting vehicle"
-      : quality(state);
+      : this.qualityLabel(state);
     const actions = actionsFor(row, state);
     const id = esc(row.entity_id);
     const busy = this.busy.has(row.entity_id) ? "disabled" : "";
@@ -1023,7 +1816,7 @@ class AudiVehiclePanel extends HTMLElement {
       Number.isFinite(a.min_temp) &&
       Number.isFinite(a.max_temp) &&
       a.max_temp > a.min_temp
-        ? '<svg viewBox="0 0 200 130" role="img" aria-label="Target temperature"><path d="M24 113 A80 80 0 1 1 176 113" fill="none" stroke="var(--divider-color)" stroke-width="10" stroke-linecap="round"/><path d="M24 113 A80 80 0 1 1 176 113" fill="none" stroke="var(--primary-color)" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="' +
+        ? ('<svg viewBox="0 0 200 130" role="img" aria-label="' + esc(this.tr("Target temperature")) + '"><path d="M24 113 A80 80 0 1 1 176 113" fill="none" stroke="var(--divider-color)" stroke-width="10" stroke-linecap="round"/><path d="M24 113 A80 80 0 1 1 176 113" fill="none" stroke="var(--primary-color)" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="') +
           Math.max(
             0,
             Math.min(
@@ -1036,14 +1829,14 @@ class AudiVehiclePanel extends HTMLElement {
           '°</text><text x="100" y="104" text-anchor="middle" fill="currentColor" font-size="11">' +
           esc(unit) +
           "</text></svg>"
-        : '<strong class="climate-unknown">Target temperature unavailable</strong>';
+        : ('<strong class="climate-unknown">' + esc(this.tr("Target temperature unavailable")) + '</strong>');
     return (
-      '<section class="status-card climate-panel"><h2>Cabin climate</h2>' +
+      ('<section class="status-card climate-panel"><h2>' + esc(this.tr("Cabin climate")) + '</h2>') +
       dial +
-      (targetSource ? "<p class=\"muted\">" + esc(targetSource) + "</p>" : "") +
+      (targetSource ? "<p class=\"muted\">" + esc(this.tr(targetSource)) + "</p>" : "") +
       "<p>" +
-      esc(valueText(state)) +
-      (source ? " · " + esc(source) : "") +
+      esc(this.display(state)) +
+      (source ? " · " + esc(this.tr(source)) : "") +
       "</p>" +
       '<div class="actions">' +
       actions
@@ -1056,7 +1849,7 @@ class AudiVehiclePanel extends HTMLElement {
             '" ' +
             busy +
             ">" +
-            esc(action.label) +
+            esc(this.tr(action.label)) +
             "</button>",
         )
         .join("") +
@@ -1064,7 +1857,7 @@ class AudiVehiclePanel extends HTMLElement {
       this.editor(row, state) +
       '<button data-entity="' +
       id +
-      '" data-details>Climate details</button></section>'
+      ('" data-details>' + esc(this.tr("Climate details")) + '</button></section>')
     );
   }
   chargingPanel() {
@@ -1118,13 +1911,13 @@ class AudiVehiclePanel extends HTMLElement {
       ["Estimated completion", complete],
     ].filter(([, s]) => s);
     return (
-      '<section class="status-card charge-panel"><h2>Charging</h2>' +
+      ('<section class="status-card charge-panel"><h2>' + esc(this.tr("Charging")) + '</h2>') +
       (battery
         ? '<div class="charge-level"><strong>' +
-          esc(valueText(battery)) +
+          esc(this.display(battery)) +
           "</strong>" +
-          (quality(battery)
-            ? "<small>" + esc(quality(battery)) + "</small>"
+          (this.qualityLabel(battery)
+            ? "<small>" + esc(this.qualityLabel(battery)) + "</small>"
             : "") +
           (pct
             ? '<div class="meter"><span style="width:' + n + '%"></span></div>'
@@ -1135,10 +1928,10 @@ class AudiVehiclePanel extends HTMLElement {
         .map(
           ([label, s]) =>
             '<div class="status-row"><span>' +
-            label +
+            esc(this.tr(label)) +
             '</span><span class="status-value">' +
-            esc(valueText(s)) +
-            (quality(s) ? "<small>" + esc(quality(s)) + "</small>" : "") +
+            esc(this.display(s)) +
+            (this.qualityLabel(s) ? "<small>" + esc(this.qualityLabel(s)) + "</small>" : "") +
             "</span></div>",
         )
         .join("") +
@@ -1155,10 +1948,10 @@ class AudiVehiclePanel extends HTMLElement {
     const list = envelope?.data?.items;
     if (!Array.isArray(list)) return "";
     return (
-      '<section class="status-card"><h2>Connected services</h2><p class="muted">Reported by Audi · ' +
+      ('<section class="status-card"><h2>' + esc(this.tr("Connected services")) + '</h2><p class="muted">Reported by Audi · ') +
       esc(
-        quality({ state: "reported", attributes: envelope }) ||
-          "Capture time unknown",
+        this.qualityLabel({ state: "reported", attributes: envelope }) ||
+          this.tr("Capture time unknown"),
       ) +
       "</p>" +
       list
@@ -1168,12 +1961,12 @@ class AudiVehiclePanel extends HTMLElement {
             esc(title(service.id)) +
             '</span><span class="status-value">' +
             (service.expiration_date
-              ? "Expires " + esc(service.expiration_date.slice(0, 10))
-              : "Expiry not reported") +
+              ? esc(this.tr("Expires")) + " " + esc(service.expiration_date.slice(0, 10))
+              : esc(this.tr("Expiry not reported"))) +
             "</span></div>",
         )
         .join("") +
-      (list.length ? "" : "<p>No service records returned.</p>") +
+      (list.length ? "" : ("<p>" + esc(this.tr("No service records returned.")) + "</p>")) +
       "</section>"
     );
   }
@@ -1202,17 +1995,17 @@ class AudiVehiclePanel extends HTMLElement {
       )
       .join("");
     return (
-      '<section class="status-card"><h2>Vehicle health &amp; notices</h2><p class="muted">' +
+      ('<section class="status-card"><h2>' + esc(this.tr("Vehicle health & notices")) + '</h2><p class="muted">') +
       esc(
-        quality({ state: "reported", attributes: envelope }) ||
-          "Capture time unknown",
+        this.qualityLabel({ state: "reported", attributes: envelope }) ||
+          this.tr("Capture time unknown"),
       ) +
       "</p>" +
       (data.tyre_warning_reported === true
-        ? '<p class="attention">Tyre warning reported by Audi.</p>'
+        ? ('<p class="attention">' + esc(this.tr("Tyre warning reported by Audi.")) + '</p>')
         : "") +
       (rows ||
-        "<p>No specific warning was returned. This does not establish that the vehicle has no faults or recalls.</p>") +
+        ("<p>" + esc(this.tr("No specific warning was returned. This does not establish that the vehicle has no faults or recalls.")) + "</p>")) +
       "</section>"
     );
   }
@@ -1268,7 +2061,7 @@ class AudiVehiclePanel extends HTMLElement {
               );
             return (
               '<div class="status-row"><span>' +
-              esc(time || "Time not reported") +
+              esc(time || this.tr("Time not reported")) +
               (days?.length
                 ? "<small>" + esc(days.join(", ")) + "</small>"
                 : "") +
@@ -1284,14 +2077,14 @@ class AudiVehiclePanel extends HTMLElement {
           .join("");
         return (
           '<section class="status-card"><h2>' +
-          label +
+          esc(this.tr(label)) +
           '</h2><p class="muted">' +
           esc(
-            quality({ state: "reported", attributes: envelope }) ||
+            this.qualityLabel({ state: "reported", attributes: envelope }) ||
               "Reported schedule",
           ) +
-          " · Read-only vehicle schedule</p>" +
-          (content || (envelope.data.received_count > 0 ? "<p>Schedules were returned but could not be interpreted.</p>" : "<p>No schedules reported in this response.</p>")) +
+          " · " + esc(this.tr("Read-only vehicle schedule")) + "</p>" +
+          (content || (envelope.data.received_count > 0 ? ("<p>" + esc(this.tr("Schedules were returned but could not be interpreted.")) + "</p>") : ("<p>" + esc(this.tr("No schedules reported in this response.")) + "</p>"))) +
           "</section>"
         );
       })
@@ -1311,15 +2104,15 @@ class AudiVehiclePanel extends HTMLElement {
       Number.isFinite(coordinates.longitude) &&
       Math.abs(coordinates.longitude) <= 180;
     return (
-      '<section class="status-card"><h2>Last reported parking position</h2>' +
+      ('<section class="status-card"><h2>' + esc(this.tr("Last reported parking position")) + '</h2>') +
       '<p class="muted">Not live driving GPS. ' +
-      esc(quality(state)) +
+      esc(this.qualityLabel(state)) +
       "</p>" +
       (valid
         ? '<div id="parking-map"></div><button data-entity="' +
           esc(row.entity_id) +
-          '" data-details>Open parking map</button>'
-        : "<p>Parking position unavailable.</p>") +
+          ('" data-details>' + esc(this.tr("Open parking map")) + '</button>')
+        : ("<p>" + esc(this.tr("Parking position unavailable.")) + "</p>")) +
       "</section>"
     );
   }
@@ -1377,7 +2170,7 @@ class AudiVehiclePanel extends HTMLElement {
     if (!values.length) return "";
     const max = Math.max(1, ...values.map((trip) => trip.mileage));
     return (
-      '<div class="trip-chart" aria-label="Distance per recorded trip">' +
+      ('<div class="trip-chart" aria-label="' + esc(this.tr("Distance per recorded trip")) + '">') +
       values
         .map(
           (trip) =>
@@ -1398,20 +2191,20 @@ class AudiVehiclePanel extends HTMLElement {
     if (!row) return "";
     const data = this.archive;
     let html =
-      '<section><h2>Observed trip archive</h2><p class="muted">Recorded trips only; not a complete lifetime history.</p><div class="actions">' +
+      ('<section><h2>' + esc(this.tr("Observed trip archive")) + '</h2><p class="muted">' + esc(this.tr("Recorded trips only; not a complete lifetime history.")) + '</p><div class="actions">') +
       '<button data-trips="0" ' +
       (this.archiveLoading ? "disabled" : "") +
-      ">Load latest</button>" +
+      (">" + esc(this.tr("Load latest")) + "</button>") +
       "<button data-export " +
       (this.archiveLoading ? "disabled" : "") +
-      ">Export JSON</button></div>";
+      (">" + esc(this.tr("Export JSON")) + "</button></div>");
     if (data) {
       html +=
         "<p>" +
         esc(data.total) +
         " archived records</p>" +
         this.tripChart(data.trips || []) +
-        '<div class="table"><table><thead><tr><th>Date</th><th>Distance</th><th>Electric</th><th>Fuel</th></tr></thead><tbody>';
+        ('<div class="table"><table><thead><tr><th>' + esc(this.tr("Date")) + '</th><th>' + esc(this.tr("Distance")) + '</th><th>' + esc(this.tr("Electric")) + '</th><th>' + esc(this.tr("Fuel")) + '</th></tr></thead><tbody>');
       for (const trip of data.trips || [])
         html +=
           "<tr><td>" +
@@ -1436,10 +2229,10 @@ class AudiVehiclePanel extends HTMLElement {
         (data.offset > 0
           ? '<button data-trips="' +
             Math.max(0, data.offset - 25) +
-            '">Previous</button>'
+            ('">' + esc(this.tr("Previous")) + '</button>')
           : "") +
         (data.offset + 25 < data.total
-          ? '<button data-trips="' + (data.offset + 25) + '">Next</button>'
+          ? '<button data-trips="' + (data.offset + 25) + ('">' + esc(this.tr("Next")) + '</button>')
           : "") +
         "</div>";
     }
@@ -1475,12 +2268,12 @@ class AudiVehiclePanel extends HTMLElement {
           '" aria-pressed="' +
           (tab === this.tab) +
           '">' +
-          esc(TAB_LABEL[tab] || tab) +
+          esc(this.tr(TAB_LABEL[tab] || tab)) +
           "</button>",
       )
       .join("");
     const selector =
-      '<select id="vehicle-select" aria-label="Vehicle">' +
+      ('<select id="vehicle-select" aria-label="' + esc(this.tr("Vehicle")) + '">') +
       this.vehicles
         .map(
           (v) =>
@@ -1498,17 +2291,17 @@ class AudiVehiclePanel extends HTMLElement {
     if (vehicle) {
       const lockState = this.reading("lock.lock");
       const moving = this.reading("binary_sensor.is_moving");
-      const lockLabel = available(lockState) ? valueText(lockState) : "";
+      const lockLabel = available(lockState) ? this.display(lockState) : "";
       const movingLabel =
         available(moving) &&
         moving.attributes?.vehicle_freshness === "fresh" &&
         moving.state === "off"
-          ? "Parked"
+          ? this.tr("Parked")
           : "";
       const status = [movingLabel, lockLabel].filter(Boolean).join(" · ");
       body =
         '<section class="hero"><div class="hero-head"><div><h1>' +
-        esc(available(modelState) ? valueText(modelState) : vehicle.name) +
+        esc(available(modelState) ? this.display(modelState) : vehicle.name) +
         "</h1><p>" +
         esc(
           [attrs.model_year, attrs.vehicle_type && title(attrs.vehicle_type)]
@@ -1519,8 +2312,8 @@ class AudiVehiclePanel extends HTMLElement {
         (status
           ? '<p class="hero-status">' +
             esc(status) +
-            (lockLabel && quality(lockState)
-              ? " · " + esc(quality(lockState))
+            (lockLabel && this.qualityLabel(lockState)
+              ? " · " + esc(this.qualityLabel(lockState))
               : "") +
             "</p>"
           : "") +
@@ -1532,17 +2325,17 @@ class AudiVehiclePanel extends HTMLElement {
             esc(image) +
             '"></div>'
           : "") +
-        '<div class="hero-footer"><span>Vehicle data · ' +
+        '<div class="hero-footer"><span>' + esc(this.tr("Vehicle data")) + " · " +
         esc(
-          freshness ? valueText(this.state(freshness)) : "Freshness unknown",
+          freshness ? this.display(this.state(freshness)) : this.tr("Freshness unknown"),
         ) +
         (age && available(this.state(age))
-          ? " · " + esc(valueText(this.state(age)))
+          ? " · " + esc(this.display(this.state(age)))
           : "") +
-        '</span><button data-refresh aria-label="Refresh view" title="Refresh view" ' +
+        ('</span><button data-refresh aria-label="' + esc(this.tr("Refresh view")) + '" title="' + esc(this.tr("Refresh view")) + '" ') +
         (this.loading ? "disabled" : "") +
         '><ha-icon icon="mdi:refresh"></ha-icon></button></div></section>' +
-        '<nav aria-label="Vehicle functions">' +
+        ('<nav aria-label="' + esc(this.tr("Vehicle functions")) + '">') +
         nav +
         "</nav>";
       const primary = this.ordered(rows, PRIMARY[this.tab] || []);
@@ -1636,7 +2429,7 @@ class AudiVehiclePanel extends HTMLElement {
           '<section><button class="disclosure" data-expand aria-expanded="' +
           expanded +
           '">' +
-          (expanded ? "Hide details" : "More details") +
+          esc(this.tr(expanded ? "Hide details" : "More details")) +
           "</button>" +
           (expanded ? this.section("Additional information", remaining) : "") +
           "</section>";
@@ -1650,10 +2443,10 @@ class AudiVehiclePanel extends HTMLElement {
       if (this.tab === "Vehicle & Documents") body += this.ownershipHTML();
       if (this.tab === "Vehicle & Documents" && available(modelState))
         body +=
-          "<section><h2>Vehicle identity</h2><p>" +
-          esc(attrs.model_year || "Model year unknown") +
+          ("<section><h2>" + esc(this.tr("Vehicle identity")) + "</h2><p>") +
+          esc(attrs.model_year || this.tr("Model year unknown")) +
           " · " +
-          esc(title(attrs.vehicle_type || "Powertrain unknown")) +
+          esc(attrs.vehicle_type ? title(attrs.vehicle_type) : this.tr("Powertrain unknown")) +
           '</p><p class="muted">' +
           esc(
             attrs.identity_restored
@@ -1665,33 +2458,33 @@ class AudiVehiclePanel extends HTMLElement {
           "</p></section>";
       if (this.tab === "Vehicle & Documents")
         body +=
-          '<section><h2>Official documents & information</h2><p class="muted">Open the official Audi services for your vehicle.</p><div class="actions">' +
+          ('<section><h2>' + esc(this.tr("Official documents & information")) + '</h2><p class="muted">' + esc(this.tr("Open the official Audi services for your vehicle.")) + '</p><div class="actions">') +
           DOCS.map(
             ([label, url]) =>
               '<a href="' +
               url +
               '" target="_blank" rel="noopener noreferrer">' +
-              esc(label) +
+              esc(this.tr(label)) +
               " ↗</a>",
           ).join("") +
           "</div></section>";
       if (this.tab === "Service & Health" && this._hass?.user?.is_admin)
         body +=
-          '<section><h2>Manage service details</h2><a href="' + esc(this.configurationURL()) + '">Open Audi Connect configuration</a><p class="muted">Edit local dealer, warranty and appointment information in Service & maintenance.</p></section>';
+          ('<section><h2>' + esc(this.tr("Manage service details")) + '</h2><a href="') + esc(this.configurationURL()) + ('">' + esc(this.tr("Open Audi Connect configuration")) + '</a><p class="muted">' + esc(this.tr("Edit local dealer, warranty and appointment information in Service & maintenance.")) + '</p></section>');
       if (this.tab === "Settings")
         body +=
-          "<section><h2>Configuration</h2>" +
+          ("<section><h2>" + esc(this.tr("Configuration")) + "</h2>") +
           (this._hass?.user?.is_admin
-            ? '<p>Manage your account, vehicle preferences, service details and connected data sources.</p><div class="actions"><a href="' + esc(this.configurationURL()) + '">Manage account &amp; preferences</a><a href="/config/devices/device/' +
+            ? ('<p>' + esc(this.tr("Manage your account, vehicle preferences, service details and connected data sources.")) + '</p><div class="actions"><a href="') + esc(this.configurationURL()) + ('">' + esc(this.tr("Manage account & preferences")) + '</a><a href="/config/devices/device/') +
               esc(vehicle.device_id) +
-              '">Vehicle device & entities</a></div>'
-            : "<p>Account configuration requires a Home Assistant administrator. You can manage permitted vehicle controls on the function tabs.</p>") +
+              ('">' + esc(this.tr("Vehicle device & entities")) + '</a></div>')
+            : ("<p>" + esc(this.tr("Account configuration requires a Home Assistant administrator. You can manage permitted vehicle controls on the function tabs.")) + "</p>")) +
           "</section>";
     } else
       body =
         "<section><h2>" +
-        (this.loading ? "Loading vehicles…" : "No accessible Audi vehicles") +
-        "</h2><p>Check that your Audi account is connected and that you have access to a vehicle.</p></section>";
+        esc(this.tr(this.loading ? "Loading vehicles…" : "No accessible Audi vehicles")) +
+        ("</h2><p>" + esc(this.tr("Check that your Audi account is connected and that you have access to a vehicle.")) + "</p></section>");
     this.shadowRoot.innerHTML =
       "<style>" +
       ":host{display:block;color:var(--primary-text-color);background:var(--primary-background-color);min-height:100%;font-family:var(--paper-font-body1_-_font-family,inherit)}" +
@@ -1700,15 +2493,15 @@ class AudiVehiclePanel extends HTMLElement {
       "nav{display:flex;gap:8px;overflow:auto;padding:16px 0}nav button{white-space:nowrap;flex:1;font-weight:600}.subnav{padding:0 0 8px}.subnav button{flex:0 0 auto;font-weight:400}.shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}.shortcuts button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:14px 8px}.shortcuts ha-icon{--mdc-icon-size:26px}.disclosure{width:100%;text-align:left}.glance .tile{min-height:110px}.quickbar{display:flex;gap:8px;flex-wrap:wrap}.quickbar button{flex:1 0 auto;min-width:110px}.glance .tile:not(:has(.action)):not(:has(.editor)){min-height:96px}.quick .tile{min-height:125px}nav button[aria-pressed=true],.action{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}section{margin:12px 0 24px}h2{font-size:1.15rem;margin:10px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}.tile{display:flex;flex-direction:column;gap:9px;min-height:140px;border:1px solid var(--divider-color);background:var(--card-background-color);border-radius:16px;padding:16px;overflow-wrap:anywhere}.tile strong{font-size:1.4rem;text-transform:none}.label{font-size:.86rem}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.tile button{font-size:.85rem}.editor{display:flex;gap:6px;align-items:center}.editor input,.editor select{min-width:0;width:100%}.meter{height:7px;background:var(--divider-color);border-radius:7px;overflow:hidden}.meter span{display:block;height:100%;background:var(--primary-color);border-radius:7px}.message{padding:12px;border-left:3px solid var(--primary-color);background:var(--card-background-color)}.table{overflow:auto}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--divider-color);text-align:left}" +
       "@media(max-width:600px){.hero{flex-direction:column;align-items:flex-start;gap:4px}.hero img{width:100%;max-height:145px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{padding:12px}.tile strong{font-size:1.12rem}}" +
       ".hero{display:block;padding:18px;border-radius:20px;min-height:0}.hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.hero-head h1{font-size:1.4rem}.hero-head p{margin:5px 0;color:var(--secondary-text-color)}.hero-head select{max-width:45%}.hero-status{font-size:.9rem}.hero-footer{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;color:var(--secondary-text-color);margin-top:10px;gap:8px}.hero-footer button{border:0;padding:5px;min-height:32px}.vehicle-picture{margin-top:12px;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--secondary-background-color);height:clamp(180px,36vw,360px)}.vehicle-picture img{width:100%;height:100%;max-height:none;object-fit:contain}.energy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px}.energy{background:var(--card-background-color);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}.energy strong{font-size:1.8rem}.energy ha-icon{--mdc-icon-size:18px}.electric .meter span{background:#64c99b}.fuel .meter span{background:#7da7d9}.status-card{background:var(--card-background-color);border-radius:16px;padding:16px}.status-row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--divider-color);border-radius:0;text-align:left;padding:11px 0;background:transparent}.status-row:last-child{border:0}.status-value{margin-left:auto;text-align:right}.status-value small{display:block}.total-range{color:var(--secondary-text-color);font-size:.9rem}.shortcuts button{background:var(--card-background-color);border:0}.shortcuts{grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}nav button{flex:0 0 auto;border:0;border-radius:24px;background:transparent}nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--primary-background-color)}.settings-button{border:0;background:transparent}.hero-head h1{overflow-wrap:anywhere}.service-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.service-form label{display:flex;flex-direction:column;gap:6px}.service-form input{width:100%}.trip-chart{display:grid;gap:9px;margin:16px 0}.trip-chart>div{display:grid;grid-template-columns:90px 1fr 70px;align-items:center;gap:8px}.trip-chart>div>span{text-align:right}#parking-map{margin:12px 0}.climate-panel{text-align:center}.climate-panel svg{display:block;width:min(100%,260px);margin:0 auto}.climate-panel .actions,.climate-panel .editor{justify-content:center;margin:12px auto;max-width:360px}.charge-level{display:grid;gap:8px;margin:14px 0}.charge-level strong{font-size:2.4rem}.charge-panel .actions{margin-top:16px}.attention{font-weight:600;color:var(--warning-color,var(--primary-text-color))}" +
-      '</style><main><header><div style="flex:1"><strong>Audi Connect</strong><div class="muted">My garage</div></div>' +
+      ('</style><main><header><div style="flex:1"><strong>Audi Connect</strong><div class="muted">' + esc(this.tr("My garage")) + '</div></div>') +
       (vehicle
-        ? '<button class="settings-button" data-tab="Settings" aria-label="Settings" title="Settings"><ha-icon icon="mdi:cog-outline"></ha-icon></button>'
+        ? ('<button class="settings-button" data-tab="Settings" aria-label="' + esc(this.tr("Settings")) + '" title="' + esc(this.tr("Settings")) + '"><ha-icon icon="mdi:cog-outline"></ha-icon></button>')
         : "<button data-refresh " +
           (this.loading ? "disabled" : "") +
-          ">Refresh view</button>") +
+          (">" + esc(this.tr("Refresh view")) + "</button>")) +
       "</header>" +
       (this.message
-        ? '<p class="message" role="status">' + esc(this.message) + "</p>"
+        ? '<p class="message" role="status">' + esc(this.tr(this.message)) + "</p>"
         : "") +
       body +
       "</main>";
