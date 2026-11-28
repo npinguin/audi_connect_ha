@@ -53,7 +53,11 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import DOMAIN
 from .auth import configured_spin
-from .freshness import movement_capture_valid, reading_freshness_attributes
+from .freshness import (
+    movement_capture_valid,
+    reading_freshness_attributes,
+    timestamp_is_fresh,
+)
 from .attribute_runtime import last_known_observation
 from .coordinator_clean import V3CleanCoordinator
 from .vehicle import (
@@ -2295,15 +2299,17 @@ class V3LocationChargingCurrentSelect(V3BaseEntity, SelectEntity):
         return self._control_attributes(
             "charging",
             ("set_location_charge_current",),
-            reading={
-                "value": self.current_option,
-                "captured": self.vehicle.charging_profiles_captured,
-                "observed": row.get("observed"),
-                "status": row.get("status", "unknown"),
-            },
-            source="vehicle" if self.current_option is not None else "unknown",
+            attribute="locationChargingCurrent",
+            reading={**row, "value": self.current_option},
+            source=(
+                "vehicle"
+                if self.current_option is not None
+                and timestamp_is_fresh(row.get("captured"), datetime.now(UTC))
+                else "last_known_vehicle"
+                if self.current_option is not None
+                else "unknown"
+            ),
             allow_last_known=True,
-            correlate=False,
         )
 
     async def async_select_option(self, option):

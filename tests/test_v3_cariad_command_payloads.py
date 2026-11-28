@@ -427,3 +427,47 @@ def test_missing_ppe_climate_settings_never_invent_a_parameterized_payload():
     with pytest.raises(ValueError, match="settings unavailable"):
         asyncio.run(build(obj, car(), "climate_start_settings", {"temp_c": 22}))
     assert obj.transport.request.await_count == 1
+
+
+def test_location_current_readback_is_bound_to_exact_active_profile():
+    from datetime import UTC, datetime, timedelta
+    from custom_components.audiconnect.v3.command_journal import CommandRecord
+    from custom_components.audiconnect.v3.command_readback import (
+        configure_readback,
+        reconcile_readback,
+        optimistic_expiry,
+    )
+
+    vehicle = car()
+    now = datetime.now(UTC)
+    record = CommandRecord.begin(
+        "charging",
+        "set_location_charge_current",
+        "cariad.charging.profiles.current",
+        (now - timedelta(seconds=10)).timestamp(),
+    )
+    record.observe_http(200)
+    configure_readback(record, {"profile_id": 2, "value": "reduced"})
+    assert optimistic_expiry(record) is None
+    assert CommandRecord.restore(record.snapshot()).readback_values == ["2:reduced"]
+    row = {
+        "value": {
+            "active_profile_id": 3,
+            "profiles": [{"id": 3, "maxChargingCurrent": "reduced"}],
+        },
+        "captured": now.isoformat(),
+        "observed": now.isoformat(),
+        "family": "cariad",
+        "status": "verified",
+    }
+    vehicle.readings["charging_profile_context_detail"] = row
+    assert not reconcile_readback(record, vehicle, now)
+    row["value"] = {
+        "active_profile_id": 2,
+        "profiles": [{"id": 2, "maxChargingCurrent": "reduced"}],
+    }
+    row["captured"] = (now - timedelta(seconds=20)).isoformat()
+    assert not reconcile_readback(record, vehicle, now)
+    row["captured"] = now.isoformat()
+    assert reconcile_readback(record, vehicle, now)
+    assert record.readback_observed_at == now.timestamp()

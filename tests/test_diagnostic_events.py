@@ -121,7 +121,6 @@ class TestVehicleTransport(unittest.IsolatedAsyncioTestCase):
         self.assertIs(session.request.call_args.kwargs["allow_redirects"], True)
         self.assertNotIn("middlewares", session.request.call_args.kwargs)
 
-
     async def test_actual_aiohttp_disconnect_never_replays_vehicle_write(self):
         from aiohttp import ClientSession, web
         from custom_components.audiconnect.audi_api import AudiAPI
@@ -135,7 +134,9 @@ class TestVehicleTransport(unittest.IsolatedAsyncioTestCase):
             return web.Response()
 
         app = web.Application()
-        app.router.add_route("*", "/vehicle/v1/vehicles/VIN/charging/profiles", disconnect)
+        app.router.add_route(
+            "*", "/vehicle/v1/vehicles/VIN/charging/profiles", disconnect
+        )
         runner = web.AppRunner(app)
         await runner.setup()
         try:

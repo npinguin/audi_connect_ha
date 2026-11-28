@@ -1032,6 +1032,10 @@ class CommandEngine:
                 raise ValueError(
                     "Climate parameter combination requires vehicle discovery"
                 )
+            if aspect == "set_location_charge_current" and capability == "charging":
+                params = dict(params or {})
+                if params.get("profile_id") is None:
+                    params["profile_id"] = car.active_charging_profile_id
             prepared = await self._prepare_command(car, ident, params)
             self._reserve_wake(vin, ident)
             record = CommandRecord.begin(

@@ -218,7 +218,12 @@ def _tyre_warning(row):
         return False
     kind = row.get("type")
     if isinstance(kind, str) and kind.casefold() in (
-        "tyre", "tire", "tyrepressure", "tirepressure", "tyre_pressure", "tire_pressure"
+        "tyre",
+        "tire",
+        "tyrepressure",
+        "tirepressure",
+        "tyre_pressure",
+        "tire_pressure",
     ):
         return True
     # Audi can report a generic stoWarning with only localized text. Do not
@@ -228,8 +233,7 @@ def _tyre_warning(row):
         return False
     words = re.findall(r"[^\W\d_]+", message[:300].casefold())
     return any(
-        word in ("tyre", "tyres", "tire", "tires")
-        or word.startswith("reifen")
+        word in ("tyre", "tyres", "tire", "tires") or word.startswith("reifen")
         for word in words
     )
 
