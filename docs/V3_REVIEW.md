@@ -16,17 +16,17 @@ V3 enumerates vehicles during setup; the V2-only startup update preference is re
 
 The Audi Connect sidebar provides a vehicle-centred experience independent of the optional Engineering Workbench. Choose an available vehicle; only data and controls that Home Assistant grants the signed-in user for that vehicle may appear. Use the normal dashboard to understand status, perform actions, edit supported vehicle settings and inspect history, without knowing API families or enabling engineering.
 
-| Journey | Expected outcome |
-| --- | --- |
-| Overview | Vehicle identity/image where available, actual freshness, range, charge/fuel, security and health, with contextual quick actions. |
-| Charging | Actual state, plug, power, range, ETA, charging targets, active profile, current and mode; operate the existing native controls. |
-| Climate | Actual climate state, target temperature, supported zones/heating and existing timer information; change supported native settings and actions. |
-| Access & Security | Door/window/lock state and supported actions; distinguish unknown and last-known from secure. |
-| Location | Last reported parking location/time and native tracker; never describe a retained position as live. |
-| Trips & Consumption | Native trip statistics and existing scoped archive, paginated details and bounded export with appropriate access. |
-| Service & Health | Native inspection/oil/tyre data and existing local dealer, appointment and warranty settings. |
-| Vehicle & Documents | Model/year/image/powertrain and verified source data; official manual, myAudi and Data Act links without sending VIN in URLs. |
-| Settings | Existing HA configuration flow for account options, data sources, service details and explicit discovery; preserve configuration permissions and native device/automation workflows. |
+| Journey             | Expected outcome                                                                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Overview            | Vehicle identity/image where available, actual freshness, range, charge/fuel, security and health, with contextual quick actions.                                                    |
+| Charging            | Actual state, plug, power, range, ETA, charging targets, active profile, current and mode; operate the existing native controls.                                                     |
+| Climate             | Actual climate state, target temperature, supported zones/heating and existing timer information; change supported native settings and actions.                                      |
+| Access & Security   | Door/window/lock state and supported actions; distinguish unknown and last-known from secure.                                                                                        |
+| Location            | Last reported parking location/time and native tracker; never describe a retained position as live.                                                                                  |
+| Trips & Consumption | Native trip statistics and existing scoped archive, paginated details and bounded export with appropriate access.                                                                    |
+| Service & Health    | Native inspection/oil/tyre data and existing local dealer, appointment and warranty settings.                                                                                        |
+| Vehicle & Documents | Model/year/image/powertrain and verified source data; official manual, myAudi and Data Act links without sending VIN in URLs.                                                        |
+| Settings            | Existing HA configuration flow for account options, data sources, service details and explicit discovery; preserve configuration permissions and native device/automation workflows. |
 
 The UI uses Home Assistant entities and the existing command owner, including native configuration and control dialogs. A service call returning successfully does not establish physical execution. Use reported capture, actual readback and command feedback; no optimistic success in the dashboard itself. Unavailable or unsupported functions are not invented; unknown measurements remain unknown. Additional factory data, service history and recalls require authorized source evidence before integration. No separate data store, API poller or command engine.
 
