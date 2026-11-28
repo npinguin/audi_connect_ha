@@ -200,7 +200,7 @@ async def test_missing_legacy_route_is_deferred_after_profile_reload(monkeypatch
     profile = DevelopmentProfile(catalog, legacy.context)
     await engine.status._poll_legacy(legacy, profile, {})
     assert charger in calls
-    due = profile.legacy_route_retry_at["charger"]
+    due = profile.native_read_retry_at["charger"]
     restored = restore_profile(catalog, legacy.context, profile.snapshot())
     calls.clear()
     await engine.status._poll_legacy(legacy, restored, {})

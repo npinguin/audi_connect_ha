@@ -106,6 +106,10 @@ def control_decision(
         if ident not in available:
             return False
         op = profile.registry.operations[ident]
+        from .read_discovery import enrollment_deferred
+
+        if op["family"] == "cariad" and enrollment_deferred(profile):
+            return False
         group = approval_group(capability, aspect, op)
         if group not in ("non_spin", "spin"):
             return False

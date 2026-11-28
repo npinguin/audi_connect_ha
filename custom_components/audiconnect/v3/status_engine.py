@@ -35,6 +35,8 @@ from .read_discovery import (
     read_excluded,
     record_data_act_fields,
     DATA_ACT_DATASET,
+    enrollment_deferred,
+    observe_enrollment_refusal,
 )
 from .status_planner import status_groups
 
@@ -330,10 +332,10 @@ class StatusEngine:
             if read_excluded(profile, "mbb.discovery." + kind):
                 continue
             now = time.time()
-            due = profile.legacy_route_retry_at.get(kind, 0)
+            due = profile.native_read_retry_at.get(kind, 0)
             if now < due <= now + delay:
                 continue
-            profile.legacy_route_retry_at.pop(kind, None)
+            profile.native_read_retry_at.pop(kind, None)
             path = template.format(VIN=car.vin, COUNTRY=car.country, TYPE="Audi")
             try:
                 response = await self.transport.request("mbb", "GET", path)
@@ -344,7 +346,7 @@ class StatusEngine:
                 profile, "mbb.discovery." + kind, "mbb", "GET", response, car.vin
             )
             if response.status in (404, 410):
-                profile.legacy_route_retry_at[kind] = time.time() + delay
+                profile.native_read_retry_at[kind] = time.time() + delay
                 continue
             if response.status in (401, 403, 429) or response.status >= 500:
                 break
@@ -388,6 +390,8 @@ class StatusEngine:
         # extends it; cached trip scopes alone never prove success.
         profile.trip_poll_due_at = now + 900
         complete = True
+        if car.context.auth != "legacy" and enrollment_deferred(profile):
+            return
         if car.context.auth == "legacy":
             from .trips import normalize_mbb_trips
             from datetime import timedelta
@@ -852,6 +856,7 @@ class StatusEngine:
                 or self.vehicles.get(car.vin.lower()) is not car
                 or self.profiles.get(car.vin.lower()) is not profile
                 or read_excluded(profile, ident)
+                or enrollment_deferred(profile)
                 or profile.job_discovery.get("charging") == "unsupported"
             ):
                 return
@@ -861,6 +866,8 @@ class StatusEngine:
             if not current():
                 return
             self._api_record(profile, ident, "cariad", "GET", reply, car.vin)
+            if observe_enrollment_refusal(profile, reply):
+                return
             if 200 <= reply.status < 300:
                 self._observe_cariad_status(
                     car, profile, reply, operation=ident, complete_discovery=False
@@ -887,7 +894,7 @@ class StatusEngine:
                 vehicle.context.auth == "legacy"
                 and len(profile.registry.capabilities) > 1
             ):
-                if vehicle.legacy_cariad:
+                if vehicle.legacy_cariad and not enrollment_deferred(profile):
                     # V2 reads selective-status even on its legacy IDK session.
                     path = selective_status_path(
                         vehicle.vin, ",".join(planned_jobs(vehicle, profile))
@@ -896,6 +903,8 @@ class StatusEngine:
                         reply = await self.transport.request("cariad", "GET", path)
                     except (RuntimeError, ValueError, OSError, TimeoutError):
                         reply = None
+                    if reply:
+                        observe_enrollment_refusal(profile, reply)
                     if reply and 200 <= reply.status < 300:
                         polled_responses[(key, "cariad", path)] = reply
                         self._observe_cariad_status(vehicle, profile, reply)
@@ -921,7 +930,9 @@ class StatusEngine:
                     if profile.custom.get(ident, {}).get("variables"):
                         continue
                     op = profile.registry.operations[ident]
-                    if read_excluded(profile, ident):
+                    if read_excluded(profile, ident) or (
+                        op["family"] == "cariad" and enrollment_deferred(profile)
+                    ):
                         continue
                     if (
                         "selectivestatus?jobs=" in op["path"]
@@ -970,6 +981,10 @@ class StatusEngine:
                     self._api_record(
                         profile, ident, family, method, response, vehicle.vin
                     )
+                    if family == "cariad" and observe_enrollment_refusal(
+                        profile, response
+                    ):
+                        break
                     if 200 <= response.status < 300:
                         cloud_reachable = True
                         if ident == batch and family == "cariad":
@@ -1119,6 +1134,8 @@ class StatusEngine:
                 profile.registry.capabilities
             ) <= 1:
                 continue  # Pilot-only synthetic tests and legacy cars are unaffected.
+            if enrollment_deferred(profile):
+                continue
             if not profile.job_discovery:
                 continue  # No successful bulk GET yet; don't spray blind requests.
             if remaining_discovery <= 0:
@@ -1144,6 +1161,8 @@ class StatusEngine:
                     record_jobs(
                         profile, jobs, status=response.status, payload=response.data
                     )
+                    break
+                if observe_enrollment_refusal(profile, response):
                     break
                 reserve_group(profile, jobs)
                 if 200 <= response.status < 300:
@@ -1183,6 +1202,8 @@ class StatusEngine:
                     or (family == "cariad" and car.legacy_cariad)
                 ):
                     continue
+                if family == "cariad" and enrollment_deferred(profile):
+                    continue
                 response = polled_responses.get((key, family, path))
                 if response is None:
                     try:
@@ -1200,6 +1221,10 @@ class StatusEngine:
                     self._api_record(
                         profile, operation, family, "GET", response, car.vin
                     )
+                if family == "cariad" and observe_enrollment_refusal(
+                    profile, response
+                ):
+                    continue
                 for ident, route, mappings in selected:
                     self.record_attribute_response(
                         car, profile, ident, route, mappings, response
@@ -1302,8 +1327,10 @@ class StatusEngine:
                 continue
             ident = "cariad.mobility.status.parkingPosition"
             profile = self.profiles[car.vin.lower()]
-            if ident not in profile.registry.operations or read_excluded(
-                profile, ident
+            if (
+                ident not in profile.registry.operations
+                or read_excluded(profile, ident)
+                or enrollment_deferred(profile)
             ):
                 continue
             family, method, path, _ = self._operation_request(car, ident)
