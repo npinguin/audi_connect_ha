@@ -321,6 +321,11 @@ class V3Engine:
             profile = self.profiles.get(parsed.vin.lower())
             self._rebind_identity_context(vehicle, profile, old_context)
             known[parsed.vin.lower()] = vehicle
+            if not garage:
+                from .vehicle import graphql_vehicle_metadata
+
+                if graphql_vehicle_metadata(item.get("vehicle"), parsed.vin) is None:
+                    item = {**item, "vehicle": None}
             inventory_items[parsed.vin.lower()] = item
         # An empty or malformed inventory cannot revoke a vehicle. Require two
         # complete nonempty snapshots, or an explicit local VIN exclusion.
@@ -713,6 +718,14 @@ class V3Engine:
             if isinstance(row, dict)
             and isinstance(row.get("vin"), str)
             and row["vin"].lower() == car.vin.lower()
+        ]
+        from .vehicle import graphql_vehicle_metadata
+
+        rows = [
+            {**row, "vehicle": None}
+            if graphql_vehicle_metadata(row.get("vehicle"), car.vin) is None
+            else row
+            for row in rows
         ]
         spin, known = redaction_context(self.entry, self.auth)
         # Unknown field names/types only. Never return raw unknown account values.

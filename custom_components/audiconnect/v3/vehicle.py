@@ -168,13 +168,29 @@ def powertrain_identity(vehicle):
     return {"value": value, "sources": sources, "conflict": conflict}
 
 
+def graphql_vehicle_metadata(vehicle, vin):
+    """Accept OEM metadata only when an explicit nested VIN agrees with the row.
+
+    Older native queries omit core.vin; missing identity is not a conflict.
+    Keep account membership independent from rejected manufacturer metadata.
+    """
+    if not isinstance(vehicle, dict):
+        return None
+    core = vehicle.get("core")
+    nested = core.get("vin") if isinstance(core, dict) else None
+    if nested is not None and (
+        not isinstance(nested, str) or nested.lower() != vin.lower()
+    ):
+        return None
+    return vehicle
+
+
 def select_vehicle_image(vehicle, vin):
     """Pick one trusted, public Audi render; never use arbitrary CDN URLs."""
     from urllib.parse import urlsplit, parse_qsl, unquote
 
-    if not isinstance(vehicle, dict) or not isinstance(
-        vehicle.get("renderPictures"), list
-    ):
+    vehicle = graphql_vehicle_metadata(vehicle, vin)
+    if vehicle is None or not isinstance(vehicle.get("renderPictures"), list):
         return None
     candidates = []
     for picture in vehicle["renderPictures"][:32]:
@@ -267,7 +283,7 @@ class V3Vehicle:
         vin = item.get("vin")
         if not isinstance(vin, str) or len(vin) != 17 or not vin.isalnum():
             raise ValueError("Invalid Audi vehicle identifier")
-        vehicle = item.get("vehicle") if isinstance(item.get("vehicle"), dict) else {}
+        vehicle = graphql_vehicle_metadata(item.get("vehicle"), vin) or {}
         media = vehicle.get("media") if isinstance(vehicle.get("media"), dict) else {}
 
         long_name = manufacturer_model_label(media.get("longName"), vin)
