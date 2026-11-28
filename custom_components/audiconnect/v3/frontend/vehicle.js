@@ -242,6 +242,7 @@ class AudiVehiclePanel extends HTMLElement {
     this.drafts = new Map();
     this.message = "";
     this.archive = null;
+    this.tripPeriod = {};
     this.archiveLoading = false;
     this.expanded = new Set();
     this.serviceDraft = null;
@@ -256,6 +257,8 @@ class AudiVehiclePanel extends HTMLElement {
           event.target.value;
       if (event.target.dataset.editEntity)
         this.drafts.set(event.target.dataset.editEntity, event.target.value);
+      if (event.target.dataset.tripDate)
+        this.tripPeriod[event.target.dataset.tripDate] = event.target.value;
     });
     this.shadowRoot.addEventListener("change", (event) => {
       if (event.target.dataset.editEntity) {
@@ -277,6 +280,7 @@ class AudiVehiclePanel extends HTMLElement {
     this.scopeVersion++;
     this.drafts.clear();
     this.archive = null;
+    this.tripPeriod = {};
     this.expanded.clear();
     this.serviceDraft = null;
     this.mapCard = null;
@@ -618,10 +622,27 @@ class AudiVehiclePanel extends HTMLElement {
       this.render();
     }
   }
-  async trips(offset = 0, exportAll = false) {
+  tripCSV(trips) {
+    const columns = [["timestamp","timestamp_utc"],["mileage","distance_km"],["totalElectricConsumption","electric_kwh"],["totalFuelConsumption","fuel_l"],["traveltime","duration_min"],["averageElectricEngineConsumption","electric_kwh_per_100km"],["averageFuelConsumption","fuel_l_per_100km"]];
+    return [columns.map(([,label])=>label).join(","), ...trips.map((trip)=>columns.map(([key])=>{
+      const value=trip[key];
+      if (key === "timestamp") return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(value) ? value : "";
+      return typeof value === "number" && Number.isFinite(value) ? String(value) : "";
+    }).join(","))].join("\r\n");
+  }
+  async trips(offset = 0, exportAll = false, csv = false) {
     const row = this.row("sensor.trip_history");
     if (!row || this.loading || this.archiveLoading) return;
     const selected = this.scopeVersion;
+    // Pagination always belongs to the applied period, not unsaved date edits.
+    const period = offset > 0 && this.archive ? this.archive : this.tripPeriod;
+    const start = period.start_date || "";
+    const end = period.end_date || "";
+    if (start && end && start >= end) {
+      this.message = "Start date must precede end date.";
+      this.render();
+      return;
+    }
     this.archiveLoading = true;
     this.render();
     try {
@@ -631,17 +652,19 @@ class AudiVehiclePanel extends HTMLElement {
         offset,
         limit: 25,
         export: exportAll,
+        ...(start ? {start_date:start} : {}),
+        ...(end ? {end_date:end} : {}),
       });
       if (this.scopeVersion !== selected) return;
       if (exportAll) {
         const url = URL.createObjectURL(
-          new Blob([JSON.stringify(result, null, 2)], {
-            type: "application/json",
+          new Blob([csv ? this.tripCSV(result.trips || []) : JSON.stringify(result, null, 2)], {
+            type: csv ? "text/csv;charset=utf-8" : "application/json",
           }),
         );
         const link = document.createElement("a");
         link.href = url;
-        link.download = "audi-trip-history.json";
+        link.download = csv ? "audi-trip-history.csv" : "audi-trip-history.json";
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       } else this.archive = result;
@@ -702,8 +725,13 @@ class AudiVehiclePanel extends HTMLElement {
       void this.trips(Number(data.trips));
       return;
     }
+    if (data.tripClear !== undefined) {
+      this.tripPeriod = {};
+      void this.trips();
+      return;
+    }
     if (data.export !== undefined) {
-      void this.trips(0, true);
+      void this.trips(0, true, data.export === "csv");
       return;
     }
     const row = this.current()?.entities.find(
@@ -1859,6 +1887,18 @@ class AudiVehiclePanel extends HTMLElement {
       })
       .join("");
   }
+  archiveTotals(data) {
+    if (!data.metrics || !data.total) return "";
+    const rows = [["mileage","Distance","km"],["totalElectricConsumption","Electric","kWh"],["totalFuelConsumption","Fuel","L"],["traveltime","Duration","min"]];
+    return '<section class="status-card"><h2>' + esc(this.tr("Observed period totals")) + '</h2>' +
+      rows.map(([key,label,unit])=>{
+        const metric = data.metrics[key];
+        if (!metric || metric.sum == null) return "";
+        return '<div class="status-row"><span>' + esc(this.tr(label)) + '</span><span class="status-value">' +
+          esc(Number(metric.sum).toLocaleString(this._hass?.language,{maximumFractionDigits:2})) + ' ' + unit +
+          '<small>' + esc(metric.reported_count + " / " + data.total + " " + this.tr("reported")) + '</small></span></div>';
+      }).join("") + '</section>';
+  }
   archiveHTML() {
     const row = this.row("sensor.trip_history");
     if (!row) return "";
@@ -1868,13 +1908,19 @@ class AudiVehiclePanel extends HTMLElement {
       esc(this.tr("Observed trip archive")) +
       '</h2><p class="muted">' +
       esc(this.tr("Recorded trips only; not a complete lifetime history.")) +
-      '</p><div class="actions">' +
+      '</p><div class="service-form">' +
+      [["start_date","From date (UTC)"],["end_date","Before date (UTC)"]].map(([key,label]) =>
+        '<label>' + esc(this.tr(label)) + '<input type="date" data-trip-date="' + key +
+        '" value="' + esc(this.tripPeriod[key] || "") + '"' + (this.archiveLoading ? " disabled" : "") + '></label>').join("") +
+      '</div><div class="actions">' +
       '<button data-trips="0" ' +
       (this.archiveLoading ? "disabled" : "") +
-      (">" + esc(this.tr("Load latest")) + "</button>") +
+      (">" + esc(this.tr("Apply period")) + "</button>") +
+      '<button data-trip-clear ' + (this.archiveLoading ? "disabled" : "") + '>' + esc(this.tr("Clear period")) + '</button>' +
       "<button data-export " +
       (this.archiveLoading ? "disabled" : "") +
-      (">" + esc(this.tr("Export JSON")) + "</button></div>");
+      (">" + esc(this.tr("Export JSON")) + "</button>") +
+      '<button data-export="csv" ' + (this.archiveLoading ? "disabled" : "") + '>' + esc(this.tr("Export CSV")) + '</button></div>';
     if (data) {
       html +=
         "<p>" +
@@ -1882,6 +1928,8 @@ class AudiVehiclePanel extends HTMLElement {
         " " +
         esc(this.tr("archived records")) +
         "</p>" +
+        (data.start_date || data.end_date ? '<p class="muted">' + esc(this.tr("Applied period (UTC)")) + ': ' + esc(data.start_date || "—") + " / " + esc(data.end_date || "—") + '</p>' : "") +
+        this.archiveTotals(data) +
         this.tripChart(data.trips || []) +
         ('<div class="table"><table><thead><tr><th>' +
           esc(this.tr("Date")) +
@@ -1895,7 +1943,7 @@ class AudiVehiclePanel extends HTMLElement {
       for (const trip of data.trips || [])
         html +=
           "<tr><td>" +
-          esc(new Date(trip.timestamp).toLocaleString()) +
+          esc(new Date(trip.timestamp).toLocaleString(this._hass?.language)) +
           "</td><td>" +
           esc(trip.mileage == null ? "—" : trip.mileage + " km") +
           "</td><td>" +

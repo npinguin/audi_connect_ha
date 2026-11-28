@@ -666,3 +666,22 @@ test("access groups native door and window status without duplicate generic card
   );
   assert.match(html, /Last known/);
 });
+
+
+test("period query scopes archive and exports preserve zero, missing and fixed CSV columns", async()=>{
+  const {panel,calls}=fixture();
+  panel.current().entities.push({key:"sensor.trip_history",entity_id:"sensor.archive",name:"Archive",control:false});
+  panel._hass.callWS=async msg=>{calls.push(msg);return {total:2,offset:msg.offset,trips:[],start_date:msg.start_date,end_date:msg.end_date,metrics:{mileage:{sum:42,reported_count:2},totalFuelConsumption:{sum:0,reported_count:1}}};};
+  panel.tripPeriod={start_date:"2026-11-01",end_date:"2026-12-01"};
+  await panel.trips();
+  assert.equal(calls[0].start_date,"2026-11-01");
+  assert.equal(calls[0].end_date,"2026-12-01");
+  assert.match(panel.archiveHTML(),/1 \/ 2 reported/);
+  assert.match(panel.archiveHTML(),/0 L/);
+  assert.match(panel.archiveHTML(),/Export CSV/);
+  assert.match(panel.tripCSV([{timestamp:"2026-11-01T00:00:00Z",mileage:0,totalFuelConsumption:1.2}]),/2026-11-01T00:00:00Z,0,,1.2,,,/);
+  assert.doesNotMatch(panel.tripCSV([{timestamp:"=malicious()",mileage:1}]),/malicious/);
+  panel.tripPeriod={start_date:"2026-12-01",end_date:"2026-11-01"};
+  await panel.trips();
+  assert.equal(calls.length,1);
+});
