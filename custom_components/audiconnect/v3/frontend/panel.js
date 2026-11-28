@@ -2588,12 +2588,14 @@ class AudiConnectV3Panel extends HTMLElement {
     const context = this.selected + ":" + this.vin + ":" + this.step;
     const sameContext = context === this._renderContext;
     const active = root.activeElement;
-    const key = active && sameContext
-      ? [active.tagName, active.id, JSON.stringify(active.dataset)]
-      : null;
-    const selection = active?.selectionStart == null
-      ? null
-      : [active.selectionStart, active.selectionEnd];
+    const key =
+      active && sameContext
+        ? [active.tagName, active.id, JSON.stringify(active.dataset)]
+        : null;
+    const selection =
+      active?.selectionStart == null
+        ? null
+        : [active.selectionStart, active.selectionEnd];
     const filter = root.querySelector?.(".context");
     const filterOpen = sameContext && filter ? filter.open : null;
     const navScroll = root.querySelector?.("nav")?.scrollLeft || 0;
@@ -2605,13 +2607,15 @@ class AudiConnectV3Panel extends HTMLElement {
     const nextFilter = root.querySelector?.(".context");
     if (nextFilter && filterOpen !== null) nextFilter.open = filterOpen;
     if (key && (key[1] || key[2] !== "{}")) {
-      const next = [...(root.querySelectorAll?.("button,input,select,textarea,a") || [])]
-        .find((element) =>
+      const next = [
+        ...(root.querySelectorAll?.("button,input,select,textarea,a") || []),
+      ].find(
+        (element) =>
           element.tagName === key[0] &&
           element.id === key[1] &&
           JSON.stringify(element.dataset) === key[2] &&
           !element.disabled,
-        );
+      );
       if (next) {
         next.focus({ preventScroll: true });
         if (selection && next.setSelectionRange) {
@@ -2623,7 +2627,9 @@ class AudiConnectV3Panel extends HTMLElement {
         }
       }
     } else if (active?.dataset?.action?.startsWith("step-")) {
-      nav?.querySelector('[aria-current="page"]')?.focus({ preventScroll: true });
+      nav
+        ?.querySelector('[aria-current="page"]')
+        ?.focus({ preventScroll: true });
     }
   }
 }
