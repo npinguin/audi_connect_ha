@@ -1,8 +1,4 @@
 /* Shared presentation primitives. Domain layouts remain in their owning panels. */
-* {
-  box-sizing: border-box;
-}
-
 button:focus-visible,
 a:focus-visible,
 select:focus-visible,

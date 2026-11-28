@@ -2016,7 +2016,8 @@ class AudiConnectV3Panel extends HTMLElement {
         @import url("${PRESENTATION_URL}");
         :host {display:block; min-height:100%; background:${bg}; color:${body};
           font-family:var(--ha-font-family-body,Roboto,Noto,sans-serif);font-size:var(--ha-font-size-m,16px);line-height:var(--ha-line-height-normal,1.6);}
-         main{max-width:1240px;margin:auto;padding:clamp(12px,3vw,32px)}
+         *{box-sizing:border-box}
+        main{max-width:1240px;margin:auto;padding:clamp(12px,3vw,32px)}
         .eyebrow{letter-spacing:.12em;text-transform:uppercase;font-weight:700;
           font-size:var(--ha-font-size-s,12px);color:var(--secondary-text-color,#64748b)}
         h1{font-size:var(--ha-font-size-2xl,24px);margin:8px 0 4px;font-weight:750}
