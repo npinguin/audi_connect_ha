@@ -898,44 +898,75 @@ class AudiVehiclePanel extends HTMLElement {
     const value = row.key.startsWith("button.")
       ? this.tr(actions.length ? "Available" : "Unavailable")
       : this.display(state);
-    const detail = (evidence && evidence !== value)
-      ? "<small>" + esc(evidence) + "</small>"
-      : "";
+    const detail =
+      evidence && evidence !== value
+        ? "<small>" + esc(evidence) + "</small>"
+        : "";
     const writable = controls && row.control;
     const id = esc(row.entity_id);
-    const localService = row.key === "sensor.service_overview"
-      ? ["next_appointment_local", "warranty_expiry_local"]
-          .filter((key) => state?.attributes?.[key])
-          .map((key) =>
-            "<small>" + esc(this.tr(key === "next_appointment_local"
-              ? "Next appointment"
-              : "Warranty expiry")) + ": " + esc(state.attributes[key]) + "</small>",
-          ).join("")
-      : "";
+    const localService =
+      row.key === "sensor.service_overview"
+        ? ["next_appointment_local", "warranty_expiry_local"]
+            .filter((key) => state?.attributes?.[key])
+            .map(
+              (key) =>
+                "<small>" +
+                esc(
+                  this.tr(
+                    key === "next_appointment_local"
+                      ? "Next appointment"
+                      : "Warranty expiry",
+                  ),
+                ) +
+                ": " +
+                esc(state.attributes[key]) +
+                "</small>",
+            )
+            .join("")
+        : "";
     if (!writable && !actions.length)
       return (
-        '<button class="status-row" data-entity="' + id +
-        '" data-details><span>' + esc(this.entityLabel(row)) +
-        '</span><span class="status-value">' + esc(value) + detail + localService +
+        '<button class="status-row" data-entity="' +
+        id +
+        '" data-details><span>' +
+        esc(this.entityLabel(row)) +
+        '</span><span class="status-value">' +
+        esc(value) +
+        detail +
+        localService +
         '</span><ha-icon icon="mdi:chevron-right"></ha-icon></button>'
       );
     const edit = this.editor(row, state);
-    const buttons = actions.map((action) => this.actionHTML(row, action)).join("");
+    const buttons = actions
+      .map((action) => this.actionHTML(row, action))
+      .join("");
     return (
-      '<div class="domain-row"><div><strong>' + esc(this.entityLabel(row)) +
-      "</strong><p>" + esc(value) + "</p>" + detail + "</div>" +
-      (buttons || edit ? '<div class="actions">' + buttons + edit + "</div>" : "") +
-      '<button data-entity="' + id + '" data-details>' +
-      esc(this.tr(writable ? "Control / edit" : "Details")) + "</button>" +
-      this.commandFeedback([row]) + "</div>"
+      '<div class="domain-row"><div><strong>' +
+      esc(this.entityLabel(row)) +
+      "</strong><p>" +
+      esc(value) +
+      "</p>" +
+      detail +
+      "</div>" +
+      (buttons || edit
+        ? '<div class="actions">' + buttons + edit + "</div>"
+        : "") +
+      '<button data-entity="' +
+      id +
+      '" data-details>' +
+      esc(this.tr(writable ? "Control / edit" : "Details")) +
+      "</button>" +
+      this.commandFeedback([row]) +
+      "</div>"
     );
   }
   domainRows(label, rows, controls = false) {
     return rows.length
       ? '<section class="status-card domain-section"><h2>' +
-        esc(this.tr(label)) + "</h2>" +
-        rows.map((row) => this.domainRow(row, controls)).join("") +
-        "</section>"
+          esc(this.tr(label)) +
+          "</h2>" +
+          rows.map((row) => this.domainRow(row, controls)).join("") +
+          "</section>"
       : "";
   }
   reading(key) {
@@ -1240,28 +1271,32 @@ class AudiVehiclePanel extends HTMLElement {
           "</h2>" +
           primary.map((row) => this.domainRow(row)).join("") +
           (details.length
-            ? '<details><summary>' + esc(this.tr("Details")) + "</summary>" +
+            ? "<details><summary>" +
+              esc(this.tr("Details")) +
+              "</summary>" +
               details
-            .map((row) => {
-              const s = this.state(row);
-              const evidence = this.observationLabel(s);
-              return (
-                '<button class="status-row" data-entity="' +
-                esc(row.entity_id) +
-                '" data-details><span>' +
-                esc(this.entityLabel(row)) +
-                '</span><span class="status-value">' +
-                esc(
-                  ["sensor.door_status", "sensor.window_status"].includes(row.key) &&
-                    s?.state === "stale"
-                    ? this.tr("Current state unknown")
-                    : this.display(s),
-                ) +
-                (evidence ? "<small>" + esc(evidence) + "</small>" : "") +
-                '</span><ha-icon icon="mdi:chevron-right"></ha-icon></button>'
-              );
-            })
-            .join("") + "</details>"
+                .map((row) => {
+                  const s = this.state(row);
+                  const evidence = this.observationLabel(s);
+                  return (
+                    '<button class="status-row" data-entity="' +
+                    esc(row.entity_id) +
+                    '" data-details><span>' +
+                    esc(this.entityLabel(row)) +
+                    '</span><span class="status-value">' +
+                    esc(
+                      ["sensor.door_status", "sensor.window_status"].includes(
+                        row.key,
+                      ) && s?.state === "stale"
+                        ? this.tr("Current state unknown")
+                        : this.display(s),
+                    ) +
+                    (evidence ? "<small>" + esc(evidence) + "</small>" : "") +
+                    '</span><ha-icon icon="mdi:chevron-right"></ha-icon></button>'
+                  );
+                })
+                .join("") +
+              "</details>"
             : "") +
           "</section>"
         );
@@ -1637,9 +1672,7 @@ class AudiVehiclePanel extends HTMLElement {
       ) +
       '<button data-entity="' +
       id +
-      ('" data-details>' +
-        esc(this.tr("Climate details")) +
-        "</button>") +
+      ('" data-details>' + esc(this.tr("Climate details")) + "</button>") +
       (related.length
         ? '<div class="climate-related">' +
           related.map((item) => this.domainRow(item, true)).join("") +
@@ -1761,8 +1794,7 @@ class AudiVehiclePanel extends HTMLElement {
         ? '<div class="charge-settings"><h3>' +
           esc(this.tr("Settings")) +
           "</h3>" +
-          settings.map((row) => this.domainRow(row, true))
-            .join("") +
+          settings.map((row) => this.domainRow(row, true)).join("") +
           "</div>"
         : "") +
       "</section>"

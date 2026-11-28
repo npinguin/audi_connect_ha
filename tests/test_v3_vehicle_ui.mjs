@@ -909,7 +909,6 @@ test("domain presentation formats recorded consumption without changing raw data
   assert.equal(trip.totalElectricConsumption, 4.469999999999995);
 });
 
-
 test("historical request is not presented as a currently awaiting operation", () => {
   const { panel } = fixture();
   panel._hass.states["number.audi"].attributes.command_status =
