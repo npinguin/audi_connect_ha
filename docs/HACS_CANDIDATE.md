@@ -1,14 +1,13 @@
-# Audi Connect 3.0.0b63 — source reconciliation and trip efficiency
+# Audi Connect 3.0.0b64 — trip polling and Data Act delivery
 
 Experimental HACS TEST. V2 remains the default and fallback; V3 and optional sources remain opt-in.
 
-- Validate Data Act charging preferences against the reviewed values; preserve valid native observations.
-- Report differing reviewed source values at the same vehicle capture without assuming a maintenance sign conversion.
-- Avoid false same-capture timer conflicts caused only by movement of the vehicle clock with unchanged UTC offset and unchanged schedule.
-- Keep the normal trip polling cadence for valid older last-trip responses; recover valid historical trips from partially invalid responses without promoting older data as current.
-- Show distance-weighted electricity and fuel consumption per 100 km over the selected period, with matched trip count and distance. Missing values remain missing; measured zero is retained.
-- Preserve existing trip storage, native entities, CSV exports and standalone Audi Connect operation. No Mobility or Energy dependency.
+- Keep OEM current short-term, long-term and last-trip snapshots separate; reject explicitly mismatched trip scopes without overwriting valid history.
+- Derive trip completion from the same applicable routes used for polling; retain three-hour complete-cycle and fifteen-minute incomplete-cycle scheduling.
+- Report partial Data Act account connectivity when one vehicle receives data and another has an unavailable or denied subscription; preserve individual vehicle status.
+- Keep an acknowledged empty Data Act ZIP classified as empty when listed again, including after a temporary failure. Repeated delivery does not imply fresh vehicle data.
+- Preserve existing entity identities, archive and source ownership, native control authorization and standalone operation. No additional API calls or Mobility/Energy dependency.
 
 ## Live test
 
-Back up Home Assistant, install through HACS and restart. Check the Trips & Consumption period filters, pagination, matched consumption coverage and archive continuity. Compare actual timer schedules, capture timestamps and Data Act/native observations with the vehicle. The myAudi initial-login HTTP 403, full manufacturer dossier, maintenance semantics and physical command acceptance remain open. Do not repeat the rejected myAudi login route. This is not a stable release or upstream merge acceptance.
+Back up Home Assistant, install through HACS and restart. Check short/long/last trip semantics, history, normal refresh cadence and restart continuity. If using EU Data Act, compare portal delivery status, timestamps and empty notices with the integration; check multiple vehicles if available. Verify native telemetry remains independent when optional delivery fails. Do not interpret an empty delivery or unchanged file as fresh vehicle data. The myAudi initial-login HTTP 403, full manufacturer dossier, OEM charging/refuelling history, source semantics and physical command acceptance remain open. Do not repeat the rejected myAudi login route. This is not a stable release or upstream merge acceptance.
