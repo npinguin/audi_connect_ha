@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from aiohttp import ClientPayloadError
 
 from custom_components.audiconnect.v3.quota import NativeQuota, RateLimit
 from custom_components.audiconnect.v3.command_journal import CommandRecord
@@ -163,7 +164,8 @@ async def test_fast_discovery_enables_known_controls_without_mutating_requests()
 
 
 @pytest.mark.asyncio
-async def test_normal_command_persisted_before_dispatch_and_timeout_blocks_restart():
+@pytest.mark.parametrize("failure", [TimeoutError, ClientPayloadError])
+async def test_normal_command_persisted_before_dispatch_and_timeout_blocks_restart(failure):
     from pathlib import Path
     from types import SimpleNamespace as NS
     from custom_components.audiconnect.v3.engine import V3Engine
@@ -188,7 +190,7 @@ async def test_normal_command_persisted_before_dispatch_and_timeout_blocks_resta
         async def request(self, family, method, path, **kwargs):
             assert saved[-1]["last_command"]["state"] == "pending"
             calls.append(method)
-            raise TimeoutError("synthetic")
+            raise failure("synthetic")
 
     engine = V3Engine(
         None,
