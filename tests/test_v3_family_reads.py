@@ -207,8 +207,10 @@ async def test_graphql_scan_respects_selected_vehicle_exchange_refusal(
     engine.profiles[car.vin.lower()] = DevelopmentProfile(model, car.context)
     result = await engine.test_family_reads(car.vin, "graphql", full=True)
     assert result["stopped"] == expected_stop
-    assert result["request_count"] == len(calls) == (
-        1 if expected_stop else len(IDENTITY_QUERIES)
+    assert (
+        result["request_count"]
+        == len(calls)
+        == (1 if expected_stop else len(IDENTITY_QUERIES))
     )
     assert not car.model
     assert not any(row["activated"] for row in result["results"])
