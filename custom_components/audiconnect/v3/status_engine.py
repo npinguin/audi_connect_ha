@@ -148,12 +148,17 @@ class StatusEngine:
         retry = client.quota.retry_at if client is not None else None
         states = getattr(client, "delivery_states", {})
         deliveries = {}
+        delivery_metadata = []
+        diagnostics = getattr(client, "delivery_diagnostics", {})
         mapped = selected = 0
         for car in self.vehicles.values():
             if not car.inventory_present or (
                 vehicle is not None and car is not vehicle
             ):
                 continue
+            metadata = diagnostics.get(car.vin.upper())
+            if metadata is not None:
+                delivery_metadata.append(metadata)
             state = states.get(car.vin.upper())
             if state is not None:
                 deliveries[state] = deliveries.get(state, 0) + 1
@@ -198,9 +203,22 @@ class StatusEngine:
             result = "subscription_unavailable"
         else:
             result = "no_new_dataset" if self._data_act_attempt_at else "initializing"
+        created = [
+            row["portal_file_created"] for row in delivery_metadata
+        ]
+        empty_counts = [
+            row["newer_empty_portal_files"] for row in delivery_metadata
+            if row["newer_empty_portal_files"] is not None
+        ]
         return {
             "result": result,
             "connection_state": data_act_connection_state(result, deliveries),
+            "portal_file_created": max(created, default=None),
+            "newer_empty_portal_files": (
+                sum(empty_counts)
+                if empty_counts and len(empty_counts) == len(delivery_metadata)
+                else None
+            ),
             "scope": "vehicle" if vehicle is not None else "account",
             "last_attempt": self._data_act_attempt_at.isoformat()
             if self._data_act_attempt_at
