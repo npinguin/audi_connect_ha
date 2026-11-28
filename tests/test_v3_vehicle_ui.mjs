@@ -588,22 +588,20 @@ test("cached identity and individual measurement capture appear in overview", ()
 
 test("maintenance and native integration health expose actual reported quality", () => {
   const { panel } = fixture();
-  panel
-    .current()
-    .entities.push(
-      {
-        key: "sensor.service_overview",
-        entity_id: "sensor.service",
-        name: "Service",
-        control: false,
-      },
-      {
-        key: "binary_sensor.integration_problem",
-        entity_id: "binary_sensor.problem",
-        name: "Integration problem",
-        control: false,
-      },
-    );
+  panel.current().entities.push(
+    {
+      key: "sensor.service_overview",
+      entity_id: "sensor.service",
+      name: "Service",
+      control: false,
+    },
+    {
+      key: "binary_sensor.integration_problem",
+      entity_id: "binary_sensor.problem",
+      name: "Integration problem",
+      control: false,
+    },
+  );
   panel._hass.states["sensor.service"] = {
     state: "due_soon",
     attributes: { vehicle_freshness: "stale_last_known" },
@@ -633,23 +631,38 @@ test("registry reconciliation keeps other authorized edits but discards revoked 
   assert.equal(panel.drafts.has(lock.entity_id), false);
 });
 
-
-test("access groups native door and window status without duplicate generic cards",()=>{
-  const {panel}=fixture();
-  for (const [key,id,name,state] of [
-    ["binary_sensor.left_front_door_open","binary_sensor.door","Left front door","on"],
-    ["binary_sensor.right_rear_window_open","binary_sensor.window","Right rear window","unknown"],
-    ["binary_sensor.trunk_open","binary_sensor.trunk","Trunk","off"],
+test("access groups native door and window status without duplicate generic cards", () => {
+  const { panel } = fixture();
+  for (const [key, id, name, state] of [
+    [
+      "binary_sensor.left_front_door_open",
+      "binary_sensor.door",
+      "Left front door",
+      "on",
+    ],
+    [
+      "binary_sensor.right_rear_window_open",
+      "binary_sensor.window",
+      "Right rear window",
+      "unknown",
+    ],
+    ["binary_sensor.trunk_open", "binary_sensor.trunk", "Trunk", "off"],
   ]) {
-    panel.current().entities.push({key,entity_id:id,name,control:false});
-    panel._hass.states[id]={state,attributes:{vehicle_freshness:"stale_last_known"}};
+    panel.current().entities.push({ key, entity_id: id, name, control: false });
+    panel._hass.states[id] = {
+      state,
+      attributes: { vehicle_freshness: "stale_last_known" },
+    };
   }
-  panel.tab="Access & Security";
+  panel.tab = "Access & Security";
   panel.render();
-  const html=panel.shadowRoot.innerHTML;
-  assert.match(html,/Left front door/);
-  assert.match(html,/Right rear window/);
-  assert.match(html,/Other openings and security/);
-  assert.equal((html.match(/data-entity="binary_sensor.door"/g)||[]).length,1);
-  assert.match(html,/Last known/);
+  const html = panel.shadowRoot.innerHTML;
+  assert.match(html, /Left front door/);
+  assert.match(html, /Right rear window/);
+  assert.match(html, /Other openings and security/);
+  assert.equal(
+    (html.match(/data-entity="binary_sensor.door"/g) || []).length,
+    1,
+  );
+  assert.match(html, /Last known/);
 });

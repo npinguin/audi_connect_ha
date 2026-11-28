@@ -202,10 +202,14 @@ async def test_local_service_only_update_preserves_v3_runtime(other_change):
         coordinator.async_update_listeners.assert_not_called()
 
 
-async def test_panel_resource_registration_can_retry_without_duplicate_static_path(monkeypatch):
+async def test_panel_resource_registration_can_retry_without_duplicate_static_path(
+    monkeypatch,
+):
     from custom_components.audiconnect.v3 import dashboard
 
-    hass = SimpleNamespace(data={}, http=SimpleNamespace(async_register_static_paths=AsyncMock()))
+    hass = SimpleNamespace(
+        data={}, http=SimpleNamespace(async_register_static_paths=AsyncMock())
+    )
     register = Mock(side_effect=RuntimeError("handler registration unavailable"))
     monkeypatch.setattr(dashboard.websocket_api, "async_register_command", register)
     with pytest.raises(RuntimeError):

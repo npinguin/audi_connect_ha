@@ -299,38 +299,44 @@ function fixture(width, theme) {
   );
 }
 
-for (const width of [390, 768, 1280]) for (const theme of ["dark", "light"]) {
-  test("consumer panel in Chromium at " + width + "px (" + theme + ")", () => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "audi-browser-"));
-    try {
-      const file = path.join(directory, "fixture.html");
-      fs.writeFileSync(file, fixture(width, theme));
-      const result = spawnSync(
-        process.env.AUDICONNECT_BROWSER || "google-chrome",
-        [
-          "--headless",
-          "--no-sandbox",
-          "--disable-dev-shm-usage",
-          "--disable-background-networking",
-          "--no-first-run",
-          "--window-size=" + width + ",900",
-          "--virtual-time-budget=3000",
-          "--dump-dom",
-          pathToFileURL(file).href,
-        ],
-        { encoding: "utf8", timeout: 30000 },
-      );
-      assert.ifError(result.error);
-      assert.equal(result.status, 0, result.stderr);
-      const body = result.stdout.match(/<body[^>]*data-result="([^"]+)"/);
-      assert.equal(
-        body?.[1],
-        "PASS",
-        result.stdout.match(/<pre>[\s\S]*?<\/pre>/)?.[0] ||
-          "Browser result unavailable",
-      );
-    } finally {
-      fs.rmSync(directory, { recursive: true, force: true });
-    }
-  });
-}
+for (const width of [390, 768, 1280])
+  for (const theme of ["dark", "light"]) {
+    test(
+      "consumer panel in Chromium at " + width + "px (" + theme + ")",
+      () => {
+        const directory = fs.mkdtempSync(
+          path.join(os.tmpdir(), "audi-browser-"),
+        );
+        try {
+          const file = path.join(directory, "fixture.html");
+          fs.writeFileSync(file, fixture(width, theme));
+          const result = spawnSync(
+            process.env.AUDICONNECT_BROWSER || "google-chrome",
+            [
+              "--headless",
+              "--no-sandbox",
+              "--disable-dev-shm-usage",
+              "--disable-background-networking",
+              "--no-first-run",
+              "--window-size=" + width + ",900",
+              "--virtual-time-budget=3000",
+              "--dump-dom",
+              pathToFileURL(file).href,
+            ],
+            { encoding: "utf8", timeout: 30000 },
+          );
+          assert.ifError(result.error);
+          assert.equal(result.status, 0, result.stderr);
+          const body = result.stdout.match(/<body[^>]*data-result="([^"]+)"/);
+          assert.equal(
+            body?.[1],
+            "PASS",
+            result.stdout.match(/<pre>[\s\S]*?<\/pre>/)?.[0] ||
+              "Browser result unavailable",
+          );
+        } finally {
+          fs.rmSync(directory, { recursive: true, force: true });
+        }
+      },
+    );
+  }
