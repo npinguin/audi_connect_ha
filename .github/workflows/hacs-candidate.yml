@@ -48,7 +48,20 @@ jobs:
           ))
           assert pr["merged"] and pr["merge_commit_sha"] == source
           assert pr["base"]["ref"] == "dev"
-          assert not git("diff", "--name-only", pr["head"]["sha"], source)
+          # Squash-merged PR heads may no longer be reachable from branch refs.
+          # Fetch the retained PR ref, then verify its exact reviewed SHA.
+          reviewed = pr["head"]["sha"]
+          assert re.fullmatch(r"[0-9a-f]{40}", reviewed)
+          if subprocess.run(
+              ["git", "cat-file", "-e", reviewed + "^{commit}"],
+              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+          ).returncode:
+              subprocess.check_call(
+                  ["git", "fetch", "--no-tags", "origin",
+                   f"refs/pull/{pin['source_pr']}/head"]
+              )
+              assert git("rev-parse", "FETCH_HEAD") == reviewed
+          assert not git("diff", "--name-only", reviewed, source)
 
           manifest = "custom_components/audiconnect/manifest.json"
           ledger = "governance/V2_UPSTREAM_DELTA.json"
