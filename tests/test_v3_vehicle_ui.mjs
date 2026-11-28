@@ -676,14 +676,12 @@ test("access groups native door and window status without duplicate generic card
 
 test("period query scopes archive and exports preserve zero, missing and fixed CSV columns", async () => {
   const { panel, calls } = fixture();
-  panel
-    .current()
-    .entities.push({
-      key: "sensor.trip_history",
-      entity_id: "sensor.archive",
-      name: "Archive",
-      control: false,
-    });
+  panel.current().entities.push({
+    key: "sensor.trip_history",
+    entity_id: "sensor.archive",
+    name: "Archive",
+    control: false,
+  });
   panel._hass.callWS = async (msg) => {
     calls.push(msg);
     return {
@@ -765,14 +763,12 @@ test("refresh actions are distinct from view refresh and remain native", async (
 test("service settings save only changed fields, retaining native concurrent changes", async () => {
   const { panel, calls } = fixture();
   panel._hass.user.is_admin = true;
-  panel
-    .current()
-    .entities.push({
-      key: "sensor.local_dealer",
-      entity_id: "sensor.dealer",
-      name: "Dealer",
-      control: false,
-    });
+  panel.current().entities.push({
+    key: "sensor.local_dealer",
+    entity_id: "sensor.dealer",
+    name: "Dealer",
+    control: false,
+  });
   panel._hass.callWS = async (msg) => {
     calls.push(msg);
     return {
@@ -831,14 +827,12 @@ test("offline user switch cannot restore another user's private drafts", async (
 
 test("archive pagination back to first page uses applied period not pending edits", async () => {
   const { panel, calls } = fixture();
-  panel
-    .current()
-    .entities.push({
-      key: "sensor.trip_history",
-      entity_id: "sensor.archive",
-      name: "Archive",
-      control: false,
-    });
+  panel.current().entities.push({
+    key: "sensor.trip_history",
+    entity_id: "sensor.archive",
+    name: "Archive",
+    control: false,
+  });
   panel.archive = {
     total: 60,
     offset: 25,
