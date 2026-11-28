@@ -121,7 +121,7 @@ const GROUPS = {
   "Service & Health":
     /^(sensor\.(service_|oil_|local_dealer|mileage)|binary_sensor\.(oil_level|braking_status))/,
   "Vehicle & Documents":
-    /^sensor\.(model|car_type|primary_engine_type|secondary_engine_type|vehicle_reported_|vehicle_data_|last_update_time|mileage|cloud_last_successful_poll)/,
+    /^sensor\.(model|car_type|primary_engine_type|secondary_engine_type|vehicle_reported_|vehicle_data_|last_update_time|mileage|cloud_last_successful_poll|integration_status|data_act_status|last_error)/,
 };
 const QUICK = [
   "switch.charging",
@@ -234,6 +234,8 @@ class AudiVehiclePanel extends HTMLElement {
     this.tab = "Overview";
     this.loading = false;
     this.loaded = false;
+    this.reloadPending = false;
+    this.scopeVersion = 0;
     this.busy = new Set();
     this.drafts = new Map();
     this.message = "";
@@ -259,19 +261,30 @@ class AudiVehiclePanel extends HTMLElement {
       }
       if (event.target.id === "vehicle-select") {
         this.selected = event.target.value;
-        this.drafts.clear();
-        this.archive = null;
-        this.expanded.clear();
-        this.serviceDraft = null;
-        this.mapCard = null;
-        this.mapKey = "";
-        this.message = "";
+        this.resetVehicleView();
         this.render();
+        if (this.tab === "Trips & Consumption" && this.row("sensor.trip_history")) void this.trips();
       }
     });
   }
+  resetVehicleView() {
+    this.scopeVersion++;
+    this.drafts.clear();
+    this.archive = null;
+    this.expanded.clear();
+    this.serviceDraft = null;
+    this.mapCard = null;
+    this.mapKey = "";
+    this.message = "";
+  }
   connectedCallback() {
     if (this._hass && !this.loaded) void this.load();
+  }
+  disconnectedCallback() {
+    this.loaded = false;
+    this.resetVehicleView();
+    this.vehicles = [];
+    if (this.loading) this.reloadPending = true;
   }
   set hass(hass) {
     const before = this._hass;
@@ -290,6 +303,18 @@ class AudiVehiclePanel extends HTMLElement {
       return;
     }
     const rows = this.current()?.entities || [];
+    if (before && (before.user?.id !== hass.user?.id ||
+        before.user?.is_admin !== hass.user?.is_admin ||
+        before.entities !== hass.entities || before.devices !== hass.devices ||
+        before.connected === false && hass.connected === true ||
+        rows.some((row)=>Boolean(before.states[row.entity_id]) !== Boolean(hass.states[row.entity_id])))) {
+      this.resetVehicleView();
+      this.vehicles = [];
+      if (this.loading) this.reloadPending = true;
+      else void this.load();
+      this.render();
+      return;
+    }
     if (
       !before ||
       before.language !== hass.language ||
@@ -350,27 +375,38 @@ class AudiVehiclePanel extends HTMLElement {
       const result = await this._hass.callWS({
         type: "audiconnect/vehicle/list",
       });
+      if (this.reloadPending) return;
+      const previous = this.current();
       this.vehicles = result.vehicles || [];
       this.labels = result.labels || {};
-      if (!this.current()) {
-        this.selected = this.vehicles[0]?.device_id || "";
-        this.archive = null;
-      }
+      if (!this.current()) this.selected = this.vehicles[0]?.device_id || "";
+      if (JSON.stringify(previous?.entities) !== JSON.stringify(this.current()?.entities)) this.resetVehicleView();
       this.message = "";
     } catch {
       this.vehicles = [];
       this.selected = "";
+      this.resetVehicleView();
       this.message = "Vehicle list unavailable. Refresh to try again.";
     } finally {
       this.loaded = true;
       this.loading = false;
       this.render();
+      if (this.reloadPending) {
+        this.reloadPending = false;
+        if (this.isConnected !== false) void this.load();
+        else this.loaded = false;
+      } else if (this.tab === "Trips & Consumption" && !this.archive && this.row("sensor.trip_history")) void this.trips();
     }
+  }
+  permittedControl(row) {
+    return row.control && !this.loading && this.current()?.entities.some(
+      (current) => current.entity_id === row.entity_id && current.key === row.key && current.control
+    );
   }
   async run(row, service) {
     const state = this.state(row);
     if (
-      !actionsFor(row, state).some((a) => a.service === service) ||
+      !this.permittedControl(row) || !actionsFor(row, state).some((a) => a.service === service) ||
       this.busy.has(row.entity_id)
     )
       return;
@@ -383,18 +419,18 @@ class AudiVehiclePanel extends HTMLElement {
       .replace("{control}", this.entityLabel(row));
     if (!window.confirm(confirmation)) return;
     this.busy.add(row.entity_id);
-    const selected = this.selected;
+    const selected = this.scopeVersion;
     this.message = "Sending request…";
     this.render();
     try {
       await this._hass.callService(row.key.split(".")[0], service, {
         entity_id: row.entity_id,
       });
-      if (this.selected === selected)
+      if (this.scopeVersion === selected)
         this.message =
           "Request returned. Check the reported vehicle state; physical execution is not confirmed.";
     } catch {
-      if (this.selected === selected)
+      if (this.scopeVersion === selected)
         this.message =
           "Request failed or outcome is uncertain. Check vehicle status before trying again.";
     } finally {
@@ -405,7 +441,7 @@ class AudiVehiclePanel extends HTMLElement {
   async save(row) {
     const s = this.state(row);
     if (
-      !row.control ||
+      !this.permittedControl(row) ||
       !s ||
       s.state === "unavailable" ||
       this.busy.has(row.entity_id) ||
@@ -461,19 +497,20 @@ class AudiVehiclePanel extends HTMLElement {
     )
       return;
     this.busy.add(row.entity_id);
-    const selected = this.selected;
+    const selected = this.scopeVersion;
     this.render();
     try {
       await this._hass.callService(domain, service, {
         entity_id: row.entity_id,
         ...payload,
       });
-      this.drafts.delete(row.entity_id);
-      if (this.selected === selected)
+      if (this.scopeVersion === selected) {
+        this.drafts.delete(row.entity_id);
         this.message =
           "Settings request returned. Check the reported value before relying on the change.";
+      }
     } catch {
-      if (this.selected === selected)
+      if (this.scopeVersion === selected)
         this.message =
           "Settings request failed or is uncertain. Your edit is retained.";
     } finally {
@@ -483,8 +520,8 @@ class AudiVehiclePanel extends HTMLElement {
   }
   async trips(offset = 0, exportAll = false) {
     const row = this.row("sensor.trip_history");
-    if (!row || this.archiveLoading) return;
-    const selected = this.selected;
+    if (!row || this.loading || this.archiveLoading) return;
+    const selected = this.scopeVersion;
     this.archiveLoading = true;
     this.render();
     try {
@@ -495,7 +532,7 @@ class AudiVehiclePanel extends HTMLElement {
         limit: 25,
         export: exportAll,
       });
-      if (this.selected !== selected) return;
+      if (this.scopeVersion !== selected) return;
       if (exportAll) {
         const url = URL.createObjectURL(
           new Blob([JSON.stringify(result, null, 2)], {
@@ -509,11 +546,12 @@ class AudiVehiclePanel extends HTMLElement {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       } else this.archive = result;
     } catch {
-      if (this.selected === selected)
+      if (this.scopeVersion === selected)
         this.message = "Trip archive unavailable.";
     } finally {
       this.archiveLoading = false;
       this.render();
+      if (this.scopeVersion !== selected && this.tab === "Trips & Consumption" && !this.archive) void this.trips();
     }
   }
   click(event) {
@@ -1002,11 +1040,12 @@ class AudiVehiclePanel extends HTMLElement {
     if (
       !row ||
       !this._hass?.user?.is_admin ||
+      this.loading ||
       this.serviceBusy ||
       (save && !this.serviceDraft)
     )
       return;
-    const selected = this.selected;
+    const selected = this.scopeVersion;
     this.serviceBusy = true;
     this.render();
     try {
@@ -1015,11 +1054,11 @@ class AudiVehiclePanel extends HTMLElement {
         entity_id: row.entity_id,
         ...(save ? { updates: { ...this.serviceDraft } } : {}),
       });
-      if (this.selected !== selected) return;
+      if (this.scopeVersion !== selected) return;
       this.serviceDraft = { ...result.settings };
       if (save) this.message = "Service details saved in Home Assistant.";
     } catch {
-      if (this.selected === selected)
+      if (this.scopeVersion === selected)
         this.message =
           "Service details could not be saved or loaded. Check the entries and access.";
     } finally {

@@ -65,6 +65,11 @@ def _scoped_vehicle(hass, registered):
         or entry.entry_id not in device.config_entries
     ):
         return None
+    # A shared device must not resolve through two loaded Audi accounts.
+    for other_id in device.config_entries - {entry.entry_id}:
+        other = _loaded_engine(hass.config_entries.async_get_entry(other_id))
+        if other is not None and vin in other.vehicles:
+            return None
     return entry, vehicle, device, key
 
 

@@ -364,3 +364,37 @@ test("consumer navigation and native state labels follow the signed-in user's la
   panel._hass.formatEntityState = () => "Vergrendeld";
   assert.equal(panel.display(panel._hass.states["lock.audi"]), "Vergrendeld");
 });
+
+
+test("stale UI rows cannot execute after native control permission changes", async () => {
+  const { panel, calls } = fixture();
+  panel.current().entities = [{...lock,control:false},target,model];
+  await panel.run(lock,"unlock");
+  assert.equal(calls.length,0);
+  panel.current().entities = [lock,{...target,control:false},model];
+  panel.drafts.set(target.entity_id,"90");
+  await panel.save(target);
+  assert.equal(calls.length,0);
+});
+
+test("registry change immediately drops the previous vehicle's archive and reloads native scope", async () => {
+  const { panel, calls } = fixture();
+  panel.archive = {total:1,trips:[{mileage:12}]};
+  panel.serviceDraft = {dealer_name:"Private"};
+  panel.drafts.set(target.entity_id,"90");
+  let complete;
+  panel._hass.callWS = (msg) => {
+    calls.push(msg);
+    return new Promise((resolve)=>{complete=resolve;});
+  };
+  panel.hass = {...panel._hass, entities:{}};
+  assert.equal(panel.archive,null);
+  assert.equal(panel.serviceDraft,null);
+  assert.equal(panel.drafts.size,0);
+  assert.equal(panel.current(),undefined);
+  await panel.run(lock,"unlock");
+  assert.equal(calls.length,1);
+  complete({vehicles:[],labels:panelLabels});
+  await Promise.resolve();
+  assert.equal(panel.vehicles.length,0);
+});

@@ -4,7 +4,10 @@ from types import SimpleNamespace as NS
 from unittest.mock import Mock
 
 import pytest
+from homeassistant.auth.models import Group, User
+from homeassistant.auth.permissions import PermissionLookup
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.exceptions import Unauthorized
 from custom_components.audiconnect.v3 import vehicle_dashboard as panel
 from custom_components.audiconnect.v3.engine import V3Engine
 
@@ -170,3 +173,58 @@ def test_admin_configuration_entry_is_exact_and_not_exposed_to_read_only_user(na
     result = panel.vehicle_list(native.hass, admin)[0]
     assert result["configuration_entry"] == native.entry.entry_id
     assert result["entities"][0]["translation_key"] == "v3_model"
+
+
+def test_real_ha_user_policy_and_admin_websocket_guard(native):
+    lookup = PermissionLookup(
+        entity_registry=panel.er.async_get(native.hass),
+        device_registry=panel.dr.async_get(native.hass),
+    )
+    resident = User(
+        name="Resident",
+        perm_lookup=lookup,
+        is_active=True,
+        groups=[
+            Group(
+                name="Restricted",
+                policy={"entities": {"entity_ids": {
+                    "sensor.audi_model": {"read": True},
+                    "sensor.audi_trips": {"read": True},
+                    "lock.audi": {"read": True},
+                }}},
+            )
+        ],
+    )
+    assert not resident.is_admin
+    rows = panel.vehicle_list(native.hass, resident)
+    assert len(rows) == 1
+    assert all(not entity["control"] for entity in rows[0]["entities"])
+    assert panel.vehicle_trips(native.hass, resident, native.trips.entity_id)["trips"] == []
+    with pytest.raises(Unauthorized):
+        panel.ws_service_details(native.hass, NS(user=resident), {"id": 1})
+    resident.groups = [Group(name="No vehicle access", policy={})]
+    assert panel.vehicle_list(native.hass, resident) == []
+    with pytest.raises(PermissionError):
+        panel.vehicle_trips(native.hass, resident, native.trips.entity_id)
+
+
+def test_duplicate_loaded_account_is_rejected_even_with_one_readable_entity(native):
+    other_engine = Mock(spec=V3Engine)
+    other_engine.vehicles = {native.vin: native.car}
+    other = NS(
+        domain="audiconnect",
+        entry_id="other",
+        state=ConfigEntryState.LOADED,
+        options={"runtime_version": "v3_climate"},
+        runtime_data=NS(v3=other_engine),
+    )
+    native.device.config_entries.add(other.entry_id)
+    native.hass.config_entries.async_get_entry = lambda ident: {
+        native.entry.entry_id: native.entry,
+        other.entry_id: other,
+    }.get(ident)
+    assert panel.vehicle_list(native.hass, user({native.model.entity_id})) == []
+    with pytest.raises(ValueError):
+        panel.vehicle_trips(native.hass, user({native.trips.entity_id}), native.trips.entity_id)
+    other.options["runtime_version"] = "v2"
+    assert len(panel.vehicle_list(native.hass, user({native.model.entity_id}))) == 1
