@@ -113,7 +113,7 @@
     {
       "path": "custom_components/audiconnect/manifest.json",
       "upstream_blob": "e14c95959d9ec094693d93b45ecf9aa533d28f57",
-      "development_blob": "45bb1b6f925dc82b981f5a5e204fedd37ba84211"
+      "development_blob": "482837211b36df8f7400a477cd9f74869b1c5e53"
     },
     {
       "path": "custom_components/audiconnect/number.py",
