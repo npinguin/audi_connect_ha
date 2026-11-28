@@ -547,6 +547,21 @@ def normalize_myaudi_dossier(payload, vin, country, observed_at):
     if not isinstance(oil, dict) or str(oil.get("vin", "")).upper() != vin.upper():
         oil = None
     services = payload.get("services")
+    service_rows = (
+        rows(services.get("data"), ("id", "expirationDate"))
+        if isinstance(services, dict)
+        else None
+    )
+    if service_rows is not None:
+        for item, source in zip(service_rows, services["data"], strict=True):
+            status = source.get("status")
+            item["status"] = (
+                status
+                if isinstance(status, list)
+                and len(status) <= 64
+                and all(type(code) is int for code in status)
+                else None
+            )
     return {
         "source": "myAudi",
         "observed_at": observed_at,
@@ -569,7 +584,5 @@ def normalize_myaudi_dossier(payload, vin, country, observed_at):
         }
         if oil
         else None,
-        "services": rows(services.get("data"), ("id", "status", "expirationDate"))
-        if isinstance(services, dict)
-        else None,
+        "services": service_rows,
     }

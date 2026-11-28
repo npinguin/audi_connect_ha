@@ -228,3 +228,24 @@ async def test_portal_normal_login_uses_provider_forms_and_csrf():
     assert password_posts[0][1] == "identity.vwgroup.io"
     assert calls[-2][3]["headers"]["x-csrf-token"] == "synthetic-session-csrf"
     assert calls[-1][3]["headers"]["x-csrf-token"] == "synthetic-session-csrf"
+
+
+def test_dossier_preserves_observed_capability_status_lists():
+    from custom_components.audiconnect.v3.vehicle import normalize_myaudi_dossier
+
+    result = normalize_myaudi_dossier(
+        {
+            "identity": row(),
+            "services": {
+                "data": [
+                    {"id": "example_a", "status": [0, 1]},
+                    {"id": "example_b", "status": []},
+                    {"id": "example_c", "status": ["invalid"]},
+                ]
+            },
+        },
+        VIN,
+        "DE",
+        "2026-11-28T00:00:00+00:00",
+    )
+    assert [item["status"] for item in result["services"]] == [[0, 1], [], None]
