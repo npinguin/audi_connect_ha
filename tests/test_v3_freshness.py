@@ -358,7 +358,9 @@ def test_same_capture_timer_clock_movement_does_not_invalidate_schedule():
         "climatisationTimers.climatisationTimersStatus.value",
     ):
         for changed_schedule, changed_offset in (
-            (False, False), (True, False), (False, True)
+            (False, False),
+            (True, False),
+            (False, True),
         ):
             car = SimpleNamespace(readings={}, family_readings={})
             key = "timer_detail"
