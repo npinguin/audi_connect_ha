@@ -1702,12 +1702,12 @@ class AudiVehiclePanel extends HTMLElement {
       this.tab === "Charging"
         ? [
             [
-              ["sensor.charging_timer_enabled_count", "sensor.charging_state"],
+              ["sensor.charging_timer_enabled_count", "sensor.charging_state", "sensor.charging_mode"],
               "charging_timers",
               "Charging schedules",
             ],
             [
-              ["sensor.charging_state", "sensor.charging_timer_enabled_count"],
+              ["sensor.charging_state", "sensor.charging_timer_enabled_count", "sensor.charging_mode"],
               "departure_charging_timers",
               "Departure schedules",
             ],
@@ -1765,9 +1765,8 @@ class AudiVehiclePanel extends HTMLElement {
               : Array.isArray(timer.repetition_days)
                 ? timer.repetition_days
                 : [];
-            const windows = Array.isArray(timer.preferred_charging_times)
-              ? timer.preferred_charging_times
-              : [];
+            const windowEnvelope = timer.preferred_charging_times;
+            const windows = Array.isArray(windowEnvelope?.items) ? windowEnvelope.items : [];
             return (
               '<div class="status-row"><span>' +
               esc(time || this.tr("Time not reported")) +
@@ -1820,6 +1819,7 @@ class AudiVehiclePanel extends HTMLElement {
                     "</small>",
                 )
                 .join("") +
+              (windowEnvelope?.all_items_recognized === false ? '<small>' + esc(this.tr("Some schedule details could not be interpreted.")) + '</small>' : "") +
               '</span><span class="status-value">' +
               esc(enabled(timer.enabled)) +
               "</span></div>"
@@ -1849,6 +1849,7 @@ class AudiVehiclePanel extends HTMLElement {
                 ),
               ) +
               "</p>") +
+          (content && envelope.data.all_items_recognized === false ? '<p class="muted">' + esc(this.tr("Some schedule details could not be interpreted.")) + '</p>' : "") +
           "</section>"
         );
       })

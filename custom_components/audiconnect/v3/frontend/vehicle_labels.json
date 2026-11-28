@@ -963,5 +963,10 @@
     "Voertuigvoorkeuren",
     "Préférences du véhicule",
     "Fahrzeugeinstellungen"
+  ],
+  "Some schedule details could not be interpreted.": [
+    "Sommige planningsgegevens konden niet worden geïnterpreteerd.",
+    "Certains détails de planification n’ont pas pu être interprétés.",
+    "Einige Zeitplandetails konnten nicht interpretiert werden."
   ]
 }

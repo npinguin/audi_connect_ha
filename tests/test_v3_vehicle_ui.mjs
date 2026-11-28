@@ -524,13 +524,10 @@ test("reported timer variants from native alternate entities are visible without
               departure_time_local: "08:00",
               repetition_days: ["monday", "friday"],
               climatisation: true,
-              preferred_charging_times: [
-                {
-                  start_time_local: "01:00",
-                  end_time_local: "05:00",
-                  enabled: false,
-                },
-              ],
+              preferred_charging_times: {
+                items: [{start_time_local:"01:00",end_time_local:"05:00",enabled:false}],
+                received_count:2,normalized_count:1,truncated:false,all_items_recognized:false,
+              },
             },
           ],
           received_count: 1,
@@ -550,6 +547,7 @@ test("reported timer variants from native alternate entities are visible without
     "05:00",
     "Disabled",
     "Last known",
+    "Some schedule details could not be interpreted.",
   ])
     assert.ok(html.includes(value), value);
   assert.equal(calls.length, 0);
