@@ -2,7 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
-const panelLabels = JSON.parse(fs.readFileSync("custom_components/audiconnect/v3/frontend/vehicle_labels.json", "utf8"));
+const panelLabels = JSON.parse(
+  fs.readFileSync(
+    "custom_components/audiconnect/v3/frontend/vehicle_labels.json",
+    "utf8",
+  ),
+);
 let Panel;
 class FakeElement {
   attachShadow() {

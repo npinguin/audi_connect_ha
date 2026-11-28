@@ -374,7 +374,9 @@ class AudiVehiclePanel extends HTMLElement {
       this.busy.has(row.entity_id)
     )
       return;
-    const action = actionsFor(row,state).find((candidate)=>candidate.service===service);
+    const action = actionsFor(row, state).find(
+      (candidate) => candidate.service === service,
+    );
     const confirmation = this.tr("Send {action} to {vehicle} ({control})?")
       .replace("{action}", this.tr(action?.label || title(service)))
       .replace("{vehicle}", this.current().name)
@@ -451,7 +453,11 @@ class AudiVehiclePanel extends HTMLElement {
       payload = { option: raw };
     } else return;
     if (
-      !window.confirm(this.tr("Apply {control} to {vehicle}?").replace("{control}",this.entityLabel(row)).replace("{vehicle}",this.current().name))
+      !window.confirm(
+        this.tr("Apply {control} to {vehicle}?")
+          .replace("{control}", this.entityLabel(row))
+          .replace("{vehicle}", this.current().name),
+      )
     )
       return;
     this.busy.add(row.entity_id);
@@ -1257,7 +1263,10 @@ class AudiVehiclePanel extends HTMLElement {
     return (
       '<section class="status-card"><h2>' +
       esc(this.tr("Connected services")) +
-      '</h2><p class="muted">' + esc(this.tr("Reported by Audi")) + " · "+'' +
+      '</h2><p class="muted">' +
+      esc(this.tr("Reported by Audi")) +
+      " · " +
+      "" +
       esc(
         this.qualityLabel({ state: "reported", attributes: envelope }) ||
           this.tr("Capture time unknown"),
@@ -1389,7 +1398,15 @@ class AudiVehiclePanel extends HTMLElement {
                 ? "<small>" + esc(days.join(", ")) + "</small>"
                 : "") +
               '</span><span class="status-value">' +
-              esc(this.tr(timer.enabled === true ? "Enabled" : timer.enabled === false ? "Disabled" : "Unknown")) +
+              esc(
+                this.tr(
+                  timer.enabled === true
+                    ? "Enabled"
+                    : timer.enabled === false
+                      ? "Disabled"
+                      : "Unknown",
+                ),
+              ) +
               "</span></div>"
             );
           })
@@ -1439,7 +1456,9 @@ class AudiVehiclePanel extends HTMLElement {
       '<section class="status-card"><h2>' +
       esc(this.tr("Last reported parking position")) +
       "</h2>" +
-      '<p class="muted">' + esc(this.tr("Not live driving GPS.")) + " " +
+      '<p class="muted">' +
+      esc(this.tr("Not live driving GPS.")) +
+      " " +
       esc(this.qualityLabel(state)) +
       "</p>" +
       (valid
@@ -1542,7 +1561,9 @@ class AudiVehiclePanel extends HTMLElement {
       html +=
         "<p>" +
         esc(data.total) +
-        " " + esc(this.tr("archived records")) + "</p>" +
+        " " +
+        esc(this.tr("archived records")) +
+        "</p>" +
         this.tripChart(data.trips || []) +
         ('<div class="table"><table><thead><tr><th>' +
           esc(this.tr("Date")) +
