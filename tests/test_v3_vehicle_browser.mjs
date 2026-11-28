@@ -142,8 +142,14 @@ function browserJourney() {
       if (msg.type === "audiconnect/v3/list")
         return {
           integrations: [
-            { entry_id: "test-account", vehicles: [{ vin: "TEST-PHEV", name: "Pilot" }] },
-            { entry_id: "other-account", vehicles: [{ vin: "TEST-BEV", name: "Electric" }] },
+            {
+              entry_id: "test-account",
+              vehicles: [{ vin: "TEST-PHEV", name: "Pilot" }],
+            },
+            {
+              entry_id: "other-account",
+              vehicles: [{ vin: "TEST-BEV", name: "Electric" }],
+            },
           ],
         };
       if (msg.type === "audiconnect/v3/status") {
@@ -332,26 +338,54 @@ function browserJourney() {
       picker.dispatchEvent(new Event("change", { bubbles: true }));
     };
     select("ice-car");
-    assert(!root.querySelector("nav button[data-tab='Charging']"), "ICE has no charging journey");
-    assert(!root.querySelector("nav button[data-tab='Engineering']"), "Account without engineering opt-in");
-    assert(root.querySelectorAll(".energy-grid .energy").length === 1, "ICE fuel only");
+    assert(
+      !root.querySelector("nav button[data-tab='Charging']"),
+      "ICE has no charging journey",
+    );
+    assert(
+      !root.querySelector("nav button[data-tab='Engineering']"),
+      "Account without engineering opt-in",
+    );
+    assert(
+      root.querySelectorAll(".energy-grid .energy").length === 1,
+      "ICE fuel only",
+    );
     select("bev-car");
-    assert(root.querySelector("nav button[data-tab='Charging']"), "BEV charging available");
-    assert(root.querySelectorAll(".energy-grid .energy").length === 1, "BEV battery only");
+    assert(
+      root.querySelector("nav button[data-tab='Charging']"),
+      "BEV charging available",
+    );
+    assert(
+      root.querySelectorAll(".energy-grid .energy").length === 1,
+      "BEV battery only",
+    );
     tab("Engineering");
     await tick();
     await tick();
-    const embedded = root.querySelector("#engineering-workspace audiconnect-v3-panel");
+    const embedded = root.querySelector(
+      "#engineering-workspace audiconnect-v3-panel",
+    );
     assert(embedded, "Engineering is embedded in Audi Connect");
     assert(embedded.vin === "TEST-BEV", "Selected BEV context");
     assert(embedded.selected === "other-account", "Selected account context");
-    assert(embedded.shadowRoot.querySelector("#entry").closest(".tool").hidden, "No separate account picker");
-    assert(embedded.shadowRoot.querySelector("#vehicle").closest(".tool").hidden, "No separate vehicle picker");
+    assert(
+      embedded.shadowRoot.querySelector("#entry").closest(".tool").hidden,
+      "No separate account picker",
+    );
+    assert(
+      embedded.shadowRoot.querySelector("#vehicle").closest(".tool").hidden,
+      "No separate vehicle picker",
+    );
     select("test-car");
     await tick();
     await tick();
-    const pilot = root.querySelector("#engineering-workspace audiconnect-v3-panel");
-    assert(pilot && pilot !== embedded, "Vehicle switch replaces old engineering context");
+    const pilot = root.querySelector(
+      "#engineering-workspace audiconnect-v3-panel",
+    );
+    assert(
+      pilot && pilot !== embedded,
+      "Vehicle switch replaces old engineering context",
+    );
     assert(pilot.vin === "TEST-PHEV", "Pilot vehicle context");
     assert(pilot.selected === "test-account", "Pilot account context");
     isAdmin = false;
@@ -362,8 +396,14 @@ function browserJourney() {
     };
     assert(!panel.current(), "Old account view cleared");
     await tick();
-    assert(!root.querySelector("#engineering-workspace"), "Old admin workspace removed");
-    assert(!root.querySelector("nav button[data-tab='Engineering']"), "Resident cannot access engineering");
+    assert(
+      !root.querySelector("#engineering-workspace"),
+      "Old admin workspace removed",
+    );
+    assert(
+      !root.querySelector("nav button[data-tab='Engineering']"),
+      "Resident cannot access engineering",
+    );
     assert(
       !root.querySelector("nav button[data-tab='Trips & Consumption']"),
       "Archive denied",
