@@ -144,9 +144,14 @@ class MyAudiPortal:
         return cookie.value if cookie and cookie.value else None
 
     async def _authenticated(self):
+        csrf = self._csrf()
+        if not csrf:
+            return False
         self.quota.authorize(datetime.now(UTC))
         async with self.session.get(
-            ORIGIN + PREFIX + "/myaudi/authenticated", allow_redirects=False
+            ORIGIN + PREFIX + "/myaudi/authenticated",
+            headers={"x-csrf-token": csrf},
+            allow_redirects=False,
         ) as response:
             self.quota.observe(response.status, response.headers, datetime.now(UTC))
             if response.status == 200:
@@ -156,6 +161,7 @@ class MyAudiPortal:
             raise MyAudiUnavailable("myAudi session check unavailable")
 
     async def _login(self):
+        self.session.cookie_jar.clear()
         query = urlencode({
             "fag": "myaudi",
             "redirectUrl": ORIGIN + OVERVIEW,
