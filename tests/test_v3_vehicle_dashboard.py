@@ -1,0 +1,115 @@
+"""Vehicle dashboard reuses HA entity permissions and exact registry ownership."""
+
+from types import SimpleNamespace as NS
+from unittest.mock import Mock
+
+import pytest
+from homeassistant.config_entries import ConfigEntryState
+from custom_components.audiconnect.v3 import vehicle_dashboard as panel
+from custom_components.audiconnect.v3.engine import V3Engine
+
+
+@pytest.fixture
+def native(monkeypatch):
+    vin = "wauc1234567890123"
+    car = NS(vin=vin, inventory_present=True, trip_history=[])
+    engine = Mock(spec=V3Engine)
+    engine.vehicles = {vin: car}
+    entry = NS(
+        domain="audiconnect",
+        entry_id="account",
+        state=ConfigEntryState.LOADED,
+        options={"runtime_version": "v3_climate", "v3_development_workbench": False},
+        runtime_data=NS(v3=engine),
+    )
+    device = NS(
+        id="device",
+        name_by_user=None,
+        name="Audi " + vin,
+        identifiers={("audiconnect", vin)},
+        config_entries={"account"},
+    )
+    def registered(key, entity_id):
+        return NS(
+            entity_id=entity_id,
+            unique_id=vin + "_" + key.replace(".", "_", 1),
+            device_id=device.id,
+            config_entry_id=entry.entry_id,
+            platform="audiconnect",
+            disabled_by=None,
+            hidden_by=None,
+            name=None,
+            original_name=None,
+        )
+
+    model = registered("sensor.model", "sensor.audi_model")
+    trips = registered("sensor.trip_history", "sensor.audi_trips")
+    lock = registered("lock.lock", "lock.audi")
+    entities = [model, trips, lock]
+    registry = NS(async_get=lambda ident: next(
+        (row for row in entities if row.entity_id == ident), None
+    ))
+    hass = NS(config_entries=NS(
+        async_get_entry=lambda ident: entry if ident == entry.entry_id else None,
+        async_entries=lambda domain: [entry],
+    ))
+    monkeypatch.setattr(panel.er, "async_get", lambda hass: registry)
+    monkeypatch.setattr(
+        panel.er, "async_entries_for_config_entry", lambda registry, ident: entities
+    )
+    monkeypatch.setattr(panel.dr, "async_get", lambda hass: NS(
+        async_get=lambda ident: device if ident == device.id else None
+    ))
+    return NS(hass=hass, entry=entry, car=car, device=device, entities=entities,
+              model=model, trips=trips, lock=lock, vin=vin)
+
+
+def user(read, control=()):
+    return NS(permissions=NS(check_entity=lambda ident, policy: ident in (
+        read if policy == "read" else control
+    )))
+
+
+def test_user_panel_independent_of_workbench_and_permission_scoped(native):
+    rows = panel.vehicle_list(native.hass, user({"sensor.audi_model", "lock.audi"}))
+    assert len(rows) == 1
+    assert rows[0]["name"] == "Audi"
+    assert native.vin not in str(rows)
+    assert "entry_id" not in rows[0]
+    assert {row["key"] for row in rows[0]["entities"]} == {"sensor.model", "lock.lock"}
+    assert not any(row["control"] for row in rows[0]["entities"])
+    rows = panel.vehicle_list(native.hass, user({"lock.audi"}, {"lock.audi"}))
+    assert rows[0]["entities"][0]["control"] is True
+    assert panel.vehicle_list(native.hass, user(set())) == []
+
+
+def test_wrong_device_disabled_inventory_and_v2_fail_closed(native):
+    allowed = user({"sensor.audi_model"})
+    native.model.disabled_by = "user"
+    assert panel.vehicle_list(native.hass, allowed) == []
+    native.model.disabled_by = None
+    native.model.hidden_by = "user"
+    assert panel.vehicle_list(native.hass, allowed) == []
+    native.model.hidden_by = None
+    native.device.identifiers = {("audiconnect", "unrelated")}
+    assert panel.vehicle_list(native.hass, allowed) == []
+    native.device.identifiers = {("audiconnect", native.vin)}
+    native.car.inventory_present = False
+    assert panel.vehicle_list(native.hass, allowed) == []
+    native.car.inventory_present = True
+    native.entry.options["runtime_version"] = "v2"
+    assert panel.vehicle_list(native.hass, allowed) == []
+
+
+def test_trip_archive_uses_same_native_read_permission_and_owner(native):
+    allowed = user({"sensor.audi_trips", "sensor.audi_model"})
+    result = panel.vehicle_trips(native.hass, allowed, "sensor.audi_trips")
+    assert result["trips"] == []
+    assert result["coverage"] == "observed_records"
+    with pytest.raises(PermissionError):
+        panel.vehicle_trips(native.hass, user(set()), "sensor.audi_trips")
+    with pytest.raises(ValueError):
+        panel.vehicle_trips(native.hass, allowed, "sensor.audi_model")
+    native.trips.config_entry_id = "unrelated"
+    with pytest.raises(ValueError):
+        panel.vehicle_trips(native.hass, allowed, "sensor.audi_trips")

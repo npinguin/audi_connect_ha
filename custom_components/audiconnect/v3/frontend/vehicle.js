@@ -72,11 +72,18 @@ class AudiVehiclePanel extends HTMLElement {
     this.loading = false;
     this.loaded = false;
     this.busy = new Set();
+    this.drafts = new Map();
     this.message = "";
     this.archive = null;
     this.archiveLoading = false;
     this.shadowRoot.addEventListener("click", (event) => this.click(event));
+    this.shadowRoot.addEventListener("input", (event) => {
+      if (event.target.dataset.editEntity) this.drafts.set(event.target.dataset.editEntity, event.target.value);
+    });
     this.shadowRoot.addEventListener("change", (event) => {
+      if (event.target.dataset.editEntity) {
+        this.drafts.set(event.target.dataset.editEntity, event.target.value);
+      }
       if (event.target.id === "vehicle-select") {
         this.selected = event.target.value;
         this.archive = null;
@@ -122,6 +129,33 @@ class AudiVehiclePanel extends HTMLElement {
     } catch { this.message = "Request failed or outcome is uncertain. Check vehicle status before trying again."; }
     finally { this.busy.delete(row.entity_id); this.render(); }
   }
+  async save(row) {
+    const s = this.state(row);
+    if (!row.control || !available(s) || this.busy.has(row.entity_id)) return;
+    const raw = this.drafts.get(row.entity_id);
+    const domain = row.key.split(".")[0];
+    const attrs = s.attributes || {};
+    let service, payload;
+    if (domain === "number") {
+      if (raw == null || raw === "" || !Number.isFinite(Number(raw))) return;
+      const value = Number(raw);
+      if (!Number.isFinite(attrs.min) || !Number.isFinite(attrs.max) || value < attrs.min || value > attrs.max) {
+        this.message = "Choose a value within the available range."; this.render(); return;
+      }
+      service = "set_value"; payload = {value};
+    } else if (domain === "select" && Array.isArray(attrs.options) && attrs.options.includes(raw)) {
+      service = "select_option"; payload = {option:raw};
+    } else return;
+    if (!window.confirm("Apply " + row.name + " to " + this.current().name + "?")) return;
+    this.busy.add(row.entity_id);
+    this.render();
+    try {
+      await this._hass.callService(domain, service, {entity_id:row.entity_id,...payload});
+      this.drafts.delete(row.entity_id);
+      this.message = "Settings request returned. Check the reported value before relying on the change.";
+    } catch { this.message = "Settings request failed or is uncertain. Your edit is retained."; }
+    finally { this.busy.delete(row.entity_id); this.render(); }
+  }
   async trips(offset = 0, exportAll = false) {
     const row = this.row("sensor.trip_history");
     if (!row || this.archiveLoading) return;
@@ -152,9 +186,24 @@ class AudiVehiclePanel extends HTMLElement {
     const row = this.current()?.entities.find(r => r.entity_id === data.entity);
     if (!row) return;
     if (data.service) { void this.run(row, data.service); return; }
+    if (data.save !== undefined) { void this.save(row); return; }
     if (data.details !== undefined) this.dispatchEvent(new CustomEvent("hass-more-info", {
       detail:{entityId:row.entity_id}, bubbles:true, composed:true
     }));
+  }
+  editor(row,s) {
+    if (!row.control || !available(s)) return "";
+    const attrs=s.attributes || {};
+    const value=this.drafts.get(row.entity_id) ?? s.state;
+    const id=esc(row.entity_id);
+    const disabled=this.busy.has(row.entity_id)?"disabled":"";
+    let field="";
+    if (row.key.startsWith("number.") && Number.isFinite(attrs.min) && Number.isFinite(attrs.max)) {
+      field='<input type="number" aria-label="'+esc(row.name)+'" data-edit-entity="'+id+'" min="'+esc(attrs.min)+'" max="'+esc(attrs.max)+'" step="'+esc(attrs.step ?? "any")+'" value="'+esc(value)+'" '+disabled+'>';
+    } else if (row.key.startsWith("select.") && Array.isArray(attrs.options) && attrs.options.length) {
+      field='<select aria-label="'+esc(row.name)+'" data-edit-entity="'+id+'" '+disabled+'>'+attrs.options.map(o=>'<option value="'+esc(o)+'" '+(o===value?"selected":"")+'>'+esc(title(o))+'</option>').join("")+'</select>';
+    }
+    return field ? '<div class="editor">'+field+'<button data-entity="'+id+'" data-save '+disabled+'>Apply</button></div>' : "";
   }
   tile(row) {
     const s = this.state(row);
@@ -164,7 +213,7 @@ class AudiVehiclePanel extends HTMLElement {
     const control = row.control && /^(number|select|climate|switch|lock)\./.test(row.key);
     const button = row.key.startsWith("button.");
     const busy = this.busy.has(row.entity_id);
-    const command = a.command_outcome || a.last_command_outcome;
+    const command = a.command_outcome || a.last_command_outcome || a.command_status;
     let detail = q;
     if (a.vehicle_captured) {
       const stamp = new Date(a.vehicle_captured);
@@ -174,7 +223,10 @@ class AudiVehiclePanel extends HTMLElement {
     return '<article class="tile"><span class="label">'+esc(row.name)+'</span>'+
       (!button ? '<strong>'+esc(valueText(s))+'</strong>' : '<strong>'+ (actions.length ? "Available" : "Unavailable") +'</strong>')+
       (detail ? '<small>'+esc(detail)+'</small>' : '')+
+      (available(s) && a.unit_of_measurement === "%" && Number.isFinite(Number(s.state)) && Number(s.state)>=0 && Number(s.state)<=100 ? '<div class="meter" role="img" aria-label="'+esc(s.state)+' percent"><span style="width:'+Number(s.state)+'%"></span></div>' : '')+
+      (row.key==="sensor.service_overview" ? ["next_appointment_local","warranty_expiry_local"].filter(k=>a[k]).map(k=>'<small>'+esc(title(k))+': '+esc(a[k])+'</small>').join("") : '')+
       (command && typeof command === "string" ? '<small>Command: '+esc(title(command))+'</small>' : '')+
+      this.editor(row,s)+
       '<div class="actions">'+controls+'<button data-entity="'+esc(row.entity_id)+'" data-details>'+
       (control ? "Control / edit" : "Details")+'</button></div></article>';
   }
@@ -204,6 +256,7 @@ class AudiVehiclePanel extends HTMLElement {
     const image=available(modelState) ? imageURL(attrs.vehicle_image_url) : "";
     const freshness=this.row("sensor.vehicle_data_freshness");
     const age=this.row("sensor.vehicle_data_age");
+    if (vehicle && !["Overview","Vehicle & Documents","Settings"].includes(this.tab) && !all.some(r=>GROUPS[this.tab]?.test(r.key))) this.tab="Overview";
     const rows = this.tab==="Overview" ? all.filter(r=>OVERVIEW.includes(r.key)) :
       all.filter(r=>GROUPS[this.tab]?.test(r.key));
     const hasTab = (t) => ["Overview","Vehicle & Documents","Settings"].includes(t) ||
@@ -213,7 +266,7 @@ class AudiVehiclePanel extends HTMLElement {
     if (vehicle) {
       body='<section class="hero"><div><p class="eyebrow">MY VEHICLE</p><h1>'+esc(vehicle.name)+'</h1>'+
         '<p>'+esc(available(modelState)?valueText(modelState):"Manufacturer identity unavailable")+
-        (attrs.model_year ? " · "+esc(attrs.model_year):"")+'</p>'+
+        (attrs.model_year ? " · "+esc(attrs.model_year):"")+(attrs.vehicle_type ? " · "+esc(title(attrs.vehicle_type)):"")+'</p>'+
         '<p class="muted">'+esc(freshness?valueText(this.state(freshness)):"Freshness unknown")+
         (age&&available(this.state(age))?" · "+esc(valueText(this.state(age))):"")+'</p></div>'+
         (image?'<img referrerpolicy="no-referrer" alt="Manufacturer vehicle image" src="'+esc(image)+'">':'')+'</section>'+
@@ -224,17 +277,20 @@ class AudiVehiclePanel extends HTMLElement {
       }
       if (rows.length) body+='<section><h2>'+esc(this.tab==="Overview"?"Vehicle status":this.tab)+'</h2><div class="grid">'+rows.map(r=>this.tile(r)).join("")+'</div></section>';
       if (this.tab==="Trips & Consumption") body+=this.archiveHTML();
+      if (this.tab==="Vehicle & Documents" && available(modelState)) body+='<section><h2>Vehicle identity</h2><p>'+esc(attrs.model_year || "Model year unknown")+' · '+esc(title(attrs.vehicle_type || "Powertrain unknown"))+'</p><p class="muted">'+esc(attrs.identity_restored?"Last known manufacturer identity":attrs.presentation_source==="ha_registry_last_known"?"Last known registry identity":"Manufacturer information when reported")+'</p></section>';
       if (this.tab==="Vehicle & Documents") body+='<section><h2>Official documents & information</h2><p class="muted">Open the manufacturer service directly. Documents and factory data are not copied into Audi Connect.</p><div class="actions">'+DOCS.map(([label,url])=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>').join("")+'</div></section>';
       if (this.tab==="Service & Health" && this._hass?.user?.is_admin) body+='<section><h2>Manage service details</h2><a href="/config/integrations/integration/audiconnect">Open Audi Connect configuration</a><p class="muted">Edit local dealer, warranty and appointment information in Service & maintenance.</p></section>';
       if (this.tab==="Settings") body+='<section><h2>Configuration</h2>'+
         (this._hass?.user?.is_admin?'<p>Manage account, polling, data sources, service details and discovery using the existing configuration.</p><div class="actions"><a href="/config/integrations/integration/audiconnect">Configure Audi Connect</a><a href="/config/devices/device/'+esc(vehicle.device_id)+'">Vehicle device & entities</a></div>':'<p>Account configuration requires a Home Assistant administrator. You can manage permitted vehicle controls on the function tabs.</p>')+
         '</section>';
     } else body='<section><h2>'+ (this.loading?"Loading vehicles…":"No accessible Audi vehicles")+'</h2><p>Choose V3 in Audi Connect configuration and check your Home Assistant access.</p></section>';
+    const focused = this.shadowRoot.activeElement;
+    if (focused?.dataset?.editEntity) return;
     this.shadowRoot.innerHTML='<style>'+
       ':host{display:block;color:var(--primary-text-color);background:var(--primary-background-color);min-height:100%;font-family:var(--paper-font-body1_-_font-family,inherit)}'+
-      '*{box-sizing:border-box}main{max-width:1240px;margin:auto;padding:clamp(12px,3vw,32px)}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}header strong{font-size:1.35rem;margin-right:auto}select,button,a{font:inherit}button,select,a{min-height:42px;border:1px solid var(--divider-color);border-radius:10px;padding:9px 13px;color:var(--primary-text-color);background:var(--card-background-color);cursor:pointer}a{display:inline-flex;align-items:center;text-decoration:none}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--primary-color)}button:disabled{opacity:.5;cursor:default}'+
+      '*{box-sizing:border-box}main{max-width:1240px;margin:auto;padding:clamp(12px,3vw,32px)}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}header strong{font-size:1.35rem;margin-right:auto}select,button,a,input{font:inherit}button,select,a,input{min-height:42px;border:1px solid var(--divider-color);border-radius:10px;padding:9px 13px;color:var(--primary-text-color);background:var(--card-background-color);cursor:pointer}a{display:inline-flex;align-items:center;text-decoration:none}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--primary-color)}button:disabled{opacity:.5;cursor:default}'+
       '.hero{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:150px;border-radius:22px;padding:clamp(18px,4vw,36px);background:var(--card-background-color);border:1px solid var(--divider-color);overflow:hidden}.hero img{width:min(48%,500px);max-height:220px;object-fit:contain}.hero h1{margin:6px 0;font-size:clamp(1.6rem,4vw,2.8rem)}.eyebrow{letter-spacing:.15em;font-size:.75rem;color:var(--secondary-text-color)}.muted,small,.label{color:var(--secondary-text-color)}'+
-      'nav{display:flex;gap:8px;overflow:auto;padding:16px 0}nav button{white-space:nowrap}nav button[aria-pressed=true],.action{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}section{margin:12px 0 24px}h2{font-size:1.15rem;margin:10px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}.tile{display:flex;flex-direction:column;gap:9px;min-height:140px;border:1px solid var(--divider-color);background:var(--card-background-color);border-radius:16px;padding:16px;overflow-wrap:anywhere}.tile strong{font-size:1.4rem;text-transform:none}.label{font-size:.86rem}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.tile button{font-size:.85rem}.message{padding:12px;border-left:3px solid var(--primary-color);background:var(--card-background-color)}.table{overflow:auto}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--divider-color);text-align:left}'+
+      'nav{display:flex;gap:8px;overflow:auto;padding:16px 0}nav button{white-space:nowrap}nav button[aria-pressed=true],.action{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}section{margin:12px 0 24px}h2{font-size:1.15rem;margin:10px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}.tile{display:flex;flex-direction:column;gap:9px;min-height:140px;border:1px solid var(--divider-color);background:var(--card-background-color);border-radius:16px;padding:16px;overflow-wrap:anywhere}.tile strong{font-size:1.4rem;text-transform:none}.label{font-size:.86rem}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.tile button{font-size:.85rem}.editor{display:flex;gap:6px;align-items:center}.editor input,.editor select{min-width:0;width:100%}.meter{height:7px;background:var(--divider-color);border-radius:7px;overflow:hidden}.meter span{display:block;height:100%;background:var(--primary-color);border-radius:7px}.message{padding:12px;border-left:3px solid var(--primary-color);background:var(--card-background-color)}.table{overflow:auto}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--divider-color);text-align:left}'+
       '@media(max-width:600px){.hero{flex-direction:column;align-items:flex-start;gap:4px}.hero img{width:100%;max-height:145px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{padding:12px}.tile strong{font-size:1.12rem}}'+
       '</style><main><header><strong>Audi Connect</strong><select id="vehicle-select" aria-label="Vehicle">'+this.vehicles.map(v=>'<option value="'+esc(v.device_id)+'" '+(v.device_id===this.selected?"selected":"")+'>'+esc(v.name)+'</option>').join("")+'</select><button data-refresh '+(this.loading?"disabled":"")+'>Refresh view</button></header>'+
       (this.message?'<p class="message" role="status">'+esc(this.message)+'</p>':'')+body+'</main>';

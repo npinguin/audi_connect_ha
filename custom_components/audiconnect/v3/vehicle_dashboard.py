@@ -126,6 +126,18 @@ async def ws_vehicle_list(hass, connection, msg):
     connection.send_result(msg["id"], {"vehicles": vehicle_list(hass, connection.user)})
 
 
+def vehicle_trips(hass, user, entity_id, *, offset=0, limit=100, export=False):
+    """Read the existing archive only through a permitted native history entity."""
+    if not user.permissions.check_entity(entity_id, POLICY_READ):
+        raise PermissionError("Trip history unavailable")
+    scoped = _scoped_vehicle(hass, er.async_get(hass).async_get(entity_id))
+    if scoped is None or scoped[3] != "sensor.trip_history":
+        raise ValueError("Trip history unavailable")
+    return trip_history_payload(
+        scoped[1].trip_history, offset=offset, limit=limit, export=export
+    )
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "audiconnect/vehicle/trips",
@@ -138,23 +150,19 @@ async def ws_vehicle_list(hass, connection, msg):
 @websocket_api.async_response
 async def ws_vehicle_trips(hass, connection, msg):
     """The native trip-history entity's read permission scopes the archive."""
-    entity_id = msg["entity_id"]
-    if not connection.user.permissions.check_entity(entity_id, POLICY_READ):
-        connection.send_error(msg["id"], "unauthorized", "Trip history unavailable")
-        return
-    scoped = _scoped_vehicle(hass, er.async_get(hass).async_get(entity_id))
-    if scoped is None or scoped[3] != "sensor.trip_history":
-        connection.send_error(msg["id"], "not_found", "Trip history unavailable")
-        return
     try:
         connection.send_result(
             msg["id"],
-            trip_history_payload(
-                scoped[1].trip_history,
+            vehicle_trips(
+                hass,
+                connection.user,
+                msg["entity_id"],
                 offset=msg["offset"],
                 limit=msg["limit"],
                 export=msg["export"],
             ),
         )
+    except PermissionError:
+        connection.send_error(msg["id"], "unauthorized", "Trip history unavailable")
     except (KeyError, ValueError, RuntimeError):
         connection.send_error(msg["id"], "invalid_request", "Trip history unavailable")

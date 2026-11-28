@@ -1,0 +1,76 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+let Panel;
+class FakeElement {
+  attachShadow() {
+    this.shadowRoot = { addEventListener() {}, innerHTML: "" };
+    return this.shadowRoot;
+  }
+  dispatchEvent(event) { this.event = event; }
+}
+vm.runInNewContext(
+  fs.readFileSync("custom_components/audiconnect/v3/frontend/vehicle.js", "utf8"),
+  {
+    HTMLElement: FakeElement,
+    URL,
+    window: { confirm: () => true },
+    CustomEvent: class { constructor(name, options) { this.type=name; this.detail=options.detail; } },
+    customElements: { define(name, klass) { assert.equal(name,"audiconnect-vehicle-panel"); Panel=klass; } },
+  },
+);
+const lock = { key:"lock.lock", entity_id:"lock.audi", name:"Lock", control:true };
+const target = { key:"number.target_state_of_charge", entity_id:"number.audi", name:"Charge target", control:true };
+const model = { key:"sensor.model", entity_id:"sensor.model", name:"Model", control:false };
+function fixture() {
+  const panel = new Panel();
+  const calls=[];
+  panel.vehicles=[{device_id:"device",name:"Audi <script>",entities:[lock,target,model]}];
+  panel.selected="device";
+  panel.loaded=true;
+  panel._hass={
+    user:{is_admin:false},
+    states:{
+      "lock.audi":{state:"locked",attributes:{unlock_enabled:true,lock_enabled:false,state_source:"last_known_vehicle"}},
+      "number.audi":{state:"80",attributes:{min:50,max:100,step:5,unit_of_measurement:"%"}},
+      "sensor.model":{state:"Q8",attributes:{vehicle_type:"phev"}},
+    },
+    callService:async (...args)=>calls.push(args),
+    callWS:async (args)=>{calls.push(args);return {vehicles:panel.vehicles};},
+  };
+  return {panel,calls};
+}
+test("consumer tabs are capability-adaptive and navigation never dispatches",()=>{
+  const {panel,calls}=fixture();
+  panel.render();
+  assert.match(panel.shadowRoot.innerHTML,/Audi &lt;script&gt;/);
+  assert.doesNotMatch(panel.shadowRoot.innerHTML,/data-tab="Climate"/);
+  panel.click({target:{closest:()=>({dataset:{tab:"Charging"}})}});
+  assert.match(panel.shadowRoot.innerHTML,/data-save/);
+  assert.equal(calls.length,0);
+});
+test("native explicit lock operation checks availability and never reports physical success",async()=>{
+  const {panel,calls}=fixture();
+  await panel.run(lock,"unlock");
+  assert.equal(calls.length,1);
+  assert.equal(calls[0][0],"lock");
+  assert.equal(calls[0][1],"unlock");
+  assert.equal(calls[0][2].entity_id,"lock.audi");
+  assert.match(panel.message,/physical execution is not confirmed/);
+  await panel.run(lock,"lock");
+  await panel.run({...lock,control:false},"unlock");
+  assert.equal(calls.length,1);
+});
+test("inline configuration sends actual native number service and rejects out-of-range values",async()=>{
+  const {panel,calls}=fixture();
+  panel.drafts.set(target.entity_id,"90");
+  await panel.save(target);
+  assert.equal(calls[0][0],"number");
+  assert.equal(calls[0][1],"set_value");
+  assert.equal(calls[0][2].value,90);
+  assert.equal(panel._hass.states[target.entity_id].state,"80");
+  panel.drafts.set(target.entity_id,"120");
+  await panel.save(target);
+  assert.equal(calls.length,1);
+});
