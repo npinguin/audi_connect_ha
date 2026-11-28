@@ -389,3 +389,12 @@ async def test_consumer_websocket_dispatch_with_native_ha_registry_and_permissio
         connection.async_handle_close()
         await hass.async_block_till_done(wait_background_tasks=True)
         hass.import_executor.shutdown(wait=True)
+
+
+def test_trip_period_uses_existing_native_permissions(native):
+    allowed = user({native.trips.entity_id})
+    result = panel.vehicle_trips(native.hass, allowed, native.trips.entity_id, start_date="2026-11-01", end_date="2026-12-01")
+    assert result["start_date"] == "2026-11-01"
+    assert result["total"] == 0
+    with pytest.raises(PermissionError):
+        panel.vehicle_trips(native.hass, user(set()), native.trips.entity_id, start_date="2026-11-01")
