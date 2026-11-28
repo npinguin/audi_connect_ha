@@ -48,7 +48,7 @@
     {
       "path": "custom_components/audiconnect/__init__.py",
       "upstream_blob": "83fa70fb02b0ef7df822c6f9c3bc3a8ad49c9926",
-      "development_blob": "104cc3aaf7cb02df0c8faed1a1be278808931faa"
+      "development_blob": "930fcd0b08c7ceedeb1241829bc44035c9eff6e7"
     },
     {
       "path": "custom_components/audiconnect/audi_api.py",
@@ -113,7 +113,7 @@
     {
       "path": "custom_components/audiconnect/manifest.json",
       "upstream_blob": "e14c95959d9ec094693d93b45ecf9aa533d28f57",
-      "development_blob": "092fb33169ab1d841446dbf9f17b136c7593370d"
+      "development_blob": "45bb1b6f925dc82b981f5a5e204fedd37ba84211"
     },
     {
       "path": "custom_components/audiconnect/number.py",
