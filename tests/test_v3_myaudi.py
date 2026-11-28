@@ -46,3 +46,37 @@ async def test_selected_read_cannot_use_another_account():
     with pytest.raises(MyAudiUnavailable):
         await portal.dossier(VIN)
     portal._read.assert_not_awaited()
+
+
+def test_dossier_normalization_distinguishes_empty_unavailable_and_vin_conflict():
+    from custom_components.audiconnect.v3.vehicle import normalize_myaudi_dossier
+
+    selected = row()
+    selected["vehicle"]["media"] = {"longName": "Audi Q8"}
+    payload = {
+        "identity": selected,
+        "service": [],
+        "oil": {"vin": OTHER, "unit": "L", "oilNorms": []},
+    }
+    result = normalize_myaudi_dossier(payload, VIN, "DE", "2026-11-28T00:00:00+00:00")
+    assert result["identity"]["model"] == "Audi Q8"
+    assert result["service"] == []
+    assert result["warranty"] is None and result["oil"] is None
+    assert VIN not in str(result)
+    with pytest.raises(ValueError):
+        normalize_myaudi_dossier({"identity": row(OTHER, OTHER)}, VIN, "DE", "")
+
+
+@pytest.mark.asyncio
+async def test_dossier_uses_only_observed_selected_vin_routes():
+    portal = MyAudiPortal(None, "test@example.invalid", "synthetic")
+    portal._ensure_session = AsyncMock()
+    portal._inventory = AsyncMock(return_value={VIN: row()})
+    portal._read = AsyncMock(side_effect=[[], {}, {"vin": VIN}, {"data": []}])
+    portal.connected = True
+    result = await portal.dossier(VIN)
+    assert result["service"] == [] and result["identity"]["vin"] == VIN
+    assert portal._read.await_count == 4
+    for call in portal._read.await_args_list:
+        assert VIN in call.args[0]
+        assert call.args[1] in ("fa-service-record-api", "retailservices", "cwat-oil-norm", "cwat-vcf")
