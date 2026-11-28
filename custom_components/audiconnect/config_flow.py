@@ -1309,7 +1309,7 @@ class OptionsFlowHandler(OptionsFlow):
             await MyAudiPortal(session, email, password).connect(vins)
 
     async def async_step_myaudi_credentials(self, user_input=None) -> ConfigFlowResult:
-        from .v3.myaudi import MyAudiUnavailable
+        from .v3.myaudi import MyAudiUnavailable, connection_failure_evidence
 
         if not self._is_v3():
             return await self.async_step_init()
@@ -1329,9 +1329,18 @@ class OptionsFlowHandler(OptionsFlow):
                     await self._validate_myaudi_credentials(email, password)
                 except MyAudiUnavailable as err:
                     errors["base"] = "myaudi_unavailable"
-                    failure = err.diagnostic or "connection / unavailable"
+                    evidence = connection_failure_evidence(err.diagnostic)
+                    failure = f"{evidence['stage']} / {evidence['reason']}"
+                    if evidence["http_status"] is not None:
+                        failure += f" / HTTP {evidence['http_status']}"
+                    engine = self._discovery_engine()
+                    if engine is not None:
+                        engine.auth.myaudi_connection_failure = evidence
                     _LOGGER.warning("myAudi connection failed: %s", failure)
                 else:
+                    engine = self._discovery_engine()
+                    if engine is not None:
+                        engine.auth.myaudi_connection_failure = None
                     options.update(
                         v3_myaudi_enabled=True,
                         v3_myaudi_email=email,

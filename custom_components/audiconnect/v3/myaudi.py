@@ -44,6 +44,37 @@ class MyAudiUnavailable(RuntimeError):
         self.diagnostic = diagnostic
 
 
+_DIAGNOSTIC_STAGES = {
+    "not_started", "connection", "start_login", "identity_redirect",
+    "website_callback", "identifier_form", "identifier_submit",
+    "password_form", "password_submit", "csrf_session", "session_check",
+    "graphql_inventory", "vehicle_match",
+}
+_DIAGNOSTIC_REASONS = {
+    "unavailable", "unexpected_redirect", "unexpected_credential_destination",
+    "missing_redirect", "http_rejected", "redirect_limit",
+    "interactive_sign_in_required", "missing_csrf_cookie",
+    "session_not_authenticated", "no_matching_vehicle", "no_native_vehicle",
+    "invalid_response", "invalid_login_form", "rate_limited", "timeout",
+    "network_error",
+}
+
+
+def connection_failure_evidence(detail):
+    """Convert only locally defined failure labels to exportable evidence."""
+    parts = detail.split(" / ") if isinstance(detail, str) else []
+    stage, reason, status = "connection", "unavailable", None
+    if (
+        len(parts) in (2, 3)
+        and parts[0] in _DIAGNOSTIC_STAGES
+        and parts[1] in _DIAGNOSTIC_REASONS
+    ):
+        stage, reason = parts[:2]
+        if len(parts) == 3 and parts[2] in {f"HTTP {n}" for n in range(100, 600)}:
+            status = int(parts[2][5:])
+    return {"stage": stage, "reason": reason, "http_status": status}
+
+
 def login_destination(url):
     """Allow only the observed provider login and callback destinations."""
     parsed = urlsplit(url)
