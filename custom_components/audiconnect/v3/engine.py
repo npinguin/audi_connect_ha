@@ -840,14 +840,24 @@ class V3Engine:
 
             routes = list(IDENTITY_QUERIES) if full else [INVENTORY_OPERATION]
             results = []
+            stopped = None
             for operation in routes:
-                results.append(await self.test_identity_operation(vin, operation))
-                if results[-1]["http_status"] in (401, 403, 429):
+                result = await self.test_identity_operation(vin, operation)
+                results.append(result)
+                if result["http_status"] in (401, 403, 429):
+                    stopped = f"http_{result['http_status']}"
+                    break
+                if any(
+                    error.get("reason") == "token_exchange_denied"
+                    for error in result.get("errors", [])
+                ):
+                    stopped = "token_exchange_denied"
                     break
             return {
                 "family": family,
                 "results": results,
                 "request_count": len(results),
+                "stopped": stopped,
                 "note": "Reviewed read-only GraphQL queries; no automatic activation.",
             }
         expected = "mbb" if vehicle.context.auth == "legacy" else "cariad"
