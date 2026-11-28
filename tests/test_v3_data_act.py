@@ -1944,3 +1944,68 @@ def test_portal_soc_is_not_latched_or_released_by_other_fields():
     row = car.readings["stateOfCharge"]
     assert row["value"] == 74 and row["captured"] == now.isoformat()
     assert row["path"] == SOC
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [("manual", "manual"), ("timer", "timer"), ("42", None), ("other", None)],
+)
+def test_data_act_charge_mode_requires_known_preference(raw, expected):
+    now = datetime.now(UTC)
+    registry = CapabilityRegistry.from_json_file(catalog_path())
+    payload = {
+        "vin": VIN,
+        "Data": [
+            {
+                "key": "97c7b448-13e7-3266-a6be-7487caf1a354",
+                "dataFieldName": "charging_mode",
+                "value": raw,
+                "timestampUtc": now.isoformat(),
+            }
+        ],
+    }
+    row = data_act_observations(payload, now, registry)["preferredChargeMode"]
+    assert row["value"] == expected
+    if expected is None:
+        assert row["reason"] == "invalid_source_value"
+        payload["Data"][0]["timestampUtc"] = None
+        assert "preferredChargeMode" not in data_act_observations(payload, now, registry)
+
+
+def test_unknown_dated_data_act_charge_mode_cannot_displace_native_preference():
+    now = datetime.now(UTC)
+    car = V3Vehicle(VIN, "Audi", "Q8", "q8", "BE")
+    profile = DevelopmentProfile(
+        CapabilityRegistry.from_json_file(catalog_path()), car.context
+    )
+    ident = "preferredChargeMode"
+    assert record_observation(
+        car,
+        profile,
+        ident,
+        "manual",
+        None,
+        now,
+        "charging.chargeMode.value.preferredChargeMode",
+        "charging",
+        "cariad",
+        fresh=False,
+        operation="cariad.climate.status.batch",
+        persist_evidence=False,
+    )
+    payload = {
+        "vin": VIN,
+        "Data": [
+            {
+                "key": "97c7b448-13e7-3266-a6be-7487caf1a354",
+                "dataFieldName": "charging_mode",
+                "value": "unreviewed_mode",
+                "timestampUtc": now.isoformat(),
+            }
+        ],
+    }
+    observe_data_act(car, profile, payload, now, now.isoformat())
+    assert car.readings[ident]["value"] == "manual"
+    assert car.readings[ident]["family"] == "cariad"
+    assert car.family_readings[ident]["eu_data_act"]["status"] == "invalid_value"
+    assert not profile.attribute_evidence and not profile.attribute_routes
