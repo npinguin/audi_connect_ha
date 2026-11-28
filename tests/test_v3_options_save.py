@@ -106,6 +106,7 @@ async def test_native_v3_menu_and_general_fields():
     }
     assert (await flow.async_step_data_sources())["menu_options"] == [
         "data_act",
+        "myaudi",
         "reverse_geocoding",
     ]
     assert (await flow.async_step_advanced())["menu_options"] == ["stop_recovery"]
