@@ -369,6 +369,8 @@ class StatusEngine:
         now = time.time()
         key = car.vin.lower()
         profile = self.profiles[key]
+        if car.context.auth != "legacy" and enrollment_deferred(profile):
+            return
         due = profile.trip_poll_due_at
         # Retry missing scopes at the ordinary poll cadence, not a 3-hour
         # penalty after a quota/transport/partial-response failure.
@@ -390,8 +392,6 @@ class StatusEngine:
         # extends it; cached trip scopes alone never prove success.
         profile.trip_poll_due_at = now + 900
         complete = True
-        if car.context.auth != "legacy" and enrollment_deferred(profile):
-            return
         if car.context.auth == "legacy":
             from .trips import normalize_mbb_trips
             from datetime import timedelta

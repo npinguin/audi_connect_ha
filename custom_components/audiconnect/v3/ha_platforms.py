@@ -217,6 +217,11 @@ def setup(platform: str, entry: Any, async_add_entities: Any) -> None:
                             "secondaryEngineRange",
                         )
                     )
+                # Offer the existing cable/lock identities for a known BEV
+                # or PHEV even when the OEM omits plug data. No false OFF.
+                from .vehicle import powertrain_identity
+
+                plug_expected = powertrain_identity(car)["value"] in ("electric", "phev")
                 for ident, descriptor in sorted(attributes.items()):
                     if descriptor["platform"] != platform:
                         continue
@@ -232,7 +237,13 @@ def setup(platform: str, entry: Any, async_add_entities: Any) -> None:
                         continue
                     key = descriptor["entity_key"]
                     previously_offered = f"{vin}_{platform}_{key}" in registered
-                    if ident not in candidates and (
+                    missing_plug = (
+                        platform == "binary_sensor"
+                        and key in ("plug_state", "plug_lock_state")
+                        and plug_expected
+                        and ident == descriptor["id"]
+                    )
+                    if not missing_plug and ident not in candidates and (
                         ident != descriptor["id"] or not previously_offered
                     ):
                         continue
@@ -252,7 +263,7 @@ def setup(platform: str, entry: Any, async_add_entities: Any) -> None:
                         ):
                             add_once(f"{vin}:car_type", V3ReadOnlySensor, descriptor)
                         continue
-                    if not previously_offered:
+                    if not previously_offered and not missing_plug:
                         if not reading or not isinstance(
                             reading.get("value"), (str, int, float, bool)
                         ):
