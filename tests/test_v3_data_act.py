@@ -1777,7 +1777,8 @@ def test_portal_migration_does_not_widen_host_allowlist(url):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("legacy_hop", [False, True])
-async def test_portal_migration_login_callback_and_credentials(legacy_hop):
+@pytest.mark.parametrize("marketing", ["none", "skip", "repeat", "missing", "foreign"])
+async def test_portal_migration_login_callback_and_credentials(legacy_hop, marketing):
     from types import SimpleNamespace
     from unittest.mock import MagicMock
     from urllib.parse import parse_qs, urlsplit
@@ -1819,11 +1820,29 @@ async def test_portal_migration_login_callback_and_credentials(legacy_hop):
             "</form>"
         )
 
+    marketing_page = IDENTITY + "/v2/login/ui/marketing-consent"
+    marketing_url = marketing_page + "?relayState=example&state=opaque"
+    marketing_skip = marketing_page + "/skip"
+    initial_landing = legacy if legacy_hop else landing
+    if marketing in ("skip", "repeat"):
+        initial_landing = marketing_url
+    elif marketing == "missing":
+        initial_landing = marketing_page + "?relayState=example"
+    elif marketing == "foreign":
+        initial_landing = marketing_url.replace("identity.vwgroup.io", "evil.invalid")
     responses = [
         reply(200, html=form(identifier)),
         reply(200, html=form(authenticate)),
-        reply(302, location=legacy if legacy_hop else landing),
+        reply(302, location=initial_landing),
     ]
+    if marketing in ("skip", "repeat", "missing"):
+        responses.append(reply(200, html="<form>Not now</form>"))
+    if marketing == "skip":
+        responses.append(reply(302, location=legacy if legacy_hop else landing))
+    elif marketing == "repeat":
+        responses.extend(
+            [reply(302, location=marketing_url), reply(200, html="Not now")]
+        )
     if legacy_hop:
         responses.append(reply(301, location=landing))
     responses.extend(
@@ -1833,6 +1852,15 @@ async def test_portal_migration_login_callback_and_credentials(legacy_hop):
         ]
     )
     session.request.side_effect = responses
+    if marketing in ("repeat", "missing", "foreign"):
+        with pytest.raises(DataActUnavailable):
+            await login.authenticate(MagicMock())
+        posts = [
+            call for call in session.request.call_args_list if call.args[0] == "POST"
+        ]
+        assert len(posts) == (3 if marketing == "repeat" else 2)
+        assert all("evil.invalid" not in call.args[1] for call in posts)
+        return
     await login.authenticate(MagicMock())
     calls = session.request.call_args_list
     assert parse_qs(urlsplit(calls[0].args[1]).query)["redirect_uri"] == [
@@ -1842,9 +1870,22 @@ async def test_portal_migration_login_callback_and_credentials(legacy_hop):
     assert all(call.kwargs["allow_redirects"] is False for call in calls)
     for call in calls:
         if call.args[0] == "POST":
-            assert call.args[1] in (identifier, authenticate)
+            assert call.args[1] in (identifier, authenticate, marketing_skip)
+            if call.args[1] == marketing_skip:
+                assert call.kwargs["data"] == {
+                    "relayState": "example",
+                    "state": "opaque",
+                }
+                assert call.kwargs["headers"] == {
+                    "Origin": IDENTITY,
+                    "Referer": marketing_url,
+                }
         else:
             assert call.kwargs["data"] is None
+            assert "Origin" not in (call.kwargs["headers"] or {})
+    assert sum(call.args[1] == marketing_skip for call in calls) == (
+        1 if marketing == "skip" else 0
+    )
 
 
 @pytest.mark.asyncio
