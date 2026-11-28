@@ -942,3 +942,40 @@ test("journey groups place inspection and oil change in their own maintenance co
   );
   assert.equal(calls.length, 0);
 });
+
+
+test("manufacturer identity presents independent model year capture without duplicated identity panels", () => {
+  const { panel } = fixture();
+  panel._hass.language = "en";
+  Object.assign(panel._hass.states["sensor.model"].attributes, {
+    presentation_source: "manufacturer",
+    identity_observed_at: "2025-01-12T10:00:00Z",
+    model_year: "2022",
+    year_observed_at: "2026-01-12T10:00:00Z",
+  });
+  panel.tab = "Vehicle & Documents";
+  panel.render();
+  const html = panel.shadowRoot.innerHTML;
+  assert.match(html, /Manufacturer identity/);
+  assert.match(html, /2025/);
+  assert.match(html, /2026/);
+  assert.match(html, /2022/);
+  assert.equal((html.match(/data-entity="sensor.model"/g) || []).length, 1);
+  delete panel._hass.states["sensor.model"].attributes.year_observed_at;
+  assert.match(
+    panel.identityDetails(panel.reading("sensor.model"), new Set()),
+    /Capture time unknown/,
+  );
+});
+
+test("maintenance links distinguish external records from synchronized history across locales", () => {
+  const { panel } = fixture();
+  panel._hass.language = "en-US";
+  assert.equal(panel.manualURL(), "https://ownersmanual.audi.com/");
+  const html = panel.officialDocuments(true);
+  assert.match(html, /not synchronized maintenance history/);
+  assert.match(html, /https:\/\/my.audi.com\//);
+  assert.doesNotMatch(html, /eu-data-act/);
+  assert.doesNotMatch(html, /vin=/i);
+  assert.equal(panel.manualURL().includes("en_GB"), false);
+});
