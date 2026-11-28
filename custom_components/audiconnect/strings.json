@@ -923,6 +923,9 @@
       }
     },
     "select": {
+      "v3_location_charging_current": {
+        "name": "Location AC charging current"
+      },
       "v3_charge_mode": {
         "name": "Preferred charge mode"
       }

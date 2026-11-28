@@ -692,6 +692,9 @@
       }
     },
     "select": {
+      "v3_location_charging_current": {
+        "name": "AC-laadstroom op locatie"
+      },
       "v3_charge_mode": {
         "name": "Gewenste laadmodus"
       }

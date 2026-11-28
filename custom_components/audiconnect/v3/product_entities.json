@@ -891,6 +891,15 @@
       "category": "config",
       "name": "Profile {profile_id} charge target"
     },
+    "select.location_charging_current": {
+      "origin": "v3_product_extension",
+      "scope": "vehicle",
+      "source_attributes": [],
+      "metadata_contract": null,
+      "freshness": "native_entity_contract",
+      "category": "config",
+      "name": "Location AC charging current"
+    },
     "select.charge_mode": {
       "origin": "v2",
       "scope": "vehicle",

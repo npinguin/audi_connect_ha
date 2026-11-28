@@ -110,6 +110,7 @@ class CommandEngine:
         elif mode in {
             "charging_settings_update",
             "charging_profile_update",
+            "charging_profile_current_update",
             "climate_settings_update",
             "climate_start_settings",
             "flash",

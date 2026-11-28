@@ -28,6 +28,7 @@ from .entities import (
     V3ParkingAddressSensor,
     V3ChargeTargetNumber,
     V3ChargeModeSelect,
+    V3LocationChargingCurrentSelect,
     V3LocationChargeTargetNumber,
     V3ClimateSettingSwitch,
     V3PreheaterSwitch,
@@ -168,14 +169,24 @@ def setup(platform: str, entry: Any, async_add_entities: Any) -> None:
                     in (int, float)
                 ):
                     add_once(f"{vin}:target_soc", V3ChargeTargetNumber)
-            elif platform == "select" and (
-                retained("charge_mode")
-                or (
+            elif platform == "select":
+                from .vehicle import active_profile_current
+
+                if retained("charge_mode") or (
                     engine.control_enabled(car.vin, "set_charge_mode", "charging")
                     and supported_charge_modes(car, engine.profiles.get(vin))
-                )
-            ):
-                add_once(f"{vin}:charge_mode", V3ChargeModeSelect)
+                ):
+                    add_once(f"{vin}:charge_mode", V3ChargeModeSelect)
+                if retained("location_charging_current") or (
+                    active_profile_current(car) is not None
+                    and engine.control_enabled(
+                        car.vin, "set_location_charge_current", "charging"
+                    )
+                ):
+                    add_once(
+                        f"{vin}:location_charging_current",
+                        V3LocationChargingCurrentSelect,
+                    )
 
             if platform in ("sensor", "binary_sensor"):
                 if platform == "sensor":

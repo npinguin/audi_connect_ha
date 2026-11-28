@@ -766,6 +766,9 @@
       }
     },
     "select": {
+      "v3_location_charging_current": {
+        "name": "Courant de charge CA du lieu"
+      },
       "v3_charge_mode": {
         "name": "Mode de recharge préféré"
       }

@@ -357,6 +357,8 @@ def entity_availability_reason(engine, uid, key, status, state_present):
             controls = [("access", "lock"), ("access", "unlock")]
         elif key == "select.charge_mode":
             controls = [("charging", "set_charge_mode")]
+        elif key == "select.location_charging_current":
+            controls = [("charging", "set_location_charge_current")]
         elif key == "number.target_state_of_charge":
             if car.readings.get("targetstateOfCharge", {}).get("value") is None:
                 return "target_soc_not_observed"
