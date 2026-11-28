@@ -105,9 +105,7 @@ def test_location_current_reuses_profile_writer_and_preserves_all_fields():
         "vehiclePositionedInProfileID": 2,
         "profiles": [profile],
     }
-    obj = engine(
-        {"chargingProfiles": {"chargingProfilesStatus": {"value": snapshot}}}
-    )
+    obj = engine({"chargingProfiles": {"chargingProfilesStatus": {"value": snapshot}}})
     body = asyncio.run(
         build(obj, vehicle, "charging_profile_current_update", {"value": "reduced"})
     )
@@ -134,9 +132,7 @@ def test_location_current_reuses_profile_writer_and_preserves_all_fields():
     before = obj.transport.request.await_count
     with pytest.raises(ValueError):
         asyncio.run(
-            build(
-                obj, vehicle, "charging_profile_current_update", {"value": "maximum"}
-            )
+            build(obj, vehicle, "charging_profile_current_update", {"value": "maximum"})
         )
     assert obj.transport.request.await_count == before
 

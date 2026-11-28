@@ -74,7 +74,9 @@ def control_decision(
     active = profile.discovery.active_attempt
     if active is not None and active.capability == capability:
         pending_reason = "engineering_command_awaiting_review"
-    location_current = capability == "charging" and aspect == "set_location_charge_current"
+    location_current = (
+        capability == "charging" and aspect == "set_location_charge_current"
+    )
     restricted = location_current or (
         capability == "remote" and aspect in ("engine_start", "engine_stop")
     )
@@ -183,7 +185,9 @@ def control_decision(
             # verified target SOC operation is not authorization for current.
             return decision(
                 "candidate_unverified",
-                ident if for_discovery and discovery_operation in (None, ident) else None,
+                ident
+                if for_discovery and discovery_operation in (None, ident)
+                else None,
                 "location_current_requires_verification",
             )
         alternative = reviewed_alternative(capability, aspect, ident)
