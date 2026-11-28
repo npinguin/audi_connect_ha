@@ -24,7 +24,7 @@ The Audi Connect sidebar follows the owner-approved vehicle-first visual referen
 | Access & Security   | Door/window/lock state and supported actions; distinguish unknown and last-known from secure.                                                                                        |
 | Location            | Last reported parking location/time and native tracker; never describe a retained position as live.                                                                                  |
 | Trips & Consumption | Native trip statistics and existing scoped archive, paginated details and bounded export with appropriate access.                                                                    |
-| Service & Health    | Native inspection/oil/tyre data and existing local dealer, appointment and warranty settings (editable directly by administrators).                                                                                        |
+| Service & Health    | Native inspection/oil/tyre data and existing local dealer, appointment and warranty settings (editable directly by administrators).                                                  |
 | Vehicle & Documents | Model/year/image/powertrain and verified source data; official manual, myAudi and Data Act links without sending VIN in URLs.                                                        |
 | Settings            | Existing HA configuration flow for account options, data sources, service details and explicit discovery; preserve configuration permissions and native device/automation workflows. |
 

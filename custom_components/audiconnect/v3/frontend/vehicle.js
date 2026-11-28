@@ -10,7 +10,17 @@ const esc = (value) =>
 const title = (value) => String(value ?? "").replace(/_/g, " ");
 const available = (state) =>
   !!state && !["unavailable", "unknown"].includes(state.state);
-const TABS = ["Overview", "Charging", "Climate", "Access & Security", "Location", "Trips & Consumption", "Service & Health", "Vehicle & Documents", "Settings"];
+const TABS = [
+  "Overview",
+  "Charging",
+  "Climate",
+  "Access & Security",
+  "Location",
+  "Trips & Consumption",
+  "Service & Health",
+  "Vehicle & Documents",
+  "Settings",
+];
 const TAB_LABEL = {
   "Access & Security": "Access",
   "Trips & Consumption": "Trips",
@@ -18,14 +28,70 @@ const TAB_LABEL = {
   "Vehicle & Documents": "Vehicle",
 };
 const PRIMARY = {
-  Overview: ["sensor.state_of_charge", "sensor.tank_level", "sensor.range", "sensor.charging_state", "sensor.climatisation_state", "sensor.door_status", "sensor.window_status", "sensor.parked_in", "sensor.service_overview"],
-  Charging: ["sensor.state_of_charge", "sensor.charging_state", "sensor.charging_power", "sensor.charging_complete_time", "sensor.remaining_charging_time", "binary_sensor.plug_state", "sensor.active_charging_profile_name"],
-  Climate: ["climate.climatisation", "sensor.climatisation_state", "sensor.outdoor_temperature", "sensor.next_climatisation_timer_local", "sensor.remaining_climatisation_time"],
-  "Access & Security": ["lock.lock", "sensor.door_status", "sensor.window_status", "binary_sensor.any_door_open", "binary_sensor.any_door_unlocked", "binary_sensor.any_window_open"],
-  Location: ["sensor.parked_in", "sensor.parking_address", "sensor.park_time", "sensor.position_last_updated", "device_tracker.position"],
-  "Trips & Consumption": ["sensor.last_trip_distance", "sensor.last_trip_duration", "sensor.last_trip_average_fuel_consumption", "sensor.last_trip_average_electric_consumption", "sensor.last_trip_fuel_consumption", "sensor.last_trip_electric_consumption"],
-  "Service & Health": ["sensor.service_overview", "sensor.service_inspection_time", "sensor.service_inspection_distance", "sensor.oil_change_time", "sensor.oil_change_distance", "sensor.local_dealer"],
-  "Vehicle & Documents": ["sensor.model", "sensor.car_type", "sensor.primary_engine_type", "sensor.secondary_engine_type"],
+  Overview: [
+    "sensor.state_of_charge",
+    "sensor.tank_level",
+    "sensor.range",
+    "sensor.charging_state",
+    "sensor.climatisation_state",
+    "sensor.door_status",
+    "sensor.window_status",
+    "sensor.parked_in",
+    "sensor.service_overview",
+  ],
+  Charging: [
+    "sensor.state_of_charge",
+    "sensor.charging_state",
+    "sensor.charging_power",
+    "sensor.charging_complete_time",
+    "sensor.remaining_charging_time",
+    "binary_sensor.plug_state",
+    "sensor.active_charging_profile_name",
+  ],
+  Climate: [
+    "climate.climatisation",
+    "sensor.climatisation_state",
+    "sensor.outdoor_temperature",
+    "sensor.next_climatisation_timer_local",
+    "sensor.remaining_climatisation_time",
+  ],
+  "Access & Security": [
+    "lock.lock",
+    "sensor.door_status",
+    "sensor.window_status",
+    "binary_sensor.any_door_open",
+    "binary_sensor.any_door_unlocked",
+    "binary_sensor.any_window_open",
+  ],
+  Location: [
+    "sensor.parked_in",
+    "sensor.parking_address",
+    "sensor.park_time",
+    "sensor.position_last_updated",
+    "device_tracker.position",
+  ],
+  "Trips & Consumption": [
+    "sensor.last_trip_distance",
+    "sensor.last_trip_duration",
+    "sensor.last_trip_average_fuel_consumption",
+    "sensor.last_trip_average_electric_consumption",
+    "sensor.last_trip_fuel_consumption",
+    "sensor.last_trip_electric_consumption",
+  ],
+  "Service & Health": [
+    "sensor.service_overview",
+    "sensor.service_inspection_time",
+    "sensor.service_inspection_distance",
+    "sensor.oil_change_time",
+    "sensor.oil_change_distance",
+    "sensor.local_dealer",
+  ],
+  "Vehicle & Documents": [
+    "sensor.model",
+    "sensor.car_type",
+    "sensor.primary_engine_type",
+    "sensor.secondary_engine_type",
+  ],
 };
 const OVERVIEW = [
   "sensor.state_of_charge",
@@ -137,13 +203,23 @@ function actionsFor(row, state) {
         a.control_actions?.start ??
         a.control_actions?.enable) === true && {
         service: "turn_on",
-        label: row.key === "switch.charging" ? "Start charging" : row.key === "switch.climate_quick_control" ? "Start climate" : "Turn on",
+        label:
+          row.key === "switch.charging"
+            ? "Start charging"
+            : row.key === "switch.climate_quick_control"
+              ? "Start climate"
+              : "Turn on",
       },
       (a.off_enabled ??
         a.control_actions?.stop ??
         a.control_actions?.disable) === true && {
         service: "turn_off",
-        label: row.key === "switch.charging" ? "Stop charging" : row.key === "switch.climate_quick_control" ? "Stop climate" : "Turn off",
+        label:
+          row.key === "switch.charging"
+            ? "Stop charging"
+            : row.key === "switch.climate_quick_control"
+              ? "Stop climate"
+              : "Turn off",
       },
     ].filter(Boolean);
   return [];
@@ -170,7 +246,9 @@ class AudiVehiclePanel extends HTMLElement {
     this.mapLoading = false;
     this.shadowRoot.addEventListener("click", (event) => this.click(event));
     this.shadowRoot.addEventListener("input", (event) => {
-      if (event.target.dataset.serviceField && this.serviceDraft) this.serviceDraft[event.target.dataset.serviceField] = event.target.value;
+      if (event.target.dataset.serviceField && this.serviceDraft)
+        this.serviceDraft[event.target.dataset.serviceField] =
+          event.target.value;
       if (event.target.dataset.editEntity)
         this.drafts.set(event.target.dataset.editEntity, event.target.value);
     });
@@ -301,10 +379,15 @@ class AudiVehiclePanel extends HTMLElement {
       service = "set_value";
       payload = { value };
     } else if (
-      domain === "climate" && (Number(attrs.supported_features) & 1) &&
-      raw != null && raw !== "" && Number.isFinite(Number(raw)) &&
-      Number.isFinite(attrs.min_temp) && Number.isFinite(attrs.max_temp) &&
-      Number(raw) >= attrs.min_temp && Number(raw) <= attrs.max_temp
+      domain === "climate" &&
+      Number(attrs.supported_features) & 1 &&
+      raw != null &&
+      raw !== "" &&
+      Number.isFinite(Number(raw)) &&
+      Number.isFinite(attrs.min_temp) &&
+      Number.isFinite(attrs.max_temp) &&
+      Number(raw) >= attrs.min_temp &&
+      Number(raw) <= attrs.max_temp
     ) {
       service = "set_temperature";
       payload = { temperature: Number(raw) };
@@ -387,12 +470,27 @@ class AudiVehiclePanel extends HTMLElement {
       this.tab = data.tab;
       this.message = "";
       this.render();
-      if (this.tab === "Trips & Consumption" && !this.archive && this.row("sensor.trip_history")) void this.trips();
+      if (
+        this.tab === "Trips & Consumption" &&
+        !this.archive &&
+        this.row("sensor.trip_history")
+      )
+        void this.trips();
       return;
     }
-    if (data.serviceEdit !== undefined) { void this.serviceDetails(); return; }
-    if (data.serviceSave !== undefined) { void this.serviceDetails(true); return; }
-    if (data.serviceCancel !== undefined) { this.serviceDraft = null; this.render(); return; }
+    if (data.serviceEdit !== undefined) {
+      void this.serviceDetails();
+      return;
+    }
+    if (data.serviceSave !== undefined) {
+      void this.serviceDetails(true);
+      return;
+    }
+    if (data.serviceCancel !== undefined) {
+      this.serviceDraft = null;
+      this.render();
+      return;
+    }
     if (data.refresh !== undefined) {
       void this.load();
       return;
@@ -427,15 +525,26 @@ class AudiVehiclePanel extends HTMLElement {
       );
   }
   hasTab(tab) {
-    return ["Overview", "Vehicle & Documents", "Settings"].includes(tab) ||
-      (this.current()?.entities || []).some((row) => GROUPS[tab]?.test(row.key));
+    return (
+      ["Overview", "Vehicle & Documents", "Settings"].includes(tab) ||
+      (this.current()?.entities || []).some((row) => GROUPS[tab]?.test(row.key))
+    );
   }
   ordered(rows, keys) {
     return keys.flatMap((key) => rows.filter((row) => row.key === key));
   }
   section(label, rows, className = "grid") {
-    return rows.length ? '<section><h2>' + esc(label) + '</h2><div class="' +
-      className + '">' + rows.map((row) => this.tile(row, className === "grid glance")).join("") + '</div></section>' : "";
+    return rows.length
+      ? "<section><h2>" +
+          esc(label) +
+          '</h2><div class="' +
+          className +
+          '">' +
+          rows
+            .map((row) => this.tile(row, className === "grid glance"))
+            .join("") +
+          "</div></section>"
+      : "";
   }
   reading(key) {
     const row = this.row(key);
@@ -445,80 +554,181 @@ class AudiVehiclePanel extends HTMLElement {
     const fuels = ["gasoline", "diesel", "petrol", "cng", "lpg"];
     const slots = ["primary", "secondary"].filter((slot) => {
       const type = this.reading("sensor." + slot + "_engine_type");
-      return available(type) && (role === "electric" ? type.state === "electric" : fuels.includes(type.state));
+      return (
+        available(type) &&
+        (role === "electric"
+          ? type.state === "electric"
+          : fuels.includes(type.state))
+      );
     });
     if (slots.length !== 1) return undefined;
     const range = this.reading("sensor." + slots[0] + "_engine_range");
     return available(range) ? range : undefined;
   }
   energyCards() {
-    const cards = [["sensor.state_of_charge", "Battery", "electric", "mdi:battery-charging"],
-      ["sensor.tank_level", "Fuel", "fuel", "mdi:gas-station"]];
-    const html = cards.filter(([key]) => this.row(key)).map(([key, label, role, icon]) => {
-      const state = this.reading(key);
-      const range = this.roleRange(role);
-      const n = Number(state?.state);
-      const pct = available(state) && state.attributes?.unit_of_measurement === "%" &&
-        Number.isFinite(n) && n >= 0 && n <= 100;
-      return '<article class="energy ' + role + '"><span class="label"><ha-icon icon="' + icon +
-        '"></ha-icon> ' + label + '</span><strong>' + esc(valueText(state)) +
-        '</strong>' + (pct ? '<div class="meter"><span style="width:' + n + '%"></span></div>' : '') +
-        (range ? '<small>' + esc(valueText(range)) + ' ' + role + ' range' +
-          (quality(range) ? ' · ' + esc(quality(range)) : '') + '</small>' : '') +
-        (quality(state) ? '<small>' + esc(quality(state)) + '</small>' : '') + '</article>';
-    }).join("");
+    const cards = [
+      ["sensor.state_of_charge", "Battery", "electric", "mdi:battery-charging"],
+      ["sensor.tank_level", "Fuel", "fuel", "mdi:gas-station"],
+    ];
+    const html = cards
+      .filter(([key]) => this.row(key))
+      .map(([key, label, role, icon]) => {
+        const state = this.reading(key);
+        const range = this.roleRange(role);
+        const n = Number(state?.state);
+        const pct =
+          available(state) &&
+          state.attributes?.unit_of_measurement === "%" &&
+          Number.isFinite(n) &&
+          n >= 0 &&
+          n <= 100;
+        return (
+          '<article class="energy ' +
+          role +
+          '"><span class="label"><ha-icon icon="' +
+          icon +
+          '"></ha-icon> ' +
+          label +
+          "</span><strong>" +
+          esc(valueText(state)) +
+          "</strong>" +
+          (pct
+            ? '<div class="meter"><span style="width:' + n + '%"></span></div>'
+            : "") +
+          (range
+            ? "<small>" +
+              esc(valueText(range)) +
+              " " +
+              role +
+              " range" +
+              (quality(range) ? " · " + esc(quality(range)) : "") +
+              "</small>"
+            : "") +
+          (quality(state) ? "<small>" + esc(quality(state)) + "</small>" : "") +
+          "</article>"
+        );
+      })
+      .join("");
     const range = this.reading("sensor.range");
-    return (html ? '<div class="energy-grid">' + html + '</div>' : '') +
-      (available(range) ? '<p class="total-range">Total range · ' +
-        esc(valueText(range)) + (quality(range) ? ' · ' + esc(quality(range)) : '') + '</p>' : '');
+    return (
+      (html ? '<div class="energy-grid">' + html + "</div>" : "") +
+      (available(range)
+        ? '<p class="total-range">Total range · ' +
+          esc(valueText(range)) +
+          (quality(range) ? " · " + esc(quality(range)) : "") +
+          "</p>"
+        : "")
+    );
   }
   homeActions() {
-    const link = (tab, label, icon) => this.hasTab(tab) ?
-      '<button data-tab="' + esc(tab) + '"><ha-icon icon="' + icon + '"></ha-icon>' + label + '</button>' : '';
-    const button = (row, action, icon, label) => row && action ?
-      '<button data-entity="' + esc(row.entity_id) + '" data-service="' + esc(action.service) + '" ' +
-      (this.busy.has(row.entity_id) ? 'disabled' : '') + '><ha-icon icon="' + icon + '"></ha-icon>' +
-      esc(label) + '</button>' : '';
+    const link = (tab, label, icon) =>
+      this.hasTab(tab)
+        ? '<button data-tab="' +
+          esc(tab) +
+          '"><ha-icon icon="' +
+          icon +
+          '"></ha-icon>' +
+          label +
+          "</button>"
+        : "";
+    const button = (row, action, icon, label) =>
+      row && action
+        ? '<button data-entity="' +
+          esc(row.entity_id) +
+          '" data-service="' +
+          esc(action.service) +
+          '" ' +
+          (this.busy.has(row.entity_id) ? "disabled" : "") +
+          '><ha-icon icon="' +
+          icon +
+          '"></ha-icon>' +
+          esc(label) +
+          "</button>"
+        : "";
     const lock = this.row("lock.lock");
     const state = lock && this.state(lock);
-    const lockAction = lock && available(state) && !state.attributes?.state_is_optimistic &&
-      state.attributes?.state_source === "vehicle" ?
-      actionsFor(lock, state).find((action) => action.service === (state.state === "locked" ? "unlock" : state.state === "unlocked" ? "lock" : "")) : undefined;
+    const lockAction =
+      lock &&
+      available(state) &&
+      !state.attributes?.state_is_optimistic &&
+      state.attributes?.state_source === "vehicle"
+        ? actionsFor(lock, state).find(
+            (action) =>
+              action.service ===
+              (state.state === "locked"
+                ? "unlock"
+                : state.state === "unlocked"
+                  ? "lock"
+                  : ""),
+          )
+        : undefined;
     const flash = this.row("button.flash_lights");
-    const flashAction = flash && actionsFor(flash, this.state(flash)).find((action) => action.service === "press");
-    const content = link("Charging", "Charge", "mdi:ev-plug-type2") +
+    const flashAction =
+      flash &&
+      actionsFor(flash, this.state(flash)).find(
+        (action) => action.service === "press",
+      );
+    const content =
+      link("Charging", "Charge", "mdi:ev-plug-type2") +
       link("Climate", "Climate", "mdi:fan") +
-      (lockAction ? button(lock, lockAction, "mdi:lock-outline", lockAction.label) :
-        link("Access & Security", "Access", "mdi:lock-outline")) +
+      (lockAction
+        ? button(lock, lockAction, "mdi:lock-outline", lockAction.label)
+        : link("Access & Security", "Access", "mdi:lock-outline")) +
       button(flash, flashAction, "mdi:lightbulb-outline", "Flash");
-    return content ? '<section><h2>Quick actions</h2><div class="shortcuts">' + content + '</div></section>' : '';
+    return content
+      ? '<section><h2>Quick actions</h2><div class="shortcuts">' +
+          content +
+          "</div></section>"
+      : "";
   }
   statusRows() {
-    const entries = [["sensor.door_status", "Doors", "mdi:car-door", "Access & Security"],
+    const entries = [
+      ["sensor.door_status", "Doors", "mdi:car-door", "Access & Security"],
       ["sensor.window_status", "Windows", "mdi:car-door", "Access & Security"],
       ["lock.lock", "Lock", "mdi:lock-outline", "Access & Security"],
       ["sensor.charging_state", "Charging", "mdi:ev-plug-type2", "Charging"],
       ["sensor.climatisation_state", "Climate", "mdi:fan", "Climate"],
       ["sensor.parked_in", "Location", "mdi:map-marker-outline", "Location"],
-      ["sensor.mileage", "Odometer", "mdi:gauge", "Vehicle & Documents"]];
-    const rows = entries.filter(([key]) => this.row(key)).map(([key, label, icon, tab]) => {
-      const state = this.reading(key);
-      return '<button class="status-row" data-tab="' + esc(tab) + '"><ha-icon icon="' +
-        icon + '"></ha-icon><span>' + label + '</span><span class="status-value">' +
-        esc(valueText(state)) + (quality(state) ? '<small>' + esc(quality(state)) + '</small>' : '') +
-        '</span><ha-icon icon="mdi:chevron-right"></ha-icon></button>';
-    }).join("");
+      ["sensor.mileage", "Odometer", "mdi:gauge", "Vehicle & Documents"],
+    ];
+    const rows = entries
+      .filter(([key]) => this.row(key))
+      .map(([key, label, icon, tab]) => {
+        const state = this.reading(key);
+        return (
+          '<button class="status-row" data-tab="' +
+          esc(tab) +
+          '"><ha-icon icon="' +
+          icon +
+          '"></ha-icon><span>' +
+          label +
+          '</span><span class="status-value">' +
+          esc(valueText(state)) +
+          (quality(state) ? "<small>" + esc(quality(state)) + "</small>" : "") +
+          '</span><ha-icon icon="mdi:chevron-right"></ha-icon></button>'
+        );
+      })
+      .join("");
     const service = this.reading("sensor.service_overview");
-    const serviceHtml = this.row("sensor.service_overview") ?
-      '<section class="status-card"><h2>Service &amp; maintenance</h2><button class="status-row" data-tab="Service &amp; Health"><ha-icon icon="mdi:wrench-outline"></ha-icon><span>Maintenance</span><span class="status-value">' +
-      esc(valueText(service)) + '</span><ha-icon icon="mdi:chevron-right"></ha-icon></button></section>' : '';
-    return (rows ? '<section class="status-card"><h2>Vehicle status</h2>' + rows + '</section>' : '') + serviceHtml;
+    const serviceHtml = this.row("sensor.service_overview")
+      ? '<section class="status-card"><h2>Service &amp; maintenance</h2><button class="status-row" data-tab="Service &amp; Health"><ha-icon icon="mdi:wrench-outline"></ha-icon><span>Maintenance</span><span class="status-value">' +
+        esc(valueText(service)) +
+        '</span><ha-icon icon="mdi:chevron-right"></ha-icon></button></section>'
+      : "";
+    return (
+      (rows
+        ? '<section class="status-card"><h2>Vehicle status</h2>' +
+          rows +
+          "</section>"
+        : "") + serviceHtml
+    );
   }
   editor(row, s) {
     if (!row.control || !available(s)) return "";
     const attrs = s.attributes || {};
-    const value = this.drafts.get(row.entity_id) ??
-      (row.key.startsWith("climate.") ? attrs.temperature ?? "" : s.state);
+    const value =
+      this.drafts.get(row.entity_id) ??
+      (row.key.startsWith("climate.") ? (attrs.temperature ?? "") : s.state);
     const id = esc(row.entity_id);
     const disabled = this.busy.has(row.entity_id) ? "disabled" : "";
     let field = "";
@@ -544,13 +754,25 @@ class AudiVehiclePanel extends HTMLElement {
         disabled +
         ">";
     } else if (
-      row.key.startsWith("climate.") && (Number(attrs.supported_features) & 1) &&
-      Number.isFinite(attrs.min_temp) && Number.isFinite(attrs.max_temp)
+      row.key.startsWith("climate.") &&
+      Number(attrs.supported_features) & 1 &&
+      Number.isFinite(attrs.min_temp) &&
+      Number.isFinite(attrs.max_temp)
     ) {
-      field = '<input type="number" aria-label="Target temperature" data-edit-entity="' +
-        id + '" min="' + esc(attrs.min_temp) + '" max="' + esc(attrs.max_temp) +
-        '" step="' + esc(attrs.target_temp_step ?? "any") + '" value="' +
-        esc(value) + '" ' + disabled + '>';
+      field =
+        '<input type="number" aria-label="Target temperature" data-edit-entity="' +
+        id +
+        '" min="' +
+        esc(attrs.min_temp) +
+        '" max="' +
+        esc(attrs.max_temp) +
+        '" step="' +
+        esc(attrs.target_temp_step ?? "any") +
+        '" value="' +
+        esc(value) +
+        '" ' +
+        disabled +
+        ">";
     } else if (
       row.key.startsWith("select.") &&
       Array.isArray(attrs.options) &&
@@ -649,98 +871,222 @@ class AudiVehiclePanel extends HTMLElement {
             .join("")
         : "") +
       (command && typeof command === "string"
-        ? "<small>" + esc(({pending:"Request pending",accepted_unconfirmed:"Request accepted · awaiting vehicle",backend_completed:"Audi reports completion · check vehicle",verified:"Matching vehicle observation",rejected:"Request rejected",uncertain:"Outcome uncertain · check before retrying"})[command] || "Check request status") + "</small>"
+        ? "<small>" +
+          esc(
+            {
+              pending: "Request pending",
+              accepted_unconfirmed: "Request accepted · awaiting vehicle",
+              backend_completed: "Audi reports completion · check vehicle",
+              verified: "Matching vehicle observation",
+              rejected: "Request rejected",
+              uncertain: "Outcome uncertain · check before retrying",
+            }[command] || "Check request status",
+          ) +
+          "</small>"
         : "") +
       this.editor(row, s) +
       '<div class="actions">' +
       controls +
-      (compact && !control ? "" : '<button data-entity="' +
-      esc(row.entity_id) +
-      '" data-details>' +
-      (control ? "Control / edit" : "Details") +
-      "</button>") + "</div></article>"
+      (compact && !control
+        ? ""
+        : '<button data-entity="' +
+          esc(row.entity_id) +
+          '" data-details>' +
+          (control ? "Control / edit" : "Details") +
+          "</button>") +
+      "</div></article>"
     );
   }
   async serviceDetails(save = false) {
     const row = this.row("sensor.local_dealer");
-    if (!row || !this._hass?.user?.is_admin || this.serviceBusy || (save && !this.serviceDraft)) return;
+    if (
+      !row ||
+      !this._hass?.user?.is_admin ||
+      this.serviceBusy ||
+      (save && !this.serviceDraft)
+    )
+      return;
     const selected = this.selected;
     this.serviceBusy = true;
     this.render();
     try {
-      const result = await this._hass.callWS({type: "audiconnect/vehicle/service_details",
-        entity_id: row.entity_id, ...(save ? {updates: {...this.serviceDraft}} : {})});
+      const result = await this._hass.callWS({
+        type: "audiconnect/vehicle/service_details",
+        entity_id: row.entity_id,
+        ...(save ? { updates: { ...this.serviceDraft } } : {}),
+      });
       if (this.selected !== selected) return;
-      this.serviceDraft = {...result.settings};
+      this.serviceDraft = { ...result.settings };
       if (save) this.message = "Service details saved in Home Assistant.";
     } catch {
-      if (this.selected === selected) this.message = "Service details could not be saved or loaded. Check the entries and access.";
+      if (this.selected === selected)
+        this.message =
+          "Service details could not be saved or loaded. Check the entries and access.";
     } finally {
       this.serviceBusy = false;
       this.render();
     }
   }
   serviceHTML() {
-    if (!this.row("sensor.local_dealer") || !this._hass?.user?.is_admin) return "";
-    const fields = [["dealer_name","Dealer"],["dealer_city","City"],["dealer_address","Address"],
-      ["dealer_phone","Phone"],["dealer_website","Website"],["next_service_date","Next appointment"],
-      ["warranty_expiry","Warranty expiry"]];
-    return '<section class="status-card"><h2>Service preferences</h2><p class="muted">Your local information, not manufacturer records.</p>' +
-      (this.serviceDraft ? '<div class="service-form">' + fields.map(([key,label]) =>
-        '<label>' + label + '<input maxlength="255" type="' +
-        (key.endsWith("_date") || key === "warranty_expiry" ? "date" : "text") +
-        '" data-service-field="' + key + '" value="' + esc(this.serviceDraft[key] || "") + '"></label>').join("") +
-        '</div><div class="actions"><button class="action" data-service-save ' + (this.serviceBusy ? "disabled" : "") +
-        '>Save details</button><button data-service-cancel ' + (this.serviceBusy ? "disabled" : "") + '>Close</button></div>' :
-        '<button data-service-edit ' + (this.serviceBusy ? "disabled" : "") + '>Edit service details</button>') +
-      '</section>';
+    if (!this.row("sensor.local_dealer") || !this._hass?.user?.is_admin)
+      return "";
+    const fields = [
+      ["dealer_name", "Dealer"],
+      ["dealer_city", "City"],
+      ["dealer_address", "Address"],
+      ["dealer_phone", "Phone"],
+      ["dealer_website", "Website"],
+      ["next_service_date", "Next appointment"],
+      ["warranty_expiry", "Warranty expiry"],
+    ];
+    return (
+      '<section class="status-card"><h2>Service preferences</h2><p class="muted">Your local information, not manufacturer records.</p>' +
+      (this.serviceDraft
+        ? '<div class="service-form">' +
+          fields
+            .map(
+              ([key, label]) =>
+                "<label>" +
+                label +
+                '<input maxlength="255" type="' +
+                (key.endsWith("_date") || key === "warranty_expiry"
+                  ? "date"
+                  : "text") +
+                '" data-service-field="' +
+                key +
+                '" value="' +
+                esc(this.serviceDraft[key] || "") +
+                '"></label>',
+            )
+            .join("") +
+          '</div><div class="actions"><button class="action" data-service-save ' +
+          (this.serviceBusy ? "disabled" : "") +
+          ">Save details</button><button data-service-cancel " +
+          (this.serviceBusy ? "disabled" : "") +
+          ">Close</button></div>"
+        : "<button data-service-edit " +
+          (this.serviceBusy ? "disabled" : "") +
+          ">Edit service details</button>") +
+      "</section>"
+    );
   }
   timersHTML() {
-    const groups = this.tab === "Charging" ? [
-      ["sensor.charging_timer_enabled_count", "charging_timers", "Charging schedules"],
-      ["sensor.charging_state", "departure_charging_timers", "Departure schedules"],
-    ] : [
-      ["climate.climatisation", "climate_timers", "Climate schedules"],
-      ["climate.climatisation", "departure_climate_timers", "Departure schedules"],
-      ["climate.climatisation", "ventilation_timers", "Ventilation schedules"],
-    ];
-    return groups.map(([key, detail, label]) => {
-      const state = this.reading(key);
-      const envelope = state?.attributes?.[detail];
-      const list = envelope?.data;
-      if (!Array.isArray(list)) return "";
-      const content = list.map((timer) => {
-        const time = timer.departure_datetime_local || timer.target_datetime_local ||
-          timer.start_datetime_local || timer.departure_time_local || timer.target_time_local ||
-          timer.start_time_local || timer.target_datetime || timer.start_datetime;
-        const days = timer.recurring_on && Object.keys(timer.recurring_on).filter((day) => timer.recurring_on[day] === true);
-        return '<div class="status-row"><span>' + esc(time || "Time not reported") +
-          (days?.length ? '<small>' + esc(days.join(", ")) + '</small>' : '') +
-          '</span><span class="status-value">' + (timer.enabled === true ? "Enabled" : timer.enabled === false ? "Disabled" : "Unknown") + '</span></div>';
-      }).join("");
-      return '<section class="status-card"><h2>' + label + '</h2><p class="muted">' +
-        esc(quality({state:"reported",attributes:envelope}) || "Reported schedule") +
-        ' · Read-only vehicle schedule</p>' + (content || '<p>No schedules reported in this response.</p>') + '</section>';
-    }).join("");
+    const groups =
+      this.tab === "Charging"
+        ? [
+            [
+              "sensor.charging_timer_enabled_count",
+              "charging_timers",
+              "Charging schedules",
+            ],
+            [
+              "sensor.charging_state",
+              "departure_charging_timers",
+              "Departure schedules",
+            ],
+          ]
+        : [
+            ["climate.climatisation", "climate_timers", "Climate schedules"],
+            [
+              "climate.climatisation",
+              "departure_climate_timers",
+              "Departure schedules",
+            ],
+            [
+              "climate.climatisation",
+              "ventilation_timers",
+              "Ventilation schedules",
+            ],
+          ];
+    return groups
+      .map(([key, detail, label]) => {
+        const state = this.reading(key);
+        const envelope = state?.attributes?.[detail];
+        const list = envelope?.data;
+        if (!Array.isArray(list)) return "";
+        const content = list
+          .map((timer) => {
+            const time =
+              timer.departure_datetime_local ||
+              timer.target_datetime_local ||
+              timer.start_datetime_local ||
+              timer.departure_time_local ||
+              timer.target_time_local ||
+              timer.start_time_local ||
+              timer.target_datetime ||
+              timer.start_datetime;
+            const days =
+              timer.recurring_on &&
+              Object.keys(timer.recurring_on).filter(
+                (day) => timer.recurring_on[day] === true,
+              );
+            return (
+              '<div class="status-row"><span>' +
+              esc(time || "Time not reported") +
+              (days?.length
+                ? "<small>" + esc(days.join(", ")) + "</small>"
+                : "") +
+              '</span><span class="status-value">' +
+              (timer.enabled === true
+                ? "Enabled"
+                : timer.enabled === false
+                  ? "Disabled"
+                  : "Unknown") +
+              "</span></div>"
+            );
+          })
+          .join("");
+        return (
+          '<section class="status-card"><h2>' +
+          label +
+          '</h2><p class="muted">' +
+          esc(
+            quality({ state: "reported", attributes: envelope }) ||
+              "Reported schedule",
+          ) +
+          " · Read-only vehicle schedule</p>" +
+          (content || "<p>No schedules reported in this response.</p>") +
+          "</section>"
+        );
+      })
+      .join("");
   }
   locationHTML() {
     const row = this.row("device_tracker.position");
     if (!row) return "";
     const state = this.state(row);
     const coordinates = state?.attributes;
-    const valid = available(state) && typeof coordinates?.latitude === "number" &&
-      Number.isFinite(coordinates.latitude) && Math.abs(coordinates.latitude) <= 90 &&
-      typeof coordinates.longitude === "number" && Number.isFinite(coordinates.longitude) &&
+    const valid =
+      available(state) &&
+      typeof coordinates?.latitude === "number" &&
+      Number.isFinite(coordinates.latitude) &&
+      Math.abs(coordinates.latitude) <= 90 &&
+      typeof coordinates.longitude === "number" &&
+      Number.isFinite(coordinates.longitude) &&
       Math.abs(coordinates.longitude) <= 180;
-    return '<section class="status-card"><h2>Last reported parking position</h2>' +
-      '<p class="muted">Not live driving GPS. ' + esc(quality(state)) + '</p>' +
-      (valid ? '<div id="parking-map"></div><button data-entity="' + esc(row.entity_id) +
-        '" data-details>Open parking map</button>' : '<p>Parking position unavailable.</p>') + '</section>';
+    return (
+      '<section class="status-card"><h2>Last reported parking position</h2>' +
+      '<p class="muted">Not live driving GPS. ' +
+      esc(quality(state)) +
+      "</p>" +
+      (valid
+        ? '<div id="parking-map"></div><button data-entity="' +
+          esc(row.entity_id) +
+          '" data-details>Open parking map</button>'
+        : "<p>Parking position unavailable.</p>") +
+      "</section>"
+    );
   }
   async mountMap() {
     const host = this.shadowRoot.getElementById?.("parking-map");
     const row = this.row("device_tracker.position");
-    if (!host || !row || this.tab !== "Location" || typeof window.loadCardHelpers !== "function") return;
+    if (
+      !host ||
+      !row ||
+      this.tab !== "Location" ||
+      typeof window.loadCardHelpers !== "function"
+    )
+      return;
     const key = row.entity_id;
     if (this.mapCard && this.mapKey === key) {
       this.mapCard.hass = this._hass;
@@ -751,24 +1097,55 @@ class AudiVehiclePanel extends HTMLElement {
     this.mapLoading = true;
     try {
       const helpers = await window.loadCardHelpers();
-      if (this.tab !== "Location" || this.row("device_tracker.position")?.entity_id !== key) return;
-      const card = helpers.createCardElement({type: "map", entities: [key], hours_to_show: 0, default_zoom: 15});
+      if (
+        this.tab !== "Location" ||
+        this.row("device_tracker.position")?.entity_id !== key
+      )
+        return;
+      const card = helpers.createCardElement({
+        type: "map",
+        entities: [key],
+        hours_to_show: 0,
+        default_zoom: 15,
+      });
       card.hass = this._hass;
       this.mapCard = card;
       this.mapKey = key;
       this.shadowRoot.getElementById?.("parking-map")?.append(card);
     } catch {
       // Native more-info remains available; do not send coordinates to another provider.
-    } finally { this.mapLoading = false; }
+    } finally {
+      this.mapLoading = false;
+    }
   }
   tripChart(trips) {
-    const values = trips.filter((trip) => typeof trip.mileage === "number" && Number.isFinite(trip.mileage) && trip.mileage >= 0).slice(0, 12).reverse();
+    const values = trips
+      .filter(
+        (trip) =>
+          typeof trip.mileage === "number" &&
+          Number.isFinite(trip.mileage) &&
+          trip.mileage >= 0,
+      )
+      .slice(0, 12)
+      .reverse();
     if (!values.length) return "";
     const max = Math.max(1, ...values.map((trip) => trip.mileage));
-    return '<div class="trip-chart" aria-label="Distance per recorded trip">' +
-      values.map((trip) => '<div><small>' + esc(new Date(trip.timestamp).toLocaleDateString()) +
-        '</small><div class="meter"><span style="width:' + 100*trip.mileage/max +
-        '%"></span></div><span>' + esc(trip.mileage) + ' km</span></div>').join("") + '</div>';
+    return (
+      '<div class="trip-chart" aria-label="Distance per recorded trip">' +
+      values
+        .map(
+          (trip) =>
+            "<div><small>" +
+            esc(new Date(trip.timestamp).toLocaleDateString()) +
+            '</small><div class="meter"><span style="width:' +
+            (100 * trip.mileage) / max +
+            '%"></span></div><span>' +
+            esc(trip.mileage) +
+            " km</span></div>",
+        )
+        .join("") +
+      "</div>"
+    );
   }
   archiveHTML() {
     const row = this.row("sensor.trip_history");
@@ -786,7 +1163,9 @@ class AudiVehiclePanel extends HTMLElement {
       html +=
         "<p>" +
         esc(data.total) +
-        ' archived records</p>' + this.tripChart(data.trips || []) + '<div class="table"><table><thead><tr><th>Date</th><th>Distance</th><th>Electric</th><th>Fuel</th></tr></thead><tbody>';
+        " archived records</p>" +
+        this.tripChart(data.trips || []) +
+        '<div class="table"><table><thead><tr><th>Date</th><th>Distance</th><th>Electric</th><th>Fuel</th></tr></thead><tbody>';
       for (const trip of data.trips || [])
         html +=
           "<tr><td>" +
@@ -843,63 +1222,145 @@ class AudiVehiclePanel extends HTMLElement {
         ? all.filter((r) => OVERVIEW.includes(r.key) || QUICK.includes(r.key))
         : all.filter((r) => GROUPS[this.tab]?.test(r.key));
     const nav = TABS.filter((tab) => tab !== "Settings" && this.hasTab(tab))
-      .map((tab) => '<button data-tab="' + esc(tab) + '" aria-pressed="' +
-        (tab === this.tab) + '">' + esc(TAB_LABEL[tab] || tab) + '</button>').join("");
-    const selector = '<select id="vehicle-select" aria-label="Vehicle">' +
-      this.vehicles.map((v) => '<option value="' + esc(v.device_id) + '" ' +
-        (v.device_id === this.selected ? "selected" : "") + '>' + esc(v.name) +
-        '</option>').join("") + '</select>';
+      .map(
+        (tab) =>
+          '<button data-tab="' +
+          esc(tab) +
+          '" aria-pressed="' +
+          (tab === this.tab) +
+          '">' +
+          esc(TAB_LABEL[tab] || tab) +
+          "</button>",
+      )
+      .join("");
+    const selector =
+      '<select id="vehicle-select" aria-label="Vehicle">' +
+      this.vehicles
+        .map(
+          (v) =>
+            '<option value="' +
+            esc(v.device_id) +
+            '" ' +
+            (v.device_id === this.selected ? "selected" : "") +
+            ">" +
+            esc(v.name) +
+            "</option>",
+        )
+        .join("") +
+      "</select>";
     let body = "";
     if (vehicle) {
       const lockState = this.reading("lock.lock");
       const moving = this.reading("binary_sensor.is_moving");
       const lockLabel = available(lockState) ? valueText(lockState) : "";
-      const movingLabel = available(moving) && moving.attributes?.vehicle_freshness === "fresh" &&
-        moving.state === "off" ? "Parked" : "";
+      const movingLabel =
+        available(moving) &&
+        moving.attributes?.vehicle_freshness === "fresh" &&
+        moving.state === "off"
+          ? "Parked"
+          : "";
       const status = [movingLabel, lockLabel].filter(Boolean).join(" · ");
-      body = '<section class="hero"><div class="hero-head"><div><h1>' +
+      body =
+        '<section class="hero"><div class="hero-head"><div><h1>' +
         esc(available(modelState) ? valueText(modelState) : vehicle.name) +
-        '</h1><p>' + esc([attrs.model_year, attrs.vehicle_type && title(attrs.vehicle_type)].filter(Boolean).join(" · ")) +
-        '</p>' + (status ? '<p class="hero-status">' + esc(status) +
-          (lockLabel && quality(lockState) ? ' · ' + esc(quality(lockState)) : '') + '</p>' : '') +
-        '</div>' + selector + '</div>' +
-        (this.tab === "Overview" && image ?
-          '<div class="vehicle-picture"><img referrerpolicy="no-referrer" alt="Manufacturer vehicle image" src="' + esc(image) + '"></div>' : '') +
+        "</h1><p>" +
+        esc(
+          [attrs.model_year, attrs.vehicle_type && title(attrs.vehicle_type)]
+            .filter(Boolean)
+            .join(" · "),
+        ) +
+        "</p>" +
+        (status
+          ? '<p class="hero-status">' +
+            esc(status) +
+            (lockLabel && quality(lockState)
+              ? " · " + esc(quality(lockState))
+              : "") +
+            "</p>"
+          : "") +
+        "</div>" +
+        selector +
+        "</div>" +
+        (this.tab === "Overview" && image
+          ? '<div class="vehicle-picture"><img referrerpolicy="no-referrer" alt="Manufacturer vehicle image" src="' +
+            esc(image) +
+            '"></div>'
+          : "") +
         '<div class="hero-footer"><span>Vehicle data · ' +
-        esc(freshness ? valueText(this.state(freshness)) : "Freshness unknown") +
-        (age && available(this.state(age)) ? ' · ' + esc(valueText(this.state(age))) : '') +
+        esc(
+          freshness ? valueText(this.state(freshness)) : "Freshness unknown",
+        ) +
+        (age && available(this.state(age))
+          ? " · " + esc(valueText(this.state(age)))
+          : "") +
         '</span><button data-refresh aria-label="Refresh view" title="Refresh view" ' +
-        (this.loading ? "disabled" : "") + '><ha-icon icon="mdi:refresh"></ha-icon></button></div></section>' +
-        '<nav aria-label="Vehicle functions">' + nav + '</nav>';
+        (this.loading ? "disabled" : "") +
+        '><ha-icon icon="mdi:refresh"></ha-icon></button></div></section>' +
+        '<nav aria-label="Vehicle functions">' +
+        nav +
+        "</nav>";
       const primary = this.ordered(rows, PRIMARY[this.tab] || []);
       const used = new Set(primary.map((row) => row.entity_id));
       if (this.tab === "Overview") {
         body += this.energyCards() + this.homeActions() + this.statusRows();
         used.clear();
-        for (const row of rows) if (["sensor.state_of_charge", "sensor.tank_level",
-          "sensor.range", "sensor.door_status", "sensor.window_status", "sensor.charging_state",
-          "sensor.climatisation_state", "sensor.parked_in", "sensor.mileage",
-          "sensor.service_overview", "sensor.vehicle_data_freshness", "sensor.vehicle_data_age"].includes(row.key)) used.add(row.entity_id);
+        for (const row of rows)
+          if (
+            [
+              "sensor.state_of_charge",
+              "sensor.tank_level",
+              "sensor.range",
+              "sensor.door_status",
+              "sensor.window_status",
+              "sensor.charging_state",
+              "sensor.climatisation_state",
+              "sensor.parked_in",
+              "sensor.mileage",
+              "sensor.service_overview",
+              "sensor.vehicle_data_freshness",
+              "sensor.vehicle_data_age",
+            ].includes(row.key)
+          )
+            used.add(row.entity_id);
       } else {
-        body += this.section(this.tab === "Trips & Consumption" ? "Last trip" : "Current status", primary, "grid glance");
-        const controls = rows.filter((row) => !used.has(row.entity_id) &&
-          /^(button|switch|lock|climate|number|select)\./.test(row.key));
-        const settings = controls.filter((row) => /^(number|select)\./.test(row.key) ||
-          /^switch\.climatisation_/.test(row.key));
-        body += this.section("Actions", controls.filter((row) => !settings.includes(row)));
+        body += this.section(
+          this.tab === "Trips & Consumption" ? "Last trip" : "Current status",
+          primary,
+          "grid glance",
+        );
+        const controls = rows.filter(
+          (row) =>
+            !used.has(row.entity_id) &&
+            /^(button|switch|lock|climate|number|select)\./.test(row.key),
+        );
+        const settings = controls.filter(
+          (row) =>
+            /^(number|select)\./.test(row.key) ||
+            /^switch\.climatisation_/.test(row.key),
+        );
+        body += this.section(
+          "Actions",
+          controls.filter((row) => !settings.includes(row)),
+        );
         body += this.section("Settings", settings);
         for (const row of controls) used.add(row.entity_id);
       }
       const remaining = rows.filter((row) => !used.has(row.entity_id));
       if (remaining.length) {
         const expanded = this.expanded.has(this.tab);
-        body += '<section><button class="disclosure" data-expand aria-expanded="' +
-          expanded + '">' + (expanded ? "Hide details" : "More details") + '</button>' +
-          (expanded ? this.section("Additional information", remaining) : "") + '</section>';
+        body +=
+          '<section><button class="disclosure" data-expand aria-expanded="' +
+          expanded +
+          '">' +
+          (expanded ? "Hide details" : "More details") +
+          "</button>" +
+          (expanded ? this.section("Additional information", remaining) : "") +
+          "</section>";
       }
       if (this.tab === "Trips & Consumption") body += this.archiveHTML();
       if (this.tab === "Location") body += this.locationHTML();
-      if (this.tab === "Charging" || this.tab === "Climate") body += this.timersHTML();
+      if (this.tab === "Charging" || this.tab === "Climate")
+        body += this.timersHTML();
       if (this.tab === "Service & Health") body += this.serviceHTML();
       if (this.tab === "Vehicle & Documents" && available(modelState))
         body +=
@@ -954,9 +1415,12 @@ class AudiVehiclePanel extends HTMLElement {
       "@media(max-width:600px){.hero{flex-direction:column;align-items:flex-start;gap:4px}.hero img{width:100%;max-height:145px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{padding:12px}.tile strong{font-size:1.12rem}}" +
       ".hero{display:block;padding:18px;border-radius:20px;min-height:0}.hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.hero-head h1{font-size:1.4rem}.hero-head p{margin:5px 0;color:var(--secondary-text-color)}.hero-head select{max-width:45%}.hero-status{font-size:.9rem}.hero-footer{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;color:var(--secondary-text-color);margin-top:10px;gap:8px}.hero-footer button{border:0;padding:5px;min-height:32px}.vehicle-picture{margin-top:12px;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--secondary-background-color);height:clamp(180px,36vw,360px)}.vehicle-picture img{width:100%;height:100%;max-height:none;object-fit:contain}.energy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px}.energy{background:var(--card-background-color);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}.energy strong{font-size:1.8rem}.energy ha-icon{--mdc-icon-size:18px}.electric .meter span{background:#64c99b}.fuel .meter span{background:#7da7d9}.status-card{background:var(--card-background-color);border-radius:16px;padding:16px}.status-row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--divider-color);border-radius:0;text-align:left;padding:11px 0;background:transparent}.status-row:last-child{border:0}.status-value{margin-left:auto;text-align:right}.status-value small{display:block}.total-range{color:var(--secondary-text-color);font-size:.9rem}.shortcuts button{background:var(--card-background-color);border:0}.shortcuts{grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}nav button{flex:0 0 auto;border:0;border-radius:24px;background:transparent}nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--primary-background-color)}.settings-button{border:0;background:transparent}.hero-head h1{overflow-wrap:anywhere}.service-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.service-form label{display:flex;flex-direction:column;gap:6px}.service-form input{width:100%}.trip-chart{display:grid;gap:9px;margin:16px 0}.trip-chart>div{display:grid;grid-template-columns:90px 1fr 70px;align-items:center;gap:8px}.trip-chart>div>span{text-align:right}#parking-map{margin:12px 0}" +
       '</style><main><header><div style="flex:1"><strong>Audi Connect</strong><div class="muted">My garage</div></div>' +
-      (vehicle ? '<button class="settings-button" data-tab="Settings" aria-label="Settings" title="Settings"><ha-icon icon="mdi:cog-outline"></ha-icon></button>' :
-        '<button data-refresh ' + (this.loading ? "disabled" : "") + '>Refresh view</button>') +
-      '</header>' +
+      (vehicle
+        ? '<button class="settings-button" data-tab="Settings" aria-label="Settings" title="Settings"><ha-icon icon="mdi:cog-outline"></ha-icon></button>'
+        : "<button data-refresh " +
+          (this.loading ? "disabled" : "") +
+          ">Refresh view</button>") +
+      "</header>" +
       (this.message
         ? '<p class="message" role="status">' + esc(this.message) + "</p>"
         : "") +

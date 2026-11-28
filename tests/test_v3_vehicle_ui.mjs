@@ -96,7 +96,10 @@ test("consumer tabs are capability-adaptive and navigation never dispatches", ()
   assert.match(panel.shadowRoot.innerHTML, /Audi &lt;script&gt;/);
   assert.doesNotMatch(panel.shadowRoot.innerHTML, /data-tab="Climate"/);
   assert.match(panel.shadowRoot.innerHTML, /data-tab="Charging"/);
-  assert.match(panel.shadowRoot.innerHTML, /data-tab="Vehicle &amp; Documents"/);
+  assert.match(
+    panel.shadowRoot.innerHTML,
+    /data-tab="Vehicle &amp; Documents"/,
+  );
   assert.doesNotMatch(panel.shadowRoot.innerHTML, /data-page=/);
   assert.doesNotMatch(panel.shadowRoot.innerHTML, /Engineering Workbench/);
   panel.click({
@@ -134,21 +137,37 @@ test("direct vehicle tabs and overview actions reach settings without extra navi
   const { panel, calls } = fixture();
   panel.render();
   assert.match(panel.shadowRoot.innerHTML, /Quick actions/);
-  panel.click({ target: { closest: () => ({ dataset: { tab: "Charging" } }) } });
+  panel.click({
+    target: { closest: () => ({ dataset: { tab: "Charging" } }) },
+  });
   assert.equal(panel.tab, "Charging");
   assert.match(panel.shadowRoot.innerHTML, /data-save/);
-  panel.click({ target: { closest: () => ({ dataset: { tab: "Vehicle & Documents" } }) } });
+  panel.click({
+    target: { closest: () => ({ dataset: { tab: "Vehicle & Documents" } }) },
+  });
   assert.equal(panel.tab, "Vehicle & Documents");
   assert.match(panel.shadowRoot.innerHTML, /Owner&#39;s Manual/);
   assert.equal(calls.length, 0);
 });
 test("climate has direct supported actions and native temperature configuration", async () => {
   const { panel, calls } = fixture();
-  const climate = { key: "climate.climatisation", entity_id: "climate.audi", name: "Climate", control: true };
+  const climate = {
+    key: "climate.climatisation",
+    entity_id: "climate.audi",
+    name: "Climate",
+    control: true,
+  };
   panel.current().entities.push(climate);
   panel._hass.states[climate.entity_id] = {
-    state: "off", attributes: { start_enabled: true, stop_enabled: true,
-      supported_features: 1, temperature: 20, min_temp: 15, max_temp: 30 }
+    state: "off",
+    attributes: {
+      start_enabled: true,
+      stop_enabled: true,
+      supported_features: 1,
+      temperature: 20,
+      min_temp: 15,
+      max_temp: 30,
+    },
   };
   panel.click({ target: { closest: () => ({ dataset: { tab: "Climate" } }) } });
   assert.match(panel.shadowRoot.innerHTML, /Start climate/);
@@ -165,30 +184,39 @@ test("climate has direct supported actions and native temperature configuration"
   assert.equal(calls.length, 2);
 });
 
-
 test("trip chart uses only actual nonnegative distances and preserves zero", () => {
   const { panel } = fixture();
   const result = panel.tripChart([
-    {timestamp:"2026-11-27T10:00:00Z",mileage:12},
-    {timestamp:"2026-11-26T10:00:00Z",mileage:0},
-    {timestamp:"2026-11-25T10:00:00Z",mileage:null},
+    { timestamp: "2026-11-27T10:00:00Z", mileage: 12 },
+    { timestamp: "2026-11-26T10:00:00Z", mileage: 0 },
+    { timestamp: "2026-11-25T10:00:00Z", mileage: null },
   ]);
-  assert.match(result,/12 km/);
-  assert.match(result,/0 km/);
-  assert.doesNotMatch(result,/null km/);
+  assert.match(result, /12 km/);
+  assert.match(result, /0 km/);
+  assert.doesNotMatch(result, /null km/);
 });
 test("service edits call the scoped local settings API only for admin", async () => {
   const { panel, calls } = fixture();
-  panel.current().entities.push({key:"sensor.local_dealer",entity_id:"sensor.dealer",name:"Dealer",control:false});
+  panel
+    .current()
+    .entities.push({
+      key: "sensor.local_dealer",
+      entity_id: "sensor.dealer",
+      name: "Dealer",
+      control: false,
+    });
   await panel.serviceDetails();
-  assert.equal(calls.length,0);
-  panel._hass.user.is_admin=true;
-  panel._hass.callWS=async (msg)=>{calls.push(msg);return {settings:{dealer_name:"Audi"}};};
+  assert.equal(calls.length, 0);
+  panel._hass.user.is_admin = true;
+  panel._hass.callWS = async (msg) => {
+    calls.push(msg);
+    return { settings: { dealer_name: "Audi" } };
+  };
   await panel.serviceDetails();
-  assert.equal(calls[0].entity_id,"sensor.dealer");
-  assert.equal(panel.serviceDraft.dealer_name,"Audi");
-  panel.serviceDraft.dealer_name="New dealer";
+  assert.equal(calls[0].entity_id, "sensor.dealer");
+  assert.equal(panel.serviceDraft.dealer_name, "Audi");
+  panel.serviceDraft.dealer_name = "New dealer";
   await panel.serviceDetails(true);
-  assert.equal(calls[1].updates.dealer_name,"New dealer");
-  assert.match(panel.message,/saved in Home Assistant/);
+  assert.equal(calls[1].updates.dealer_name, "New dealer");
+  assert.match(panel.message, /saved in Home Assistant/);
 });

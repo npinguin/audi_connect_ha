@@ -200,9 +200,11 @@ async def ws_service_details(hass, connection, msg):
     try:
         connection.send_result(
             msg["id"],
-            {"settings": local_service_details(
-                hass, connection.user, msg["entity_id"], msg.get("updates")
-            )},
+            {
+                "settings": local_service_details(
+                    hass, connection.user, msg["entity_id"], msg.get("updates")
+                )
+            },
         )
     except PermissionError:
         connection.send_error(msg["id"], "unauthorized", "Service settings unavailable")
