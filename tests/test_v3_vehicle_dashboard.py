@@ -291,7 +291,13 @@ async def test_consumer_websocket_dispatch_with_native_ha_registry_and_permissio
     engine = Mock(spec=V3Engine)
     engine.vehicles = {vin: NS(vin=vin, inventory_present=True, trip_history=[])}
     coordinator = NS(async_update_listeners=Mock())
-    entry.runtime_data = AudiRuntimeData(account=None, coordinator=coordinator, v3=engine, options_snapshot=dict(entry.options), data_snapshot=dict(entry.data))
+    entry.runtime_data = AudiRuntimeData(
+        account=None,
+        coordinator=coordinator,
+        v3=engine,
+        options_snapshot=dict(entry.options),
+        data_snapshot=dict(entry.data),
+    )
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     device = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
@@ -324,18 +330,40 @@ async def test_consumer_websocket_dispatch_with_native_ha_registry_and_permissio
         suggested_object_id="audi_dealer",
     )
     other = ConfigEntry(
-        domain="audiconnect", title="Other Audi", data={}, options={"runtime_version":"v3_climate"},
-        source="user", version=1, minor_version=1, unique_id="other-account",
-        discovery_keys=MappingProxyType({}), pref_disable_new_entities=False, pref_disable_polling=False,
-        subentries_data=None, state=ConfigEntryState.LOADED,
+        domain="audiconnect",
+        title="Other Audi",
+        data={},
+        options={"runtime_version": "v3_climate"},
+        source="user",
+        version=1,
+        minor_version=1,
+        unique_id="other-account",
+        discovery_keys=MappingProxyType({}),
+        pref_disable_new_entities=False,
+        pref_disable_polling=False,
+        subentries_data=None,
+        state=ConfigEntryState.LOADED,
     )
     hass.config_entries._entries[other.entry_id] = other
     other_vin = "testvin0000000002"
     other_engine = Mock(spec=V3Engine)
-    other_engine.vehicles = {other_vin:NS(vin=other_vin,inventory_present=True,trip_history=[])}
+    other_engine.vehicles = {
+        other_vin: NS(vin=other_vin, inventory_present=True, trip_history=[])
+    }
     other.runtime_data = NS(v3=other_engine)
-    other_device = dr.async_get(hass).async_get_or_create(config_entry_id=other.entry_id, identifiers={("audiconnect",other_vin)},name="Other fixture")
-    other_dealer = registry.async_get_or_create("sensor","audiconnect",other_vin+"_sensor_local_dealer",config_entry=other,device_id=other_device.id,suggested_object_id="other_dealer")
+    other_device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=other.entry_id,
+        identifiers={("audiconnect", other_vin)},
+        name="Other fixture",
+    )
+    other_dealer = registry.async_get_or_create(
+        "sensor",
+        "audiconnect",
+        other_vin + "_sensor_local_dealer",
+        config_entry=other,
+        device_id=other_device.id,
+        suggested_object_id="other_dealer",
+    )
     lookup = PermissionLookup(
         entity_registry=registry, device_registry=dr.async_get(hass)
     )
@@ -403,17 +431,46 @@ async def test_consumer_websocket_dispatch_with_native_ha_registry_and_permissio
         )
         # The real dispatcher now receives the administrator's authenticated user
         # context. Both accounts exist, but the write is scoped by native entity ID.
-        connection.user = User(name="Owner", perm_lookup=lookup, is_active=True, is_owner=True)
-        saved = await request({"id":5,"type":"audiconnect/vehicle/service_details","entity_id":dealer.entity_id,"updates":{"dealer_name":"New dealer"}})
+        connection.user = User(
+            name="Owner", perm_lookup=lookup, is_active=True, is_owner=True
+        )
+        saved = await request(
+            {
+                "id": 5,
+                "type": "audiconnect/vehicle/service_details",
+                "entity_id": dealer.entity_id,
+                "updates": {"dealer_name": "New dealer"},
+            }
+        )
         assert saved["success"]
         assert entry.options["local_dealers"][vin]["dealer_name"] == "New dealer"
         assert "local_dealers" not in other.options
         coordinator.async_update_listeners.assert_called_once_with()
-        readback = await request({"id":6,"type":"audiconnect/vehicle/service_details","entity_id":dealer.entity_id})
-        assert readback["result"]["settings"] == {"dealer_name":"New dealer"}
-        second = await request({"id":7,"type":"audiconnect/vehicle/service_details","entity_id":other_dealer.entity_id})
+        readback = await request(
+            {
+                "id": 6,
+                "type": "audiconnect/vehicle/service_details",
+                "entity_id": dealer.entity_id,
+            }
+        )
+        assert readback["result"]["settings"] == {"dealer_name": "New dealer"}
+        second = await request(
+            {
+                "id": 7,
+                "type": "audiconnect/vehicle/service_details",
+                "entity_id": other_dealer.entity_id,
+            }
+        )
         assert second["result"]["settings"] == {}
-        archive = await request({"id":8,"type":"audiconnect/vehicle/trips","entity_id":trips.entity_id,"start_date":"2026-11-01","end_date":"2026-12-01"})
+        archive = await request(
+            {
+                "id": 8,
+                "type": "audiconnect/vehicle/trips",
+                "entity_id": trips.entity_id,
+                "start_date": "2026-11-01",
+                "end_date": "2026-12-01",
+            }
+        )
         assert archive["success"] and archive["result"]["total"] == 0
     finally:
         connection.async_handle_close()
@@ -423,8 +480,16 @@ async def test_consumer_websocket_dispatch_with_native_ha_registry_and_permissio
 
 def test_trip_period_uses_existing_native_permissions(native):
     allowed = user({native.trips.entity_id})
-    result = panel.vehicle_trips(native.hass, allowed, native.trips.entity_id, start_date="2026-11-01", end_date="2026-12-01")
+    result = panel.vehicle_trips(
+        native.hass,
+        allowed,
+        native.trips.entity_id,
+        start_date="2026-11-01",
+        end_date="2026-12-01",
+    )
     assert result["start_date"] == "2026-11-01"
     assert result["total"] == 0
     with pytest.raises(PermissionError):
-        panel.vehicle_trips(native.hass, user(set()), native.trips.entity_id, start_date="2026-11-01")
+        panel.vehicle_trips(
+            native.hass, user(set()), native.trips.entity_id, start_date="2026-11-01"
+        )

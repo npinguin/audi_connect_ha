@@ -545,11 +545,13 @@ class AudiVehiclePanel extends HTMLElement {
     } finally {
       this.loaded = true;
       this.loading = false;
-      if (!this.reloadPending && this._hass?.connected !== false) this.revalidating = false;
+      if (!this.reloadPending && this._hass?.connected !== false)
+        this.revalidating = false;
       this.render();
       if (this.reloadPending) {
         this.reloadPending = false;
-        if (this.isConnected !== false && this._hass?.connected !== false) void this.load();
+        if (this.isConnected !== false && this._hass?.connected !== false)
+          void this.load();
         else this.loaded = false;
       } else if (
         this.tab === "Trips & Consumption" &&
@@ -584,7 +586,12 @@ class AudiVehiclePanel extends HTMLElement {
       (candidate) => candidate.service === service,
     );
     const confirmation = this.tr("Send {action} to {vehicle} ({control})?")
-      .replace("{action}", action?.label === row.name ? this.entityLabel(row) : this.tr(action?.label || title(service)))
+      .replace(
+        "{action}",
+        action?.label === row.name
+          ? this.entityLabel(row)
+          : this.tr(action?.label || title(service)),
+      )
       .replace("{vehicle}", this.current().name)
       .replace("{control}", this.entityLabel(row));
     if (!window.confirm(confirmation)) return;
@@ -689,19 +696,41 @@ class AudiVehiclePanel extends HTMLElement {
     }
   }
   tripCSV(trips) {
-    const columns = [["timestamp","timestamp_utc"],["mileage","distance_km"],["totalElectricConsumption","electric_kwh"],["totalFuelConsumption","fuel_l"],["traveltime","duration_min"],["averageElectricEngineConsumption","electric_kwh_per_100km"],["averageFuelConsumption","fuel_l_per_100km"]];
-    return [columns.map(([,label])=>label).join(","), ...trips.map((trip)=>columns.map(([key])=>{
-      const value=trip[key];
-      if (key === "timestamp") return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(value) ? value : "";
-      return typeof value === "number" && Number.isFinite(value) ? String(value) : "";
-    }).join(","))].join("\r\n");
+    const columns = [
+      ["timestamp", "timestamp_utc"],
+      ["mileage", "distance_km"],
+      ["totalElectricConsumption", "electric_kwh"],
+      ["totalFuelConsumption", "fuel_l"],
+      ["traveltime", "duration_min"],
+      ["averageElectricEngineConsumption", "electric_kwh_per_100km"],
+      ["averageFuelConsumption", "fuel_l_per_100km"],
+    ];
+    return [
+      columns.map(([, label]) => label).join(","),
+      ...trips.map((trip) =>
+        columns
+          .map(([key]) => {
+            const value = trip[key];
+            if (key === "timestamp")
+              return typeof value === "string" &&
+                /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(value)
+                ? value
+                : "";
+            return typeof value === "number" && Number.isFinite(value)
+              ? String(value)
+              : "";
+          })
+          .join(","),
+      ),
+    ].join("\r\n");
   }
   async trips(offset = 0, exportAll = false, csv = false, paginate = false) {
     const row = this.row("sensor.trip_history");
     if (!row || this.loading || this.archiveLoading) return;
     const selected = this.scopeVersion;
     // Pagination always belongs to the applied period, not unsaved date edits.
-    const period = (paginate || exportAll) && this.archive ? this.archive : this.tripPeriod;
+    const period =
+      (paginate || exportAll) && this.archive ? this.archive : this.tripPeriod;
     const start = period.start_date || "";
     const end = period.end_date || "";
     if (start && end && start >= end) {
@@ -718,19 +747,28 @@ class AudiVehiclePanel extends HTMLElement {
         offset,
         limit: 25,
         export: exportAll,
-        ...(start ? {start_date:start} : {}),
-        ...(end ? {end_date:end} : {}),
+        ...(start ? { start_date: start } : {}),
+        ...(end ? { end_date: end } : {}),
       });
       if (this.scopeVersion !== selected) return;
       if (exportAll) {
         const url = URL.createObjectURL(
-          new Blob([csv ? this.tripCSV(result.trips || []) : JSON.stringify(result, null, 2)], {
-            type: csv ? "text/csv;charset=utf-8" : "application/json",
-          }),
+          new Blob(
+            [
+              csv
+                ? this.tripCSV(result.trips || [])
+                : JSON.stringify(result, null, 2),
+            ],
+            {
+              type: csv ? "text/csv;charset=utf-8" : "application/json",
+            },
+          ),
         );
         const link = document.createElement("a");
         link.href = url;
-        link.download = csv ? "audi-trip-history.csv" : "audi-trip-history.json";
+        link.download = csv
+          ? "audi-trip-history.csv"
+          : "audi-trip-history.json";
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       } else this.archive = result;
@@ -788,7 +826,12 @@ class AudiVehiclePanel extends HTMLElement {
       return;
     }
     if (data.trips !== undefined) {
-      void this.trips(Number(data.trips), false, false, data.page !== undefined);
+      void this.trips(
+        Number(data.trips),
+        false,
+        false,
+        data.page !== undefined,
+      );
       return;
     }
     if (data.tripClear !== undefined) {
@@ -948,7 +991,11 @@ class AudiVehiclePanel extends HTMLElement {
       (this.loading || this.busy.has(row.entity_id) ? "disabled" : "") +
       ">" +
       (icon ? '<ha-icon icon="' + esc(icon) + '"></ha-icon>' : "") +
-      esc(action.label === row.name ? this.entityLabel(row) : this.tr(action.label)) +
+      esc(
+        action.label === row.name
+          ? this.entityLabel(row)
+          : this.tr(action.label),
+      ) +
       "</button>"
     );
   }
@@ -1004,22 +1051,44 @@ class AudiVehiclePanel extends HTMLElement {
       : "";
   }
   refreshPanel() {
-    const rows = ["button.v3_refresh_cloud","button.refresh_vehicle_data","button.wake_vehicle_modern"]
-      .map(key=>this.row(key)).filter(Boolean);
+    const rows = [
+      "button.v3_refresh_cloud",
+      "button.refresh_vehicle_data",
+      "button.wake_vehicle_modern",
+    ]
+      .map((key) => this.row(key))
+      .filter(Boolean);
     if (!rows.length) return "";
     const descriptions = {
-      "button.v3_refresh_cloud":"Refresh account data without waking the vehicle.",
-      "button.refresh_vehicle_data":"Request newer vehicle data, if supported.",
-      "button.wake_vehicle_modern":"Wake the vehicle only when needed.",
+      "button.v3_refresh_cloud":
+        "Refresh account data without waking the vehicle.",
+      "button.refresh_vehicle_data":
+        "Request newer vehicle data, if supported.",
+      "button.wake_vehicle_modern": "Wake the vehicle only when needed.",
     };
-    return '<section class="status-card"><h2>' + esc(this.tr("Update vehicle data")) + '</h2><p class="muted">' +
-      esc(this.tr("Refreshing this view does not contact Audi.")) + '</p>' +
-      rows.map(row=>{
-        const actions=actionsFor(row,this.state(row));
-        return '<div class="status-row"><span>' + esc(this.tr(descriptions[row.key])) + '</span><span class="status-value">' +
-          (actions.length ? this.actionHTML(row,actions[0]) : esc(this.tr("Unavailable"))) +
-          this.commandFeedback([row]) + '</span></div>';
-      }).join("") + '</section>';
+    return (
+      '<section class="status-card"><h2>' +
+      esc(this.tr("Update vehicle data")) +
+      '</h2><p class="muted">' +
+      esc(this.tr("Refreshing this view does not contact Audi.")) +
+      "</p>" +
+      rows
+        .map((row) => {
+          const actions = actionsFor(row, this.state(row));
+          return (
+            '<div class="status-row"><span>' +
+            esc(this.tr(descriptions[row.key])) +
+            '</span><span class="status-value">' +
+            (actions.length
+              ? this.actionHTML(row, actions[0])
+              : esc(this.tr("Unavailable"))) +
+            this.commandFeedback([row]) +
+            "</span></div>"
+          );
+        })
+        .join("") +
+      "</section>"
+    );
   }
   statusRows() {
     const entries = [
@@ -1206,7 +1275,10 @@ class AudiVehiclePanel extends HTMLElement {
               '" ' +
               (o === value ? "selected" : "") +
               ">" +
-              esc(this._hass?.formatEntityState?.({...s,state:o}) || this.tr(title(o))) +
+              esc(
+                this._hass?.formatEntityState?.({ ...s, state: o }) ||
+                  this.tr(title(o)),
+              ) +
               "</option>",
           )
           .join("") +
@@ -1294,7 +1366,18 @@ class AudiVehiclePanel extends HTMLElement {
         ? ["next_appointment_local", "warranty_expiry_local"]
             .filter((k) => a[k])
             .map(
-              (k) => "<small>" + esc(this.tr(k === "next_appointment_local" ? "Next appointment" : "Warranty expiry")) + ": " + esc(a[k]) + "</small>",
+              (k) =>
+                "<small>" +
+                esc(
+                  this.tr(
+                    k === "next_appointment_local"
+                      ? "Next appointment"
+                      : "Warranty expiry",
+                  ),
+                ) +
+                ": " +
+                esc(a[k]) +
+                "</small>",
             )
             .join("")
         : "") +
@@ -1329,7 +1412,16 @@ class AudiVehiclePanel extends HTMLElement {
       const result = await this._hass.callWS({
         type: "audiconnect/vehicle/service_details",
         entity_id: row.entity_id,
-        ...(save ? { updates: Object.fromEntries(Object.entries(this.serviceDraft).filter(([key,value])=>value !== (this.serviceOriginal?.[key] || ""))) } : {}),
+        ...(save
+          ? {
+              updates: Object.fromEntries(
+                Object.entries(this.serviceDraft).filter(
+                  ([key, value]) =>
+                    value !== (this.serviceOriginal?.[key] || ""),
+                ),
+              ),
+            }
+          : {}),
       });
       if (this.scopeVersion !== selected) return;
       this.serviceDraft = { ...result.settings };
@@ -1444,11 +1536,13 @@ class AudiVehiclePanel extends HTMLElement {
   }
   climateActions(row) {
     const alias = this.row("switch.climate_quick_control");
-    const rows = [row,alias].filter(Boolean);
-    return ["turn_on","turn_off"].flatMap(service=>{
+    const rows = [row, alias].filter(Boolean);
+    return ["turn_on", "turn_off"].flatMap((service) => {
       for (const candidate of rows) {
-        const action=actionsFor(candidate,this.state(candidate)).find(a=>a.service===service);
-        if (action) return [{row:candidate,action}];
+        const action = actionsFor(candidate, this.state(candidate)).find(
+          (a) => a.service === service,
+        );
+        if (action) return [{ row: candidate, action }];
       }
       return [];
     });
@@ -1513,10 +1607,12 @@ class AudiVehiclePanel extends HTMLElement {
       (source ? " · " + esc(this.tr(source)) : "") +
       "</p>" +
       '<div class="actions">' +
-      actions.map(({row,action}) => this.actionHTML(row, action)).join("") +
+      actions.map(({ row, action }) => this.actionHTML(row, action)).join("") +
       "</div>" +
       this.editor(row, state) +
-      this.commandFeedback([row,this.row("switch.climate_quick_control")].filter(Boolean)) +
+      this.commandFeedback(
+        [row, this.row("switch.climate_quick_control")].filter(Boolean),
+      ) +
       '<button data-entity="' +
       id +
       ('" data-details>' +
@@ -1702,12 +1798,20 @@ class AudiVehiclePanel extends HTMLElement {
       this.tab === "Charging"
         ? [
             [
-              ["sensor.charging_timer_enabled_count", "sensor.charging_state", "sensor.charging_mode"],
+              [
+                "sensor.charging_timer_enabled_count",
+                "sensor.charging_state",
+                "sensor.charging_mode",
+              ],
               "charging_timers",
               "Charging schedules",
             ],
             [
-              ["sensor.charging_state", "sensor.charging_timer_enabled_count", "sensor.charging_mode"],
+              [
+                "sensor.charging_state",
+                "sensor.charging_timer_enabled_count",
+                "sensor.charging_mode",
+              ],
               "departure_charging_timers",
               "Departure schedules",
             ],
@@ -1766,7 +1870,9 @@ class AudiVehiclePanel extends HTMLElement {
                 ? timer.repetition_days
                 : [];
             const windowEnvelope = timer.preferred_charging_times;
-            const windows = Array.isArray(windowEnvelope?.items) ? windowEnvelope.items : [];
+            const windows = Array.isArray(windowEnvelope?.items)
+              ? windowEnvelope.items
+              : [];
             return (
               '<div class="status-row"><span>' +
               esc(time || this.tr("Time not reported")) +
@@ -1819,7 +1925,13 @@ class AudiVehiclePanel extends HTMLElement {
                     "</small>",
                 )
                 .join("") +
-              (windowEnvelope?.all_items_recognized === false ? '<small>' + esc(this.tr("Some schedule details could not be interpreted.")) + '</small>' : "") +
+              (windowEnvelope?.all_items_recognized === false
+                ? "<small>" +
+                  esc(
+                    this.tr("Some schedule details could not be interpreted."),
+                  ) +
+                  "</small>"
+                : "") +
               '</span><span class="status-value">' +
               esc(enabled(timer.enabled)) +
               "</span></div>"
@@ -1849,7 +1961,11 @@ class AudiVehiclePanel extends HTMLElement {
                 ),
               ) +
               "</p>") +
-          (content && envelope.data.all_items_recognized === false ? '<p class="muted">' + esc(this.tr("Some schedule details could not be interpreted.")) + '</p>' : "") +
+          (content && envelope.data.all_items_recognized === false
+            ? '<p class="muted">' +
+              esc(this.tr("Some schedule details could not be interpreted.")) +
+              "</p>"
+            : "") +
           "</section>"
         );
       })
@@ -1986,15 +2102,45 @@ class AudiVehiclePanel extends HTMLElement {
   }
   archiveTotals(data) {
     if (!data.metrics || !data.total) return "";
-    const rows = [["mileage","Distance","km"],["totalElectricConsumption","Electric","kWh"],["totalFuelConsumption","Fuel","L"],["traveltime","Duration","min"]];
-    return '<section class="status-card"><h2>' + esc(this.tr("Observed period totals")) + '</h2>' +
-      rows.map(([key,label,unit])=>{
-        const metric = data.metrics[key];
-        if (!metric || metric.sum == null) return "";
-        return '<div class="status-row"><span>' + esc(this.tr(label)) + '</span><span class="status-value">' +
-          esc(Number(metric.sum).toLocaleString(this._hass?.language,{maximumFractionDigits:2})) + ' ' + unit +
-          '<small>' + esc(metric.reported_count + " / " + data.total + " " + this.tr("reported")) + '</small></span></div>';
-      }).join("") + '</section>';
+    const rows = [
+      ["mileage", "Distance", "km"],
+      ["totalElectricConsumption", "Electric", "kWh"],
+      ["totalFuelConsumption", "Fuel", "L"],
+      ["traveltime", "Duration", "min"],
+    ];
+    return (
+      '<section class="status-card"><h2>' +
+      esc(this.tr("Observed period totals")) +
+      "</h2>" +
+      rows
+        .map(([key, label, unit]) => {
+          const metric = data.metrics[key];
+          if (!metric || metric.sum == null) return "";
+          return (
+            '<div class="status-row"><span>' +
+            esc(this.tr(label)) +
+            '</span><span class="status-value">' +
+            esc(
+              Number(metric.sum).toLocaleString(this._hass?.language, {
+                maximumFractionDigits: 2,
+              }),
+            ) +
+            " " +
+            unit +
+            "<small>" +
+            esc(
+              metric.reported_count +
+                " / " +
+                data.total +
+                " " +
+                this.tr("reported"),
+            ) +
+            "</small></span></div>"
+          );
+        })
+        .join("") +
+      "</section>"
+    );
   }
   archiveHTML() {
     const row = this.row("sensor.trip_history");
@@ -2006,18 +2152,40 @@ class AudiVehiclePanel extends HTMLElement {
       '</h2><p class="muted">' +
       esc(this.tr("Recorded trips only; not a complete lifetime history.")) +
       '</p><div class="service-form">' +
-      [["start_date","From date (UTC)"],["end_date","Before date (UTC)"]].map(([key,label]) =>
-        '<label>' + esc(this.tr(label)) + '<input type="date" data-trip-date="' + key +
-        '" value="' + esc(this.tripPeriod[key] || "") + '"' + (this.archiveLoading ? " disabled" : "") + '></label>').join("") +
+      [
+        ["start_date", "From date (UTC)"],
+        ["end_date", "Before date (UTC)"],
+      ]
+        .map(
+          ([key, label]) =>
+            "<label>" +
+            esc(this.tr(label)) +
+            '<input type="date" data-trip-date="' +
+            key +
+            '" value="' +
+            esc(this.tripPeriod[key] || "") +
+            '"' +
+            (this.archiveLoading ? " disabled" : "") +
+            "></label>",
+        )
+        .join("") +
       '</div><div class="actions">' +
       '<button data-trips="0" ' +
       (this.archiveLoading ? "disabled" : "") +
       (">" + esc(this.tr("Apply period")) + "</button>") +
-      '<button data-trip-clear ' + (this.archiveLoading ? "disabled" : "") + '>' + esc(this.tr("Clear period")) + '</button>' +
+      "<button data-trip-clear " +
+      (this.archiveLoading ? "disabled" : "") +
+      ">" +
+      esc(this.tr("Clear period")) +
+      "</button>" +
       "<button data-export " +
       (this.archiveLoading ? "disabled" : "") +
       (">" + esc(this.tr("Export JSON")) + "</button>") +
-      '<button data-export="csv" ' + (this.archiveLoading ? "disabled" : "") + '>' + esc(this.tr("Export CSV")) + '</button></div>';
+      '<button data-export="csv" ' +
+      (this.archiveLoading ? "disabled" : "") +
+      ">" +
+      esc(this.tr("Export CSV")) +
+      "</button></div>";
     if (data) {
       html +=
         "<p>" +
@@ -2025,9 +2193,19 @@ class AudiVehiclePanel extends HTMLElement {
         " " +
         esc(this.tr("archived records")) +
         "</p>" +
-        (data.start_date || data.end_date ? '<p class="muted">' + esc(this.tr("Applied period (UTC)")) + ': ' + esc(data.start_date || "—") + " / " + esc(data.end_date || "—") + '</p>' : "") +
+        (data.start_date || data.end_date
+          ? '<p class="muted">' +
+            esc(this.tr("Applied period (UTC)")) +
+            ": " +
+            esc(data.start_date || "—") +
+            " / " +
+            esc(data.end_date || "—") +
+            "</p>"
+          : "") +
         this.archiveTotals(data) +
-        '<p class="muted">' + esc(this.tr("Recent trips on this page")) + '</p>' +
+        '<p class="muted">' +
+        esc(this.tr("Recent trips on this page")) +
+        "</p>" +
         this.tripChart(data.trips || []) +
         ('<div class="table"><table><thead><tr><th>' +
           esc(this.tr("Date")) +
@@ -2190,8 +2368,14 @@ class AudiVehiclePanel extends HTMLElement {
       const primary = this.ordered(rows, PRIMARY[this.tab] || []);
       const used = new Set(primary.map((row) => row.entity_id));
       if (this.tab === "Overview") {
-        body += '<div class="overview-layout"><div>' + this.energyCards() + this.homeActions() +
-          '</div><div>' + this.statusRows() + this.refreshPanel() + '</div></div>';
+        body +=
+          '<div class="overview-layout"><div>' +
+          this.energyCards() +
+          this.homeActions() +
+          "</div><div>" +
+          this.statusRows() +
+          this.refreshPanel() +
+          "</div></div>";
         used.clear();
         for (const row of rows)
           if (
@@ -2244,8 +2428,11 @@ class AudiVehiclePanel extends HTMLElement {
         const access =
           this.tab === "Access & Security" ? this.accessStatus(rows) : null;
         const specialized = new Set(
-          this.tab === "Location" ? ["device_tracker.position"] :
-          this.tab === "Service & Health" && this.dealerHTML() ? ["sensor.local_dealer"] : []
+          this.tab === "Location"
+            ? ["device_tracker.position"]
+            : this.tab === "Service & Health" && this.dealerHTML()
+              ? ["sensor.local_dealer"]
+              : [],
         );
         const featured = primary.filter(
           (row) =>
@@ -2261,7 +2448,8 @@ class AudiVehiclePanel extends HTMLElement {
               ].includes(row.key)
             ) &&
             !(this.tab === "Climate" && row.key === "climate.climatisation") &&
-            !access?.used.has(row.entity_id) && !specialized.has(row.key),
+            !access?.used.has(row.entity_id) &&
+            !specialized.has(row.key),
         );
         body += this.section(
           this.tab === "Trips & Consumption" ? "Last trip" : "Current status",
@@ -2367,10 +2555,27 @@ class AudiVehiclePanel extends HTMLElement {
             ) +
             "</p></section>");
       if (this.tab === "Settings") {
-        const shortcuts = [["Charging","Charging"],["Climate","Climate"],["Access & Security","Access"],["Service & Health","Service"]]
-          .filter(([tab])=>this.hasTab(tab));
-        body += '<section class="status-card"><h2>' + esc(this.tr("Vehicle preferences")) + '</h2><div class="actions">' +
-          shortcuts.map(([tab,label])=>'<button data-tab="' + esc(tab) + '">' + esc(this.tr(label)) + '</button>').join("") + '</div></section>';
+        const shortcuts = [
+          ["Charging", "Charging"],
+          ["Climate", "Climate"],
+          ["Access & Security", "Access"],
+          ["Service & Health", "Service"],
+        ].filter(([tab]) => this.hasTab(tab));
+        body +=
+          '<section class="status-card"><h2>' +
+          esc(this.tr("Vehicle preferences")) +
+          '</h2><div class="actions">' +
+          shortcuts
+            .map(
+              ([tab, label]) =>
+                '<button data-tab="' +
+                esc(tab) +
+                '">' +
+                esc(this.tr(label)) +
+                "</button>",
+            )
+            .join("") +
+          "</div></section>";
         body += this.refreshPanel();
         body +=
           "<section><h2>" +
@@ -2404,7 +2609,11 @@ class AudiVehiclePanel extends HTMLElement {
         "<section><h2>" +
         esc(
           this.tr(
-            this._hass?.connected === false ? "Connection lost" : this.loading ? "Loading vehicles…" : "No accessible Audi vehicles",
+            this._hass?.connected === false
+              ? "Connection lost"
+              : this.loading
+                ? "Loading vehicles…"
+                : "No accessible Audi vehicles",
           ),
         ) +
         ("</h2><p>" +
@@ -2414,7 +2623,9 @@ class AudiVehiclePanel extends HTMLElement {
             ),
           ) +
           "</p></section>");
-    const html = "<style>" + PANEL_STYLE +
+    const html =
+      "<style>" +
+      PANEL_STYLE +
       ('</style><main><header><div style="flex:1"><strong>Audi Connect</strong><div class="muted">' +
         esc(this.tr("My garage")) +
         "</div></div>") +
@@ -2442,20 +2653,37 @@ class AudiVehiclePanel extends HTMLElement {
     const root = this.shadowRoot;
     if (html !== this._renderedHTML) {
       const active = root.activeElement;
-      const key = active && this.current() ? [active.tagName, active.id, JSON.stringify(active.dataset)] : null;
-      const selection = active?.selectionStart == null ? null : [active.selectionStart,active.selectionEnd];
+      const key =
+        active && this.current()
+          ? [active.tagName, active.id, JSON.stringify(active.dataset)]
+          : null;
+      const selection =
+        active?.selectionStart == null
+          ? null
+          : [active.selectionStart, active.selectionEnd];
       const navScroll = root.querySelector?.("nav")?.scrollLeft || 0;
       root.innerHTML = html;
       this._renderedHTML = html;
       const nav = root.querySelector?.("nav");
       if (nav) nav.scrollLeft = navScroll;
       if (key) {
-        const next = [...(root.querySelectorAll?.("button,input,select,a") || [])].find(el =>
-          el.tagName===key[0] && el.id===key[1] && JSON.stringify(el.dataset)===key[2] && !el.disabled);
+        const next = [
+          ...(root.querySelectorAll?.("button,input,select,a") || []),
+        ].find(
+          (el) =>
+            el.tagName === key[0] &&
+            el.id === key[1] &&
+            JSON.stringify(el.dataset) === key[2] &&
+            !el.disabled,
+        );
         if (next && (key[1] || key[2] !== "{}")) {
-          next.focus({preventScroll:true});
+          next.focus({ preventScroll: true });
           if (selection && next.setSelectionRange) {
-            try { next.setSelectionRange(...selection); } catch { /* unsupported input type */ }
+            try {
+              next.setSelectionRange(...selection);
+            } catch {
+              /* unsupported input type */
+            }
           }
         }
       }

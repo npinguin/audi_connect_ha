@@ -161,7 +161,9 @@ def merge_snapshots(*groups):
     return result
 
 
-def trip_history_payload(rows, *, offset=0, limit=100, export=False, start_date=None, end_date=None):
+def trip_history_payload(
+    rows, *, offset=0, limit=100, export=False, start_date=None, end_date=None
+):
     """Read-only projection, optionally filtered by UTC dates before pagination."""
     if export:
         if offset:
@@ -173,21 +175,31 @@ def trip_history_payload(rows, *, offset=0, limit=100, export=False, start_date=
         if start is not None and end is not None and start >= end:
             raise ValueError("Trip start date must precede end date")
         rows = [
-            row for raw in rows[:MAX_TRIP_HISTORY]
+            row
+            for raw in rows[:MAX_TRIP_HISTORY]
             if (row := clean_trip(raw)) is not None
             and (start is None or _timestamp(row["timestamp"]) >= start)
             and (end is None or _timestamp(row["timestamp"]) < end)
         ]
     else:
         rows = [
-            row for raw in rows[:MAX_TRIP_HISTORY]
+            row
+            for raw in rows[:MAX_TRIP_HISTORY]
             if (row := clean_trip(raw)) is not None
         ]
     total = len(rows)
     metrics = {}
-    for key in ("mileage", "totalElectricConsumption", "totalFuelConsumption", "traveltime"):
+    for key in (
+        "mileage",
+        "totalElectricConsumption",
+        "totalFuelConsumption",
+        "traveltime",
+    ):
         values = [row[key] for row in rows if row.get(key) is not None]
-        metrics[key] = {"sum": math.fsum(values) if values else None, "reported_count": len(values)}
+        metrics[key] = {
+            "sum": math.fsum(values) if values else None,
+            "reported_count": len(values),
+        }
     return {
         "total": total,
         "offset": offset,
@@ -197,8 +209,12 @@ def trip_history_payload(rows, *, offset=0, limit=100, export=False, start_date=
         "start_date": start_date,
         "end_date": end_date,
         "trips": [
-            {key: value for key, value in row.items() if key != "tripID" and value is not None}
-            for row in rows[offset:offset+limit]
+            {
+                key: value
+                for key, value in row.items()
+                if key != "tripID" and value is not None
+            }
+            for row in rows[offset : offset + limit]
         ],
     }
 

@@ -167,7 +167,17 @@ async def ws_vehicle_list(hass, connection, msg):
     )
 
 
-def vehicle_trips(hass, user, entity_id, *, offset=0, limit=100, export=False, start_date=None, end_date=None):
+def vehicle_trips(
+    hass,
+    user,
+    entity_id,
+    *,
+    offset=0,
+    limit=100,
+    export=False,
+    start_date=None,
+    end_date=None,
+):
     """Read the existing archive only through a permitted native history entity."""
     if not user.permissions.check_entity(entity_id, POLICY_READ):
         raise PermissionError("Trip history unavailable")
@@ -175,8 +185,12 @@ def vehicle_trips(hass, user, entity_id, *, offset=0, limit=100, export=False, s
     if scoped is None or scoped[3] != "sensor.trip_history":
         raise ValueError("Trip history unavailable")
     return trip_history_payload(
-        scoped[1].trip_history, offset=offset, limit=limit, export=export,
-        start_date=start_date, end_date=end_date
+        scoped[1].trip_history,
+        offset=offset,
+        limit=limit,
+        export=export,
+        start_date=start_date,
+        end_date=end_date,
     )
 
 

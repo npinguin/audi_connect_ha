@@ -525,8 +525,17 @@ test("reported timer variants from native alternate entities are visible without
               repetition_days: ["monday", "friday"],
               climatisation: true,
               preferred_charging_times: {
-                items: [{start_time_local:"01:00",end_time_local:"05:00",enabled:false}],
-                received_count:2,normalized_count:1,truncated:false,all_items_recognized:false,
+                items: [
+                  {
+                    start_time_local: "01:00",
+                    end_time_local: "05:00",
+                    enabled: false,
+                  },
+                ],
+                received_count: 2,
+                normalized_count: 1,
+                truncated: false,
+                all_items_recognized: false,
               },
             },
           ],
@@ -665,99 +674,190 @@ test("access groups native door and window status without duplicate generic card
   assert.match(html, /Last known/);
 });
 
-
-test("period query scopes archive and exports preserve zero, missing and fixed CSV columns", async()=>{
-  const {panel,calls}=fixture();
-  panel.current().entities.push({key:"sensor.trip_history",entity_id:"sensor.archive",name:"Archive",control:false});
-  panel._hass.callWS=async msg=>{calls.push(msg);return {total:2,offset:msg.offset,trips:[],start_date:msg.start_date,end_date:msg.end_date,metrics:{mileage:{sum:42,reported_count:2},totalFuelConsumption:{sum:0,reported_count:1}}};};
-  panel.tripPeriod={start_date:"2026-11-01",end_date:"2026-12-01"};
+test("period query scopes archive and exports preserve zero, missing and fixed CSV columns", async () => {
+  const { panel, calls } = fixture();
+  panel
+    .current()
+    .entities.push({
+      key: "sensor.trip_history",
+      entity_id: "sensor.archive",
+      name: "Archive",
+      control: false,
+    });
+  panel._hass.callWS = async (msg) => {
+    calls.push(msg);
+    return {
+      total: 2,
+      offset: msg.offset,
+      trips: [],
+      start_date: msg.start_date,
+      end_date: msg.end_date,
+      metrics: {
+        mileage: { sum: 42, reported_count: 2 },
+        totalFuelConsumption: { sum: 0, reported_count: 1 },
+      },
+    };
+  };
+  panel.tripPeriod = { start_date: "2026-11-01", end_date: "2026-12-01" };
   await panel.trips();
-  assert.equal(calls[0].start_date,"2026-11-01");
-  assert.equal(calls[0].end_date,"2026-12-01");
-  assert.match(panel.archiveHTML(),/1 \/ 2 reported/);
-  assert.match(panel.archiveHTML(),/0 L/);
-  assert.match(panel.archiveHTML(),/Export CSV/);
-  assert.match(panel.tripCSV([{timestamp:"2026-11-01T00:00:00Z",mileage:0,totalFuelConsumption:1.2}]),/2026-11-01T00:00:00Z,0,,1.2,,,/);
-  assert.doesNotMatch(panel.tripCSV([{timestamp:"=malicious()",mileage:1}]),/malicious/);
-  panel.tripPeriod={start_date:"2026-12-01",end_date:"2026-11-01"};
+  assert.equal(calls[0].start_date, "2026-11-01");
+  assert.equal(calls[0].end_date, "2026-12-01");
+  assert.match(panel.archiveHTML(), /1 \/ 2 reported/);
+  assert.match(panel.archiveHTML(), /0 L/);
+  assert.match(panel.archiveHTML(), /Export CSV/);
+  assert.match(
+    panel.tripCSV([
+      {
+        timestamp: "2026-11-01T00:00:00Z",
+        mileage: 0,
+        totalFuelConsumption: 1.2,
+      },
+    ]),
+    /2026-11-01T00:00:00Z,0,,1.2,,,/,
+  );
+  assert.doesNotMatch(
+    panel.tripCSV([{ timestamp: "=malicious()", mileage: 1 }]),
+    /malicious/,
+  );
+  panel.tripPeriod = { start_date: "2026-12-01", end_date: "2026-11-01" };
   await panel.trips();
-  assert.equal(calls.length,1);
+  assert.equal(calls.length, 1);
 });
 
-
-test("offline scope immediately hides state and rejects command and restores only after revalidation",async()=>{
-  const {panel,calls}=fixture();
-  panel.hass={...panel._hass,connected:false};
-  assert.equal(panel.current(),undefined);
-  assert.match(panel.shadowRoot.innerHTML,/Connection lost/);
-  await panel.run(lock,"unlock");
-  assert.equal(calls.length,0);
-  panel.hass={...panel._hass,connected:true};
-  await new Promise(resolve=>setImmediate(resolve));
+test("offline scope immediately hides state and rejects command and restores only after revalidation", async () => {
+  const { panel, calls } = fixture();
+  panel.hass = { ...panel._hass, connected: false };
+  assert.equal(panel.current(), undefined);
+  assert.match(panel.shadowRoot.innerHTML, /Connection lost/);
+  await panel.run(lock, "unlock");
+  assert.equal(calls.length, 0);
+  panel.hass = { ...panel._hass, connected: true };
+  await new Promise((resolve) => setImmediate(resolve));
   assert.ok(panel.current());
-  assert.equal(calls.length,1);
+  assert.equal(calls.length, 1);
 });
 
-
-test("refresh actions are distinct from view refresh and remain native", async()=>{
-  const {panel,calls}=fixture();
-  for(const [key,id] of [["button.v3_refresh_cloud","button.cloud"],["button.refresh_vehicle_data","button.vehicle"],["button.wake_vehicle_modern","button.wake"]]){
-    panel.current().entities.push({key,entity_id:id,name:key,control:true});
-    panel._hass.states[id]={state:"unknown",attributes:{}};
+test("refresh actions are distinct from view refresh and remain native", async () => {
+  const { panel, calls } = fixture();
+  for (const [key, id] of [
+    ["button.v3_refresh_cloud", "button.cloud"],
+    ["button.refresh_vehicle_data", "button.vehicle"],
+    ["button.wake_vehicle_modern", "button.wake"],
+  ]) {
+    panel
+      .current()
+      .entities.push({ key, entity_id: id, name: key, control: true });
+    panel._hass.states[id] = { state: "unknown", attributes: {} };
   }
   panel.render();
-  assert.match(panel.shadowRoot.innerHTML,/Refreshing this view does not contact Audi/);
-  for (const key of ["button.cloud","button.vehicle","button.wake"]) assert.ok(panel.shadowRoot.innerHTML.includes('data-entity="'+key+'"'));
-  assert.equal(calls.length,0);
-  await panel.run(panel.row("button.refresh_vehicle_data"),"press");
-  assert.equal(calls.length,1);
-  assert.equal(calls[0][2].entity_id,"button.vehicle");
+  assert.match(
+    panel.shadowRoot.innerHTML,
+    /Refreshing this view does not contact Audi/,
+  );
+  for (const key of ["button.cloud", "button.vehicle", "button.wake"])
+    assert.ok(panel.shadowRoot.innerHTML.includes('data-entity="' + key + '"'));
+  assert.equal(calls.length, 0);
+  await panel.run(panel.row("button.refresh_vehicle_data"), "press");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][2].entity_id, "button.vehicle");
 });
 
-test("service settings save only changed fields, retaining native concurrent changes",async()=>{
-  const {panel,calls}=fixture();
-  panel._hass.user.is_admin=true;
-  panel.current().entities.push({key:"sensor.local_dealer",entity_id:"sensor.dealer",name:"Dealer",control:false});
-  panel._hass.callWS=async(msg)=>{calls.push(msg);return {settings:{dealer_name:msg.updates?.dealer_name || "Old",dealer_city:"Updated elsewhere"}};};
+test("service settings save only changed fields, retaining native concurrent changes", async () => {
+  const { panel, calls } = fixture();
+  panel._hass.user.is_admin = true;
+  panel
+    .current()
+    .entities.push({
+      key: "sensor.local_dealer",
+      entity_id: "sensor.dealer",
+      name: "Dealer",
+      control: false,
+    });
+  panel._hass.callWS = async (msg) => {
+    calls.push(msg);
+    return {
+      settings: {
+        dealer_name: msg.updates?.dealer_name || "Old",
+        dealer_city: "Updated elsewhere",
+      },
+    };
+  };
   await panel.serviceDetails();
-  panel.serviceDraft.dealer_name="New";
+  panel.serviceDraft.dealer_name = "New";
   await panel.serviceDetails(true);
-  assert.deepEqual(Object.keys(calls[1].updates),["dealer_name"]);
-  assert.equal(panel.serviceDraft.dealer_city,"Updated elsewhere");
+  assert.deepEqual(Object.keys(calls[1].updates), ["dealer_name"]);
+  assert.equal(panel.serviceDraft.dealer_city, "Updated elsewhere");
 });
 
-test("climate alias fills only missing native direction",()=>{
-  const {panel}=fixture();
-  const climate={key:"climate.climatisation",entity_id:"climate.cabin",name:"Cabin",control:true};
-  const alias={key:"switch.climate_quick_control",entity_id:"switch.quick",name:"Climate power",control:true};
-  panel.current().entities.push(climate,alias);
-  panel._hass.states[climate.entity_id]={state:"off",attributes:{start_enabled:true,stop_enabled:false}};
-  panel._hass.states[alias.entity_id]={state:"off",attributes:{control_actions:{start:true,stop:true}}};
-  const choices=panel.climateActions(climate);
-  assert.equal(choices.length,2);
-  assert.equal(choices[0].row.entity_id,climate.entity_id);
-  assert.equal(choices[1].row.entity_id,alias.entity_id);
+test("climate alias fills only missing native direction", () => {
+  const { panel } = fixture();
+  const climate = {
+    key: "climate.climatisation",
+    entity_id: "climate.cabin",
+    name: "Cabin",
+    control: true,
+  };
+  const alias = {
+    key: "switch.climate_quick_control",
+    entity_id: "switch.quick",
+    name: "Climate power",
+    control: true,
+  };
+  panel.current().entities.push(climate, alias);
+  panel._hass.states[climate.entity_id] = {
+    state: "off",
+    attributes: { start_enabled: true, stop_enabled: false },
+  };
+  panel._hass.states[alias.entity_id] = {
+    state: "off",
+    attributes: { control_actions: { start: true, stop: true } },
+  };
+  const choices = panel.climateActions(climate);
+  assert.equal(choices.length, 2);
+  assert.equal(choices[0].row.entity_id, climate.entity_id);
+  assert.equal(choices[1].row.entity_id, alias.entity_id);
 });
-
 
 test("offline user switch cannot restore another user's private drafts", async () => {
-  const {panel}=fixture();
-  panel.drafts.set(target.entity_id,"95");
-  panel.tripPeriod={start_date:"2026-11-01"};
-  panel.hass={...panel._hass,connected:false};
-  panel.hass={...panel._hass,user:{id:"different",is_admin:false}};
-  assert.equal(panel.drafts.size,0);
-  assert.equal(Object.keys(panel.tripPeriod).length,0);
-  assert.equal(panel.vehicles.length,0);
+  const { panel } = fixture();
+  panel.drafts.set(target.entity_id, "95");
+  panel.tripPeriod = { start_date: "2026-11-01" };
+  panel.hass = { ...panel._hass, connected: false };
+  panel.hass = { ...panel._hass, user: { id: "different", is_admin: false } };
+  assert.equal(panel.drafts.size, 0);
+  assert.equal(Object.keys(panel.tripPeriod).length, 0);
+  assert.equal(panel.vehicles.length, 0);
 });
 
-test("archive pagination back to first page uses applied period not pending edits",async()=>{
-  const {panel,calls}=fixture();
-  panel.current().entities.push({key:"sensor.trip_history",entity_id:"sensor.archive",name:"Archive",control:false});
-  panel.archive={total:60,offset:25,start_date:"2026-11-01",end_date:"2026-12-01",trips:[]};
-  panel.tripPeriod={start_date:"2026-10-01"};
-  panel._hass.callWS=async msg=>{calls.push(msg);return {total:60,offset:msg.offset,start_date:msg.start_date,end_date:msg.end_date,trips:[]};};
-  await panel.trips(0,false,false,true);
-  assert.equal(calls[0].start_date,"2026-11-01");
-  assert.equal(calls[0].end_date,"2026-12-01");
+test("archive pagination back to first page uses applied period not pending edits", async () => {
+  const { panel, calls } = fixture();
+  panel
+    .current()
+    .entities.push({
+      key: "sensor.trip_history",
+      entity_id: "sensor.archive",
+      name: "Archive",
+      control: false,
+    });
+  panel.archive = {
+    total: 60,
+    offset: 25,
+    start_date: "2026-11-01",
+    end_date: "2026-12-01",
+    trips: [],
+  };
+  panel.tripPeriod = { start_date: "2026-10-01" };
+  panel._hass.callWS = async (msg) => {
+    calls.push(msg);
+    return {
+      total: 60,
+      offset: msg.offset,
+      start_date: msg.start_date,
+      end_date: msg.end_date,
+      trips: [],
+    };
+  };
+  await panel.trips(0, false, false, true);
+  assert.equal(calls[0].start_date, "2026-11-01");
+  assert.equal(calls[0].end_date, "2026-12-01");
 });
