@@ -203,11 +203,10 @@ class StatusEngine:
             result = "subscription_unavailable"
         else:
             result = "no_new_dataset" if self._data_act_attempt_at else "initializing"
-        created = [
-            row["portal_file_created"] for row in delivery_metadata
-        ]
+        created = [row["portal_file_created"] for row in delivery_metadata]
         empty_counts = [
-            row["newer_empty_portal_files"] for row in delivery_metadata
+            row["newer_empty_portal_files"]
+            for row in delivery_metadata
             if row["newer_empty_portal_files"] is not None
         ]
         return {

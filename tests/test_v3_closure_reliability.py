@@ -24,6 +24,24 @@ def test_server_recovery_is_bounded_and_honors_retry_after():
     assert limit.rate_limit_streak == 0
 
 
+def test_shorter_rate_limit_cannot_shorten_actual_restriction():
+    now = datetime(2026, 11, 12, tzinfo=UTC)
+    limit = RateLimit()
+    limit.observe(429, {"Retry-After": "3600"}, now)
+    deadline = now + timedelta(hours=1)
+    limit.observe(429, {"Retry-After": "30"}, now + timedelta(seconds=1))
+    assert limit.retry_at == deadline
+    checkpoint = limit.rate_limit_checkpoint()
+    restored = RateLimit()
+    restored.restore_rate_limit(checkpoint)
+    with pytest.raises(RuntimeError):
+        restored.authorize(now + timedelta(minutes=30))
+    restored.authorize(deadline)
+    assert restored.retry_at == deadline + timedelta(minutes=15)
+    restored.observe(429, {"Retry-After": "60"}, deadline)
+    assert restored.retry_at == deadline + timedelta(minutes=1)
+
+
 def test_actual_command_throttle_does_not_allow_replay_before_deadline():
     now = datetime(2026, 11, 12, tzinfo=UTC)
     quota = NativeQuota()
