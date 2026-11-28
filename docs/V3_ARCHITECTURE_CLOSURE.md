@@ -18,7 +18,7 @@ Preserve proven behavior as a first-class regression requirement. Each change mu
 | Extendability   | Add reviewed variants through existing catalog and contracts; no parallel resolver or UI. |
 | User experience | Ordinary use needs no Workbench, duplicate integration, API knowledge or entity rename.   |
 
-Use the existing PR review, not an additional workflow or a second governance catalog. Show before/after runtime impact, user-visible outcome and remaining live acceptance. Provider problems must be actionable without exposing credentials or making another channel unavailable. The Workbench remains optional and administrator-only.
+Use the existing PR review, not an additional workflow or a second governance catalog. Show before/after runtime impact, user-visible outcome and remaining live acceptance. Provider problems must be actionable without exposing credentials or making another channel unavailable. The Workbench remains optional and administrator-only. The Audi Connect Vehicle Dashboard is a separate normal-user presentation of existing HA entities, native services, configuration and scoped archive. It must never require Workbench opt-in or weaken its server-side permissions.
 
 ### Authoritative responsibilities
 
@@ -33,6 +33,7 @@ Use the existing PR review, not an additional workflow or a second governance ca
 | Profiles        | Bindings and persistent evidence                                               |
 | HA              | Stable native entities, services and registry lifecycle                        |
 | Workbench       | Optional administrator analysis, configuration and test UX                     |
+| Vehicle Dashboard | Permission-scoped HA user presentation; native entities and configuration, no independent state or control policy |
 | Diagnostics     | Read-only reporting and redaction                                              |
 | Engine          | Composition and lifecycle orchestration                                        |
 
