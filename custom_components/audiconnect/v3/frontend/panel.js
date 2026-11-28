@@ -2049,7 +2049,7 @@ class AudiConnectV3Panel extends HTMLElement {
         .summary{font-size:var(--ha-font-size-m,14px);margin-top:12px}
         .error{padding:12px;border:1px solid #d97706;border-radius:9px;margin:14px 0}
         .warn{border-left:3px solid #d97706;padding:12px;background:var(--secondary-background-color,#f8fafc)}
-        .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+        .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}.top .actions{margin:0;align-items:center}.top a{color:inherit;text-decoration:none;border:1px solid var(--divider-color);border-radius:10px;padding:9px 13px}
         pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--secondary-background-color,#f8fafc);
           padding:14px;border-radius:9px;font-size:var(--ha-font-size-m,14px);max-height:340px;overflow:auto}
         .foot{font-size:var(--ha-font-size-m,14px);margin-top:25px}
@@ -2101,7 +2101,7 @@ class AudiConnectV3Panel extends HTMLElement {
           <div><div class="eyebrow">Audi Connect · V3</div>
             <h1>Audi Engineering Dashboard</h1>
             <p>Explore your Audi, validate functions and manage API mappings.</p></div>
-          <button data-action="refresh" ${this.loading ? "disabled" : ""}>↻ Refresh</button>
+          <div class="actions"><a href="/audiconnect-vehicles">Vehicle management</a><button data-action="refresh" ${this.loading ? "disabled" : ""}>↻ Refresh</button></div>
         </div>
         <div class="toolbar">
           <div class="tool"><label>Integration</label>

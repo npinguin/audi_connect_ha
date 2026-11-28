@@ -27,70 +27,48 @@ const TAB_LABEL = {
   "Service & Health": "Service",
   "Vehicle & Documents": "Vehicle",
 };
-const PRIMARY = {
-  Overview: [
-    "sensor.state_of_charge",
-    "sensor.tank_level",
-    "sensor.range",
-    "sensor.charging_state",
-    "sensor.climatisation_state",
-    "sensor.door_status",
-    "sensor.window_status",
-    "sensor.parked_in",
-    "sensor.service_overview",
-  ],
-  Charging: [
-    "sensor.state_of_charge",
-    "sensor.charging_state",
-    "sensor.charging_power",
-    "sensor.charging_complete_time",
-    "sensor.remaining_charging_time",
-    "binary_sensor.plug_state",
-    "sensor.active_charging_profile_name",
-  ],
+// Presentation groups describe user journeys, not runtime data ownership.
+const JOURNEY_GROUPS = {
   Climate: [
-    "climate.climatisation",
-    "sensor.climatisation_state",
-    "sensor.outdoor_temperature",
-    "sensor.next_climatisation_timer_local",
-    "sensor.remaining_climatisation_time",
+    ["Cabin climate", [
+      "climate.climatisation",
+      "sensor.climatisation_state",
+      "sensor.outdoor_temperature",
+      "sensor.next_climatisation_timer_local",
+      "sensor.remaining_climatisation_time",
+    ]],
   ],
-  "Access & Security": [
-    "lock.lock",
-    "sensor.door_status",
-    "sensor.window_status",
-    "binary_sensor.any_door_open",
-    "binary_sensor.any_door_unlocked",
-    "binary_sensor.any_window_open",
-  ],
+  "Access & Security": [["Central locking", ["lock.lock"]]],
   Location: [
-    "sensor.parked_in",
-    "sensor.parking_address",
-    "sensor.park_time",
-    "sensor.position_last_updated",
-    "device_tracker.position",
+    ["Last reported parking position", [
+      "sensor.parked_in",
+      "sensor.parking_address",
+      "sensor.park_time",
+      "sensor.position_last_updated",
+      "device_tracker.position",
+    ]],
   ],
   "Trips & Consumption": [
-    "sensor.last_trip_distance",
-    "sensor.last_trip_duration",
-    "sensor.last_trip_average_fuel_consumption",
-    "sensor.last_trip_average_electric_consumption",
-    "sensor.last_trip_fuel_consumption",
-    "sensor.last_trip_electric_consumption",
+    ["Last trip", [
+      "sensor.last_trip_distance",
+      "sensor.last_trip_duration",
+      "sensor.last_trip_average_fuel_consumption",
+      "sensor.last_trip_average_electric_consumption",
+      "sensor.last_trip_fuel_consumption",
+      "sensor.last_trip_electric_consumption",
+    ]],
+    ["Short-term statistics", /^sensor\.shortterm_trip_/],
+    ["Long-term statistics", /^sensor\.longterm_trip_/],
   ],
   "Service & Health": [
-    "sensor.service_overview",
-    "sensor.service_inspection_time",
-    "sensor.service_inspection_distance",
-    "sensor.oil_change_time",
-    "sensor.oil_change_distance",
-    "sensor.local_dealer",
+    ["Maintenance", ["sensor.service_overview", "sensor.mileage"]],
+    ["Inspection", ["sensor.service_inspection_time", "sensor.service_inspection_distance"]],
+    ["Oil change", ["sensor.oil_change_time", "sensor.oil_change_distance"]],
+    ["Service contact", ["sensor.local_dealer"]],
   ],
   "Vehicle & Documents": [
-    "sensor.model",
-    "sensor.car_type",
-    "sensor.primary_engine_type",
-    "sensor.secondary_engine_type",
+    ["Vehicle identity", ["sensor.model", "sensor.car_type", "sensor.mileage"]],
+    ["Powertrain", ["sensor.primary_engine_type", "sensor.secondary_engine_type"]],
   ],
 };
 const OVERVIEW = [
@@ -895,10 +873,13 @@ class AudiVehiclePanel extends HTMLElement {
   domainRow(row, controls = false) {
     const state = this.state(row);
     const evidence = this.observationLabel(state);
-    const actions = actionsFor(row, state);
+    const actions = controls ? actionsFor(row, state) : [];
     const value = row.key.startsWith("button.")
       ? this.tr(actions.length ? "Available" : "Unavailable")
-      : this.display(state);
+      : ["sensor.door_status", "sensor.window_status"].includes(row.key) &&
+          state?.state === "stale"
+        ? this.tr("Current state unknown")
+        : this.display(state);
     const detail =
       evidence && evidence !== value
         ? "<small>" + esc(evidence) + "</small>"
@@ -937,7 +918,7 @@ class AudiVehiclePanel extends HTMLElement {
         localService +
         '</span><ha-icon icon="mdi:chevron-right"></ha-icon></button>'
       );
-    const edit = this.editor(row, state);
+    const edit = writable ? this.editor(row, state) : "";
     const buttons = actions
       .map((action) => this.actionHTML(row, action))
       .join("");
@@ -969,6 +950,18 @@ class AudiVehiclePanel extends HTMLElement {
           rows.map((row) => this.domainRow(row, controls)).join("") +
           "</section>"
       : "";
+  }
+  journeyGroups(rows, used) {
+    return (JOURNEY_GROUPS[this.tab] || [])
+      .map(([label, selection]) => {
+        const remaining = rows.filter((row) => !used.has(row.entity_id));
+        const members = Array.isArray(selection)
+          ? this.ordered(remaining, selection)
+          : remaining.filter((row) => selection.test(row.key));
+        for (const row of members) used.add(row.entity_id);
+        return this.domainRows(label, members, true);
+      })
+      .join("");
   }
   reading(key) {
     const row = this.row(key);
@@ -1272,31 +1265,12 @@ class AudiVehiclePanel extends HTMLElement {
           "</h2>" +
           primary.map((row) => this.domainRow(row)).join("") +
           (details.length
-            ? "<details><summary>" +
+            ? '<details data-disclosure="' +
+              esc(label) +
+              '"><summary>' +
               esc(this.tr("Details")) +
               "</summary>" +
-              details
-                .map((row) => {
-                  const s = this.state(row);
-                  const evidence = this.observationLabel(s);
-                  return (
-                    '<button class="status-row" data-entity="' +
-                    esc(row.entity_id) +
-                    '" data-details><span>' +
-                    esc(this.entityLabel(row)) +
-                    '</span><span class="status-value">' +
-                    esc(
-                      ["sensor.door_status", "sensor.window_status"].includes(
-                        row.key,
-                      ) && s?.state === "stale"
-                        ? this.tr("Current state unknown")
-                        : this.display(s),
-                    ) +
-                    (evidence ? "<small>" + esc(evidence) + "</small>" : "") +
-                    '</span><ha-icon icon="mdi:chevron-right"></ha-icon></button>'
-                  );
-                })
-                .join("") +
+              details.map((row) => this.domainRow(row)).join("") +
               "</details>"
             : "") +
           "</section>"
@@ -1820,7 +1794,7 @@ class AudiVehiclePanel extends HTMLElement {
         this.observationLabel({ state: "reported", attributes: envelope }) ||
           this.tr("Capture time unknown"),
       ) +
-      "</p><details><summary>" +
+      '</p><details data-disclosure="connected-services"><summary>' +
       esc(this.tr("Details")) +
       " · " +
       list.length +
@@ -2072,11 +2046,19 @@ class AudiVehiclePanel extends HTMLElement {
       })
       .join("");
   }
-  locationHTML() {
+  locationHTML(rows = [], used = new Set()) {
     const row = this.row("device_tracker.position");
     if (!row) return "";
     const state = this.state(row);
     const coordinates = state?.attributes;
+    const fields = this.ordered(rows, [
+      "sensor.parked_in",
+      "sensor.parking_address",
+      "sensor.park_time",
+      "sensor.position_last_updated",
+    ]);
+    for (const field of fields) used.add(field.entity_id);
+    used.add(row.entity_id);
     const valid =
       available(state) &&
       typeof coordinates?.latitude === "number" &&
@@ -2094,6 +2076,7 @@ class AudiVehiclePanel extends HTMLElement {
       " " +
       esc(this.observationLabel(state)) +
       "</p>" +
+      fields.map((field) => this.domainRow(field)).join("") +
       (valid
         ? '<div id="parking-map"></div><button data-entity="' +
           esc(row.entity_id) +
@@ -2471,7 +2454,6 @@ class AudiVehiclePanel extends HTMLElement {
         ('<nav aria-label="' + esc(this.tr("Vehicle functions")) + '">') +
         nav +
         "</nav>";
-      const primary = this.ordered(rows, PRIMARY[this.tab] || []);
       const used = new Set();
       if (this.tab === "Overview") {
         body +=
@@ -2533,48 +2515,15 @@ class AudiVehiclePanel extends HTMLElement {
         }
         const access =
           this.tab === "Access & Security" ? this.accessStatus(rows) : null;
-        const specialized = new Set(
-          this.tab === "Location"
-            ? ["device_tracker.position"]
-            : this.tab === "Service & Health" && this.dealerHTML()
-              ? ["sensor.local_dealer"]
-              : [],
-        );
-        for (const row of rows)
-          if (specialized.has(row.key)) used.add(row.entity_id);
-        const featured = primary.filter(
-          (row) =>
-            this.tab !== "Charging" &&
-            !used.has(row.entity_id) &&
-            !access?.used.has(row.entity_id) &&
-            !specialized.has(row.key),
-        );
-        body += this.domainRows(
-          this.tab === "Trips & Consumption"
-            ? "Last trip"
-            : this.tab === "Service & Health"
-              ? "Maintenance"
-              : "Current status",
-          featured,
-          true,
-        );
-        for (const row of featured) used.add(row.entity_id);
-        if (access) {
-          body += access.html;
-          for (const id of access.used) used.add(id);
+        if (access) for (const id of access.used) used.add(id);
+        if (this.tab === "Location" && this.row("device_tracker.position"))
+          body += this.locationHTML(rows, used);
+        if (this.tab === "Service & Health" && this.dealerHTML()) {
+          const dealer = this.row("sensor.local_dealer");
+          if (dealer) used.add(dealer.entity_id);
         }
-        if (this.tab === "Trips & Consumption") {
-          for (const [prefix, label] of [
-            ["shortterm_", "Short-term statistics"],
-            ["longterm_", "Long-term statistics"],
-          ]) {
-            const statistics = rows.filter((row) =>
-              row.key.startsWith("sensor." + prefix + "trip_"),
-            );
-            body += this.domainRows(label, statistics);
-            for (const row of statistics) used.add(row.entity_id);
-          }
-        }
+        body += this.journeyGroups(rows, used);
+        if (access) body += access.html;
         const controls = rows.filter(
           (row) =>
             !used.has(row.entity_id) &&
@@ -2594,16 +2543,16 @@ class AudiVehiclePanel extends HTMLElement {
         for (const row of controls) used.add(row.entity_id);
       }
       if (this.tab === "Trips & Consumption") body += this.archiveHTML();
-      if (this.tab === "Location") body += this.locationHTML();
       if (this.tab === "Charging" || this.tab === "Climate")
         body += this.timersHTML();
       if (this.tab === "Service & Health")
         body += this.healthHTML() + this.dealerHTML() + this.serviceHTML();
       if (this.tab === "Vehicle & Documents") body += this.ownershipHTML();
       const remaining = rows.filter((row) => !used.has(row.entity_id));
+      let additional = "";
       if (remaining.length) {
         const expanded = this.expanded.has(this.tab);
-        body +=
+        additional =
           '<section><button class="disclosure" data-expand aria-expanded="' +
           expanded +
           '">' +
@@ -2710,6 +2659,7 @@ class AudiVehiclePanel extends HTMLElement {
               "</p>") +
           "</section>";
       }
+      body += additional;
     } else
       body =
         "<section><h2>" +
@@ -2768,7 +2718,18 @@ class AudiVehiclePanel extends HTMLElement {
           ? null
           : [active.selectionStart, active.selectionEnd];
       const navScroll = root.querySelector?.("nav")?.scrollLeft || 0;
+      const context = this.current() ? this.selected + ":" + this.tab : "";
+      const disclosures = new Map(
+        this._disclosureContext === context
+          ? [...(root.querySelectorAll?.("details[data-disclosure]") || [])]
+              .map((detail) => [detail.dataset.disclosure, detail.open])
+          : [],
+      );
+      this._disclosureContext = context;
       root.innerHTML = html;
+      for (const detail of root.querySelectorAll?.("details[data-disclosure]") || [])
+        if (disclosures.has(detail.dataset.disclosure))
+          detail.open = disclosures.get(detail.dataset.disclosure);
       this._renderedHTML = html;
       const nav = root.querySelector?.("nav");
       if (nav) nav.scrollLeft = navScroll;

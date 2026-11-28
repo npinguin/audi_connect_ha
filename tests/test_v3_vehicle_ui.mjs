@@ -921,3 +921,22 @@ test("historical request is not presented as a currently awaiting operation", ()
   assert.doesNotMatch(html, /awaiting vehicle/);
   assert.equal((html.match(/data-save/g) || []).length, 1);
 });
+
+
+test("journey groups place inspection and oil change in their own maintenance context", () => {
+  const { panel, calls } = fixture();
+  for (const [key, id, name] of [
+    ["sensor.service_inspection_time", "sensor.inspection", "Inspection time"],
+    ["sensor.oil_change_distance", "sensor.oil", "Oil distance"],
+  ]) {
+    panel.current().entities.push({ key, entity_id: id, name, control: false });
+    panel._hass.states[id] = { state: "227", attributes: {} };
+  }
+  panel.tab = "Service & Health";
+  panel.render();
+  const html = panel.shadowRoot.innerHTML;
+  assert.match(html, /<h2>Inspection<\/h2>/);
+  assert.match(html, /<h2>Oil change<\/h2>/);
+  assert.equal((html.match(/data-entity="sensor.inspection"/g) || []).length, 1);
+  assert.equal(calls.length, 0);
+});
