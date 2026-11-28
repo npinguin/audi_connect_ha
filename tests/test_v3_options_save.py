@@ -626,9 +626,13 @@ async def test_myaudi_options_validate_before_save_and_disconnect_independently(
     }
     flow._test_entry = SimpleNamespace(data={}, options=options)
     flow.hass = SimpleNamespace(
-        config_entries=SimpleNamespace(async_get_known_entry=lambda _id: flow._test_entry)
+        config_entries=SimpleNamespace(
+            async_get_known_entry=lambda _id: flow._test_entry
+        )
     )
-    flow._validate_myaudi_credentials = AsyncMock(side_effect=MyAudiUnavailable("rejected"))
+    flow._validate_myaudi_credentials = AsyncMock(
+        side_effect=MyAudiUnavailable("rejected")
+    )
     assert (await flow.async_step_myaudi())["step_id"] == "myaudi"
     result = await flow.async_step_myaudi_credentials(
         {"email": "new@example.invalid", "password": "synthetic-new"}

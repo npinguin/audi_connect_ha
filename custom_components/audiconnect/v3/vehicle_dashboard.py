@@ -312,7 +312,9 @@ async def ws_myaudi(hass, connection, msg):
     try:
         user = connection.user
         entity_id = msg["entity_id"]
-        if not user.is_admin or not user.permissions.check_entity(entity_id, POLICY_READ):
+        if not user.is_admin or not user.permissions.check_entity(
+            entity_id, POLICY_READ
+        ):
             raise PermissionError
         scoped = _scoped_vehicle(hass, er.async_get(hass).async_get(entity_id))
         if scoped is None:

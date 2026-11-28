@@ -20,11 +20,16 @@ def row(vin=VIN, nested=VIN):
 
 
 def test_login_host_allowlist():
-    assert login_destination("https://www.audi.be/userinfo-emea/v2/login").hostname == "www.audi.be"
-    for url in ("http://www.audi.be/userinfo-emea/v2/login",
-                "https://evil.example/userinfo-emea/v2/login",
-                "https://www.audi.be/other",
-                "https://www.audi.de/userinfo-emea/v2/login"):
+    assert (
+        login_destination("https://www.audi.be/userinfo-emea/v2/login").hostname
+        == "www.audi.be"
+    )
+    for url in (
+        "http://www.audi.be/userinfo-emea/v2/login",
+        "https://evil.example/userinfo-emea/v2/login",
+        "https://www.audi.be/other",
+        "https://www.audi.de/userinfo-emea/v2/login",
+    ):
         with pytest.raises(MyAudiUnavailable):
             login_destination(url)
 
@@ -79,7 +84,12 @@ async def test_dossier_uses_only_observed_selected_vin_routes():
     assert portal._read.await_count == 4
     for call in portal._read.await_args_list:
         assert VIN in call.args[0]
-        assert call.args[1] in ("fa-service-record-api", "retailservices", "cwat-oil-norm", "cwat-vcf")
+        assert call.args[1] in (
+            "fa-service-record-api",
+            "retailservices",
+            "cwat-oil-norm",
+            "cwat-vcf",
+        )
 
 
 @pytest.mark.asyncio
@@ -118,21 +128,76 @@ async def test_portal_normal_login_uses_provider_forms_and_csrf():
         "csrf_token: 'synthetic-csrf'"
     )
     scripted = [
-        ("GET", "/userinfo-emea/v2/login", Response(302, location="/userinfo-emea/v2/login/myaudi")),
-        ("GET", "/userinfo-emea/v2/login/myaudi", Response(302, location="https://identity.vwgroup.io/oidc/v1/authorize")),
-        ("GET", "/oidc/v1/authorize", Response(302, location="/signin-service/v1/signin/synthetic")),
+        (
+            "GET",
+            "/userinfo-emea/v2/login",
+            Response(302, location="/userinfo-emea/v2/login/myaudi"),
+        ),
+        (
+            "GET",
+            "/userinfo-emea/v2/login/myaudi",
+            Response(302, location="https://identity.vwgroup.io/oidc/v1/authorize"),
+        ),
+        (
+            "GET",
+            "/oidc/v1/authorize",
+            Response(302, location="/signin-service/v1/signin/synthetic"),
+        ),
         ("GET", "/signin-service/v1/signin/synthetic", Response(200, form)),
-        ("POST", "/signin-service/v1/synthetic/login/identifier", Response(303, location="/signin-service/v1/synthetic/login/authenticate")),
-        ("GET", "/signin-service/v1/synthetic/login/authenticate", Response(200, password_form)),
-        ("POST", "/signin-service/v1/synthetic/login/authenticate", Response(302, location="https://www.audi.de/userinfo-emea/v2/hop/login/myaudi")),
-        ("GET", "/userinfo-emea/v2/hop/login/myaudi", Response(302, location="https://www.audi.be/userinfo-emea/v2/login/oauth2/code/myaudi")),
-        ("GET", "/userinfo-emea/v2/login/oauth2/code/myaudi", Response(302, location="/userinfo-emea/v2/myaudi/proxy/")),
-        ("GET", "/userinfo-emea/v2/myaudi/proxy/", Response(302, location="https://identity.vwgroup.io/oidc/v1/authorize")),
-        ("GET", "/oidc/v1/authorize", Response(302, location="https://www.audi.de/userinfo-emea/v2/legacy-sso/callback")),
-        ("GET", "/userinfo-emea/v2/legacy-sso/callback", Response(302, location="https://www.audi.be/nl/myaudi/overview/")),
+        (
+            "POST",
+            "/signin-service/v1/synthetic/login/identifier",
+            Response(303, location="/signin-service/v1/synthetic/login/authenticate"),
+        ),
+        (
+            "GET",
+            "/signin-service/v1/synthetic/login/authenticate",
+            Response(200, password_form),
+        ),
+        (
+            "POST",
+            "/signin-service/v1/synthetic/login/authenticate",
+            Response(
+                302, location="https://www.audi.de/userinfo-emea/v2/hop/login/myaudi"
+            ),
+        ),
+        (
+            "GET",
+            "/userinfo-emea/v2/hop/login/myaudi",
+            Response(
+                302,
+                location="https://www.audi.be/userinfo-emea/v2/login/oauth2/code/myaudi",
+            ),
+        ),
+        (
+            "GET",
+            "/userinfo-emea/v2/login/oauth2/code/myaudi",
+            Response(302, location="/userinfo-emea/v2/myaudi/proxy/"),
+        ),
+        (
+            "GET",
+            "/userinfo-emea/v2/myaudi/proxy/",
+            Response(302, location="https://identity.vwgroup.io/oidc/v1/authorize"),
+        ),
+        (
+            "GET",
+            "/oidc/v1/authorize",
+            Response(
+                302, location="https://www.audi.de/userinfo-emea/v2/legacy-sso/callback"
+            ),
+        ),
+        (
+            "GET",
+            "/userinfo-emea/v2/legacy-sso/callback",
+            Response(302, location="https://www.audi.be/nl/myaudi/overview/"),
+        ),
         ("GET", "/nl/myaudi/overview/", Response(200)),
         ("GET", "/userinfo-emea/v2/myaudi/authenticated", Response(200)),
-        ("POST", "/userinfo-emea/v2/myaudi/proxy/vgql/v1/graphql", Response(200, json.dumps({"data": {"userVehicles": [row()]}}))),
+        (
+            "POST",
+            "/userinfo-emea/v2/myaudi/proxy/vgql/v1/graphql",
+            Response(200, json.dumps({"data": {"userVehicles": [row()]}})),
+        ),
     ]
     calls = []
 
@@ -145,7 +210,9 @@ async def test_portal_normal_login_uses_provider_forms_and_csrf():
 
     jar = SimpleNamespace(
         clear=Mock(),
-        filter_cookies=lambda url: {"csrf_token": SimpleNamespace(value="synthetic-session-csrf")},
+        filter_cookies=lambda url: {
+            "csrf_token": SimpleNamespace(value="synthetic-session-csrf")
+        },
     )
     session = SimpleNamespace(
         cookie_jar=jar, request=request, get=lambda url, **kw: request("GET", url, **kw)
@@ -154,7 +221,9 @@ async def test_portal_normal_login_uses_provider_forms_and_csrf():
     await portal.connect([VIN])
     assert portal.connected and not scripted
     jar.clear.assert_called_once()
-    password_posts = [call for call in calls if (call[3].get("data") or {}).get("password")]
+    password_posts = [
+        call for call in calls if (call[3].get("data") or {}).get("password")
+    ]
     assert len(password_posts) == 1
     assert password_posts[0][1] == "identity.vwgroup.io"
     assert calls[-2][3]["headers"]["x-csrf-token"] == "synthetic-session-csrf"
