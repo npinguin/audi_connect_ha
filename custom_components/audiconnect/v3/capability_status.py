@@ -344,7 +344,8 @@ def build_status_report(
                         "v3.attribute."
                         if attr.get("source") == "v3_schema_reference"
                         else "v2.attribute."
-                    ) + attr["id"]
+                    )
+                    + attr["id"]
                 ),
                 "method": "GET" if known else "-",
                 "path": mapped_path,

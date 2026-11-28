@@ -1033,7 +1033,10 @@ def test_api_broadening_read_only_charging_metrics_keep_units_and_capture():
 
 
 def test_app_schema_fields_are_passive_typed_and_keep_own_capture():
-    from custom_components.audiconnect.v3.historical_catalog import ATTRIBUTES, INVENTORY
+    from custom_components.audiconnect.v3.historical_catalog import (
+        ATTRIBUTES,
+        INVENTORY,
+    )
     from custom_components.audiconnect.v3.product_contract import projection_descriptor
 
     vehicle, profile, now = car(), Profile(), datetime.now(UTC)
