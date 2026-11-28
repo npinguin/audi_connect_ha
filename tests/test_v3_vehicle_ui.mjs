@@ -699,3 +699,44 @@ test("offline scope immediately hides state and rejects command and restores onl
   assert.ok(panel.current());
   assert.equal(calls.length,1);
 });
+
+
+test("refresh actions are distinct from view refresh and remain native", async()=>{
+  const {panel,calls}=fixture();
+  for(const [key,id] of [["button.v3_refresh_cloud","button.cloud"],["button.refresh_vehicle_data","button.vehicle"],["button.wake_vehicle_modern","button.wake"]]){
+    panel.current().entities.push({key,entity_id:id,name:key,control:true});
+    panel._hass.states[id]={state:"unknown",attributes:{}};
+  }
+  panel.render();
+  assert.match(panel.shadowRoot.innerHTML,/Refreshing this view does not contact Audi/);
+  for (const key of ["button.cloud","button.vehicle","button.wake"]) assert.ok(panel.shadowRoot.innerHTML.includes('data-entity="'+key+'"'));
+  assert.equal(calls.length,0);
+  await panel.run(panel.row("button.refresh_vehicle_data"),"press");
+  assert.equal(calls.length,1);
+  assert.equal(calls[0][2].entity_id,"button.vehicle");
+});
+
+test("service settings save only changed fields, retaining native concurrent changes",async()=>{
+  const {panel,calls}=fixture();
+  panel._hass.user.is_admin=true;
+  panel.current().entities.push({key:"sensor.local_dealer",entity_id:"sensor.dealer",name:"Dealer",control:false});
+  panel._hass.callWS=async(msg)=>{calls.push(msg);return {settings:{dealer_name:msg.updates?.dealer_name || "Old",dealer_city:"Updated elsewhere"}};};
+  await panel.serviceDetails();
+  panel.serviceDraft.dealer_name="New";
+  await panel.serviceDetails(true);
+  assert.deepEqual(Object.keys(calls[1].updates),["dealer_name"]);
+  assert.equal(panel.serviceDraft.dealer_city,"Updated elsewhere");
+});
+
+test("climate alias fills only missing native direction",()=>{
+  const {panel}=fixture();
+  const climate={key:"climate.climatisation",entity_id:"climate.cabin",name:"Cabin",control:true};
+  const alias={key:"switch.climate_quick_control",entity_id:"switch.quick",name:"Climate power",control:true};
+  panel.current().entities.push(climate,alias);
+  panel._hass.states[climate.entity_id]={state:"off",attributes:{start_enabled:true,stop_enabled:false}};
+  panel._hass.states[alias.entity_id]={state:"off",attributes:{control_actions:{start:true,stop:true}}};
+  const choices=panel.climateActions(climate);
+  assert.equal(choices.length,2);
+  assert.equal(choices[0].row.entity_id,climate.entity_id);
+  assert.equal(choices[1].row.entity_id,alias.entity_id);
+});

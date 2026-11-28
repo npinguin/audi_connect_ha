@@ -246,6 +246,7 @@ class AudiVehiclePanel extends HTMLElement {
     this.archiveLoading = false;
     this.expanded = new Set();
     this.serviceDraft = null;
+    this.serviceOriginal = null;
     this.serviceBusy = false;
     this.mapCard = null;
     this.mapKey = "";
@@ -283,6 +284,7 @@ class AudiVehiclePanel extends HTMLElement {
     this.tripPeriod = {};
     this.expanded.clear();
     this.serviceDraft = null;
+    this.serviceOriginal = null;
     this.mapCard = null;
     this.mapKey = "";
     this.message = "";
@@ -475,7 +477,7 @@ class AudiVehiclePanel extends HTMLElement {
           (row) => row.key === "sensor.local_dealer",
         );
         if (!dealer || !same(dealer.entity_id) || !this._hass?.user?.is_admin)
-          this.serviceDraft = null;
+          this.serviceDraft = this.serviceOriginal = null;
         this.mapCard = null;
         this.mapKey = "";
       }
@@ -639,12 +641,12 @@ class AudiVehiclePanel extends HTMLElement {
       return typeof value === "number" && Number.isFinite(value) ? String(value) : "";
     }).join(","))].join("\r\n");
   }
-  async trips(offset = 0, exportAll = false, csv = false) {
+  async trips(offset = 0, exportAll = false, csv = false, paginate = false) {
     const row = this.row("sensor.trip_history");
     if (!row || this.loading || this.archiveLoading) return;
     const selected = this.scopeVersion;
     // Pagination always belongs to the applied period, not unsaved date edits.
-    const period = offset > 0 && this.archive ? this.archive : this.tripPeriod;
+    const period = (paginate || exportAll) && this.archive ? this.archive : this.tripPeriod;
     const start = period.start_date || "";
     const end = period.end_date || "";
     if (start && end && start >= end) {
@@ -722,7 +724,7 @@ class AudiVehiclePanel extends HTMLElement {
       return;
     }
     if (data.serviceCancel !== undefined) {
-      this.serviceDraft = null;
+      this.serviceDraft = this.serviceOriginal = null;
       this.render();
       return;
     }
@@ -731,7 +733,7 @@ class AudiVehiclePanel extends HTMLElement {
       return;
     }
     if (data.trips !== undefined) {
-      void this.trips(Number(data.trips));
+      void this.trips(Number(data.trips), false, false, data.page !== undefined);
       return;
     }
     if (data.tripClear !== undefined) {
@@ -945,6 +947,24 @@ class AudiVehiclePanel extends HTMLElement {
           content +
           "</div></section>"
       : "";
+  }
+  refreshPanel() {
+    const rows = ["button.v3_refresh_cloud","button.refresh_vehicle_data","button.wake_vehicle_modern"]
+      .map(key=>this.row(key)).filter(Boolean);
+    if (!rows.length) return "";
+    const descriptions = {
+      "button.v3_refresh_cloud":"Refresh account data without waking the vehicle.",
+      "button.refresh_vehicle_data":"Request newer vehicle data, if supported.",
+      "button.wake_vehicle_modern":"Wake the vehicle only when needed.",
+    };
+    return '<section class="status-card"><h2>' + esc(this.tr("Update vehicle data")) + '</h2><p class="muted">' +
+      esc(this.tr("Refreshing this view does not contact Audi.")) + '</p>' +
+      rows.map(row=>{
+        const actions=actionsFor(row,this.state(row));
+        return '<div class="status-row"><span>' + esc(this.tr(descriptions[row.key])) + '</span><span class="status-value">' +
+          (actions.length ? this.actionHTML(row,actions[0]) : esc(this.tr("Unavailable"))) +
+          this.commandFeedback([row]) + '</span></div>';
+      }).join("") + '</section>';
   }
   statusRows() {
     const entries = [
@@ -1254,10 +1274,11 @@ class AudiVehiclePanel extends HTMLElement {
       const result = await this._hass.callWS({
         type: "audiconnect/vehicle/service_details",
         entity_id: row.entity_id,
-        ...(save ? { updates: { ...this.serviceDraft } } : {}),
+        ...(save ? { updates: Object.fromEntries(Object.entries(this.serviceDraft).filter(([key,value])=>value !== (this.serviceOriginal?.[key] || ""))) } : {}),
       });
       if (this.scopeVersion !== selected) return;
       this.serviceDraft = { ...result.settings };
+      this.serviceOriginal = { ...result.settings };
       if (save) this.message = "Service details saved in Home Assistant.";
     } catch {
       if (this.scopeVersion === selected)
@@ -1366,6 +1387,17 @@ class AudiVehiclePanel extends HTMLElement {
       "</section>"
     );
   }
+  climateActions(row) {
+    const alias = this.row("switch.climate_quick_control");
+    const rows = [row,alias].filter(Boolean);
+    return ["turn_on","turn_off"].flatMap(service=>{
+      for (const candidate of rows) {
+        const action=actionsFor(candidate,this.state(candidate)).find(a=>a.service===service);
+        if (action) return [{row:candidate,action}];
+      }
+      return [];
+    });
+  }
   climatePanel(row) {
     const state = this.state(row);
     const a = state?.attributes || {};
@@ -1388,7 +1420,7 @@ class AudiVehiclePanel extends HTMLElement {
     const source = a.state_is_optimistic
       ? "Requested · awaiting vehicle"
       : this.observationLabel(state);
-    const actions = actionsFor(row, state);
+    const actions = this.climateActions(row);
     const id = esc(row.entity_id);
     const dial =
       temp !== null &&
@@ -1426,10 +1458,10 @@ class AudiVehiclePanel extends HTMLElement {
       (source ? " · " + esc(this.tr(source)) : "") +
       "</p>" +
       '<div class="actions">' +
-      actions.map((action) => this.actionHTML(row, action)).join("") +
+      actions.map(({row,action}) => this.actionHTML(row, action)).join("") +
       "</div>" +
       this.editor(row, state) +
-      this.commandFeedback([row]) +
+      this.commandFeedback([row,this.row("switch.climate_quick_control")].filter(Boolean)) +
       '<button data-entity="' +
       id +
       ('" data-details>' +
@@ -1939,6 +1971,7 @@ class AudiVehiclePanel extends HTMLElement {
         "</p>" +
         (data.start_date || data.end_date ? '<p class="muted">' + esc(this.tr("Applied period (UTC)")) + ': ' + esc(data.start_date || "—") + " / " + esc(data.end_date || "—") + '</p>' : "") +
         this.archiveTotals(data) +
+        '<p class="muted">' + esc(this.tr("Recent trips on this page")) + '</p>' +
         this.tripChart(data.trips || []) +
         ('<div class="table"><table><thead><tr><th>' +
           esc(this.tr("Date")) +
@@ -1971,12 +2004,12 @@ class AudiVehiclePanel extends HTMLElement {
       html +=
         '</tbody></table></div><div class="actions">' +
         (data.offset > 0
-          ? '<button data-trips="' +
+          ? '<button data-page data-trips="' +
             Math.max(0, data.offset - 25) +
             ('">' + esc(this.tr("Previous")) + "</button>")
           : "") +
         (data.offset + 25 < data.total
-          ? '<button data-trips="' +
+          ? '<button data-page data-trips="' +
             (data.offset + 25) +
             ('">' + esc(this.tr("Next")) + "</button>")
           : "") +
@@ -2101,7 +2134,7 @@ class AudiVehiclePanel extends HTMLElement {
       const primary = this.ordered(rows, PRIMARY[this.tab] || []);
       const used = new Set(primary.map((row) => row.entity_id));
       if (this.tab === "Overview") {
-        body += this.energyCards() + this.homeActions() + this.statusRows();
+        body += this.energyCards() + this.homeActions() + this.statusRows() + this.refreshPanel();
         used.clear();
         for (const row of rows)
           if (
@@ -2119,6 +2152,9 @@ class AudiVehiclePanel extends HTMLElement {
               "sensor.vehicle_data_freshness",
               "sensor.vehicle_data_age",
               "binary_sensor.integration_problem",
+              "button.v3_refresh_cloud",
+              "button.refresh_vehicle_data",
+              "button.wake_vehicle_modern",
             ].includes(row.key)
           )
             used.add(row.entity_id);
@@ -2145,6 +2181,8 @@ class AudiVehiclePanel extends HTMLElement {
           const climate = this.row("climate.climatisation");
           body += this.climatePanel(climate);
           used.add(climate.entity_id);
+          const alias = this.row("switch.climate_quick_control");
+          if (alias) used.add(alias.entity_id);
         }
         const access =
           this.tab === "Access & Security" ? this.accessStatus(rows) : null;
@@ -2267,7 +2305,12 @@ class AudiVehiclePanel extends HTMLElement {
               ),
             ) +
             "</p></section>");
-      if (this.tab === "Settings")
+      if (this.tab === "Settings") {
+        const shortcuts = [["Charging","Charging"],["Climate","Climate"],["Access & Security","Access"],["Service & Health","Service"]]
+          .filter(([tab])=>this.hasTab(tab));
+        body += '<section class="status-card"><h2>' + esc(this.tr("Vehicle preferences")) + '</h2><div class="actions">' +
+          shortcuts.map(([tab,label])=>'<button data-tab="' + esc(tab) + '">' + esc(this.tr(label)) + '</button>').join("") + '</div></section>';
+        body += this.refreshPanel();
         body +=
           "<section><h2>" +
           esc(this.tr("Configuration")) +
@@ -2294,6 +2337,7 @@ class AudiVehiclePanel extends HTMLElement {
               ) +
               "</p>") +
           "</section>";
+      }
     } else
       body =
         "<section><h2>" +

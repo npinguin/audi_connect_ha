@@ -928,5 +928,40 @@
     "Verbinding verbroken",
     "Connexion perdue",
     "Verbindung unterbrochen"
+  ],
+  "Recent trips on this page": [
+    "Recente ritten op deze pagina",
+    "Trajets récents de cette page",
+    "Letzte Fahrten auf dieser Seite"
+  ],
+  "Update vehicle data": [
+    "Voertuiggegevens vernieuwen",
+    "Actualiser les données du véhicule",
+    "Fahrzeugdaten aktualisieren"
+  ],
+  "Refresh account data without waking the vehicle.": [
+    "Accountgegevens vernieuwen zonder het voertuig te wekken.",
+    "Actualiser les données du compte sans réveiller le véhicule.",
+    "Kontodaten aktualisieren, ohne das Fahrzeug zu wecken."
+  ],
+  "Request newer vehicle data, if supported.": [
+    "Recentere voertuiggegevens opvragen, indien ondersteund.",
+    "Demander des données véhicule plus récentes, si pris en charge.",
+    "Neuere Fahrzeugdaten anfordern, sofern unterstützt."
+  ],
+  "Wake the vehicle only when needed.": [
+    "Wek het voertuig alleen wanneer nodig.",
+    "Réveiller le véhicule uniquement si nécessaire.",
+    "Fahrzeug nur bei Bedarf wecken."
+  ],
+  "Refreshing this view does not contact Audi.": [
+    "Deze weergave vernieuwen maakt geen verbinding met Audi.",
+    "Actualiser cette vue ne contacte pas Audi.",
+    "Das Aktualisieren dieser Ansicht kontaktiert Audi nicht."
+  ],
+  "Vehicle preferences": [
+    "Voertuigvoorkeuren",
+    "Préférences du véhicule",
+    "Fahrzeugeinstellungen"
   ]
 }
