@@ -1712,6 +1712,7 @@ async def test_new_year_on_retained_model_preserves_independent_evidence():
     assert original_stamp and not car.model_year
 
     async def incomplete():
+        transport.calls.append(("inventory",))
         return [{"vin": VIN, "vehicle": {"media": None, "core": None}}]
 
     transport.discover_vehicles = incomplete
