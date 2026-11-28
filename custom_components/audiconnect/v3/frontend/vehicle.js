@@ -271,6 +271,8 @@ nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--p
 #parking-map{margin:12px 0}.command-feedback{margin:10px 0}
 .climate-panel{text-align:center}.climate-panel svg{display:block;width:min(100%,260px);margin:0 auto}.climate-panel .actions,.climate-panel .editor{justify-content:center;margin:12px auto;max-width:360px}
 .charge-level{display:grid;gap:8px;margin:14px 0}.charge-level strong{font-size:2.4rem}.charge-panel .actions{margin-top:16px}
+.charge-settings{border-top:1px solid var(--divider-color);margin-top:20px;padding-top:12px}.charge-settings h3{font-size:1rem;margin:0 0 8px}
+.charge-setting{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--divider-color)}.charge-setting:last-child{border:0}.charge-setting>div:first-child{flex:1 1 180px;min-width:0}.charge-setting p{margin:4px 0;color:var(--secondary-text-color)}.charge-setting .editor{flex:1 1 220px;min-width:0}.charge-setting .command-feedback{flex-basis:100%;margin:0}.editor button{flex-shrink:0;white-space:nowrap}
 .attention{font-weight:600;color:var(--warning-color,var(--primary-text-color))}
 @media(min-width:900px){.overview-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hero:has(.vehicle-picture){grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:center}.hero:has(.vehicle-picture) .hero-head{flex-direction:column}.hero:has(.vehicle-picture) .hero-head select{max-width:100%}.hero-footer{grid-column:1/-1}}
 @media(max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{padding:12px}.tile strong{font-size:1.12rem}.status-row .action{max-width:100%}.editor{flex-wrap:wrap}.editor button{width:100%}}
@@ -1620,7 +1622,7 @@ class AudiVehiclePanel extends HTMLElement {
         "</button></section>")
     );
   }
-  chargingPanel() {
+  chargingPanel(rows = [], used = new Set()) {
     const battery = this.reading("sensor.state_of_charge");
     const state = this.reading("sensor.charging_state");
     const plug = this.reading("binary_sensor.plug_state");
@@ -1664,6 +1666,21 @@ class AudiVehiclePanel extends HTMLElement {
       ["Time remaining", eta],
       ["Estimated completion", complete],
     ].filter(([, s]) => s);
+    const details = this.ordered(rows, [
+      "sensor.active_charging_profile_name",
+      "sensor.charging_mode",
+      "sensor.charging_current_limit_a",
+      "sensor.charging_current_limit_mode",
+      "sensor.max_charge_current",
+      "sensor.actual_charge_rate",
+      "sensor.charge_power_limitation_reason",
+      "sensor.target_state_of_charge",
+      "sensor.active_charging_profile_target_soc",
+      "sensor.active_charging_profile_min_soc",
+    ]);
+    const settings = rows.filter((row) => /^(number|select)\./.test(row.key));
+    for (const row of [...details, ...settings]) used.add(row.entity_id);
+    const range = this.roleRange("electric");
     return (
       '<section class="status-card charge-panel"><h2>' +
       esc(this.tr("Charging")) +
@@ -1680,7 +1697,17 @@ class AudiVehiclePanel extends HTMLElement {
             : "") +
           "</div>"
         : "") +
-      fields
+      (range
+        ? '<p class="total-range">' +
+          esc(this.tr("electric range")) +
+          " · " +
+          esc(this.display(range)) +
+          (this.observationLabel(range)
+            ? " · " + esc(this.observationLabel(range))
+            : "") +
+          "</p>"
+        : "") +
+      [...fields, ...details.map((row) => [this.entityLabel(row), this.state(row)])]
         .map(
           ([label, s]) =>
             '<div class="status-row"><span>' +
@@ -1701,6 +1728,34 @@ class AudiVehiclePanel extends HTMLElement {
           this.row("button.stop_charging_modern"),
         ].filter(Boolean),
       ) +
+      (settings.length
+        ? '<div class="charge-settings"><h3>' +
+          esc(this.tr("Settings")) +
+          "</h3>" +
+          settings
+            .map((row) => {
+              const s = this.state(row);
+              const evidence = this.observationLabel(s);
+              return (
+                '<div class="charge-setting"><div><strong>' +
+                esc(this.entityLabel(row)) +
+                "</strong><p>" +
+                esc(this.display(s)) +
+                (evidence ? " · " + esc(evidence) : "") +
+                "</p></div>" +
+                this.editor(row, s) +
+                '<button data-entity="' +
+                esc(row.entity_id) +
+                '" data-details>' +
+                esc(this.tr(row.control ? "Control / edit" : "Details")) +
+                "</button>" +
+                this.commandFeedback([row]) +
+                "</div>"
+              );
+            })
+            .join("") +
+          "</div>"
+        : "") +
       "</section>"
     );
   }
@@ -2401,7 +2456,7 @@ class AudiVehiclePanel extends HTMLElement {
             used.add(row.entity_id);
       } else {
         if (this.tab === "Charging") {
-          body += this.chargingPanel();
+          body += this.chargingPanel(rows, used);
           for (const row of rows)
             if (
               [
@@ -2437,15 +2492,7 @@ class AudiVehiclePanel extends HTMLElement {
         const featured = primary.filter(
           (row) =>
             !(
-              this.tab === "Charging" &&
-              [
-                "sensor.state_of_charge",
-                "sensor.charging_state",
-                "binary_sensor.plug_state",
-                "sensor.charging_power",
-                "sensor.remaining_charging_time",
-                "sensor.charging_complete_time",
-              ].includes(row.key)
+              this.tab === "Charging"
             ) &&
             !(this.tab === "Climate" && row.key === "climate.climatisation") &&
             !access?.used.has(row.entity_id) &&

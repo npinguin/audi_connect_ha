@@ -855,3 +855,41 @@ test("archive pagination back to first page uses applied period not pending edit
   assert.equal(calls[0].start_date, "2026-11-01");
   assert.equal(calls[0].end_date, "2026-12-01");
 });
+
+
+test("charging groups native profile and settings in the same domain without duplicate controls or requests", () => {
+  const { panel, calls } = fixture();
+  panel.current().entities.push(
+    {
+      key: "sensor.active_charging_profile_name",
+      entity_id: "sensor.profile",
+      name: "Active charging profile",
+      control: false,
+    },
+    {
+      key: "sensor.charging_current_limit_a",
+      entity_id: "sensor.current",
+      name: "Charging current",
+      control: false,
+    },
+  );
+  panel._hass.states["sensor.profile"] = {
+    state: "Home",
+    attributes: { vehicle_freshness: "stale_last_known" },
+  };
+  panel._hass.states["sensor.current"] = {
+    state: "unknown",
+    attributes: {},
+  };
+  panel.tab = "Charging";
+  panel.render();
+  const html = panel.shadowRoot.innerHTML;
+  assert.match(html, /class="charge-settings"/);
+  assert.match(html, /Active charging profile/);
+  assert.match(html, /Home/);
+  assert.match(html, /Last known/);
+  assert.match(html, /Charging current/);
+  assert.equal((html.match(/data-entity="number.audi" data-save/g) || []).length, 1);
+  assert.equal((html.match(/class="charge-settings"/g) || []).length, 1);
+  assert.equal(calls.length, 0);
+});
