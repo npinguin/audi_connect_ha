@@ -1229,8 +1229,6 @@ class V3ReadOnlySensor(V3BaseEntity, SensorEntity):
             "v3_capability": self.attribute["capability"],
             "v2_attribute": self.attribute["id"],
             "observed_source": source,
-            "api_family": reading.get("family", "cariad"),
-            "response_mapping": reading.get("path"),
             **reading_freshness_attributes(
                 reading, allow_last_known=self._display_history(reading)
             ),
@@ -1436,8 +1434,6 @@ class V3ReadOnlyBinarySensor(V3BaseEntity, BinarySensorEntity):
         reading = _sensor_projection(self)[1] or {}
         return {
             "v3_capability": self.attribute["capability"],
-            "api_family": reading.get("family"),
-            "response_mapping": reading.get("path"),
             **reading_freshness_attributes(
                 reading, allow_last_known=self._allow_last_known
             ),
