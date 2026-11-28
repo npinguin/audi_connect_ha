@@ -507,14 +507,12 @@ test("unrelated registry update preserves authorized drafts and archive after re
 
 test("reported timer variants from native alternate entities are visible without writes", () => {
   const { panel, calls } = fixture();
-  panel
-    .current()
-    .entities.push({
-      key: "sensor.charging_state",
-      entity_id: "sensor.charge",
-      name: "Charging",
-      control: false,
-    });
+  panel.current().entities.push({
+    key: "sensor.charging_state",
+    entity_id: "sensor.charge",
+    name: "Charging",
+    control: false,
+  });
   panel._hass.states["sensor.charge"] = {
     state: "ready",
     attributes: {
@@ -555,14 +553,12 @@ test("reported timer variants from native alternate entities are visible without
   ])
     assert.ok(html.includes(value), value);
   assert.equal(calls.length, 0);
-  panel
-    .current()
-    .entities.push({
-      key: "sensor.climatisation_timer_enabled_count",
-      entity_id: "sensor.climate_timers",
-      name: "Timers",
-      control: false,
-    });
+  panel.current().entities.push({
+    key: "sensor.climatisation_timer_enabled_count",
+    entity_id: "sensor.climate_timers",
+    name: "Timers",
+    control: false,
+  });
   panel._hass.states["sensor.climate_timers"] = {
     state: "1",
     attributes: {
@@ -590,27 +586,49 @@ test("cached identity and individual measurement capture appear in overview", ()
   );
 });
 
-
-test("maintenance and native integration health expose actual reported quality",()=>{
-  const {panel}=fixture();
-  panel.current().entities.push({key:"sensor.service_overview",entity_id:"sensor.service",name:"Service",control:false},{key:"binary_sensor.integration_problem",entity_id:"binary_sensor.problem",name:"Integration problem",control:false});
-  panel._hass.states["sensor.service"]={state:"due_soon",attributes:{vehicle_freshness:"stale_last_known"}};
-  panel._hass.states["binary_sensor.problem"]={state:"on",attributes:{}};
-  assert.match(panel.statusRows(),/Last known/);
-  assert.match(panel.statusRows(),/Integration status/);
+test("maintenance and native integration health expose actual reported quality", () => {
+  const { panel } = fixture();
+  panel
+    .current()
+    .entities.push(
+      {
+        key: "sensor.service_overview",
+        entity_id: "sensor.service",
+        name: "Service",
+        control: false,
+      },
+      {
+        key: "binary_sensor.integration_problem",
+        entity_id: "binary_sensor.problem",
+        name: "Integration problem",
+        control: false,
+      },
+    );
+  panel._hass.states["sensor.service"] = {
+    state: "due_soon",
+    attributes: { vehicle_freshness: "stale_last_known" },
+  };
+  panel._hass.states["binary_sensor.problem"] = { state: "on", attributes: {} };
+  assert.match(panel.statusRows(), /Last known/);
+  assert.match(panel.statusRows(), /Integration status/);
 });
 
-
 test("registry reconciliation keeps other authorized edits but discards revoked control", async () => {
-  const {panel}=fixture();
-  panel.drafts.set(target.entity_id,"90");
-  panel.drafts.set(lock.entity_id,"locked");
-  const changed={...panel.current(),entities:[{...lock,control:false},target,model]};
-  panel._hass.callWS=async()=>({vehicles:[changed],labels:panelLabels});
-  panel.hass={...panel._hass,entities:{}};
-  assert.equal(panel.current(),undefined);
-  await new Promise((resolve)=>setImmediate(resolve));
-  assert.equal(panel.current().device_id,"device");
-  assert.equal(panel.drafts.get(target.entity_id),"90");
-  assert.equal(panel.drafts.has(lock.entity_id),false);
+  const { panel } = fixture();
+  panel.drafts.set(target.entity_id, "90");
+  panel.drafts.set(lock.entity_id, "locked");
+  const changed = {
+    ...panel.current(),
+    entities: [{ ...lock, control: false }, target, model],
+  };
+  panel._hass.callWS = async () => ({
+    vehicles: [changed],
+    labels: panelLabels,
+  });
+  panel.hass = { ...panel._hass, entities: {} };
+  assert.equal(panel.current(), undefined);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(panel.current().device_id, "device");
+  assert.equal(panel.drafts.get(target.entity_id), "90");
+  assert.equal(panel.drafts.has(lock.entity_id), false);
 });

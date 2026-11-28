@@ -434,20 +434,36 @@ class AudiVehiclePanel extends HTMLElement {
       if (
         previous?.device_id !== current?.device_id ||
         previous?.configuration_entry !== current?.configuration_entry
-      ) this.resetVehicleView();
-      else if (JSON.stringify(previous?.entities) !== JSON.stringify(current?.entities)) {
+      )
+        this.resetVehicleView();
+      else if (
+        JSON.stringify(previous?.entities) !== JSON.stringify(current?.entities)
+      ) {
         // Keep only edits and views belonging to unchanged, authorized native entities.
         this.scopeVersion++;
         const same = (id, control = false) => {
-          const old = previous?.entities.find((row)=>row.entity_id === id);
-          return old && current?.entities.some((row)=>row.entity_id === id &&
-            row.key === old.key && (!control || row.control));
+          const old = previous?.entities.find((row) => row.entity_id === id);
+          return (
+            old &&
+            current?.entities.some(
+              (row) =>
+                row.entity_id === id &&
+                row.key === old.key &&
+                (!control || row.control),
+            )
+          );
         };
-        for (const id of this.drafts.keys()) if (!same(id,true)) this.drafts.delete(id);
-        const archive = previous?.entities.find((row)=>row.key === "sensor.trip_history");
+        for (const id of this.drafts.keys())
+          if (!same(id, true)) this.drafts.delete(id);
+        const archive = previous?.entities.find(
+          (row) => row.key === "sensor.trip_history",
+        );
         if (!archive || !same(archive.entity_id)) this.archive = null;
-        const dealer = previous?.entities.find((row)=>row.key === "sensor.local_dealer");
-        if (!dealer || !same(dealer.entity_id) || !this._hass?.user?.is_admin) this.serviceDraft = null;
+        const dealer = previous?.entities.find(
+          (row) => row.key === "sensor.local_dealer",
+        );
+        if (!dealer || !same(dealer.entity_id) || !this._hass?.user?.is_admin)
+          this.serviceDraft = null;
         this.mapCard = null;
         this.mapKey = "";
       }
@@ -829,11 +845,18 @@ class AudiVehiclePanel extends HTMLElement {
   }
   actionHTML(row, action, icon = "") {
     if (!row || !action) return "";
-    return '<button class="action" data-entity="' + esc(row.entity_id) +
-      '" data-service="' + esc(action.service) + '" ' +
-      (this.loading || this.busy.has(row.entity_id) ? "disabled" : "") + '>' +
+    return (
+      '<button class="action" data-entity="' +
+      esc(row.entity_id) +
+      '" data-service="' +
+      esc(action.service) +
+      '" ' +
+      (this.loading || this.busy.has(row.entity_id) ? "disabled" : "") +
+      ">" +
       (icon ? '<ha-icon icon="' + esc(icon) + '"></ha-icon>' : "") +
-      esc(this.tr(action.label)) + "</button>";
+      esc(this.tr(action.label)) +
+      "</button>"
+    );
   }
   homeActions() {
     const link = (tab, label, icon) =>
@@ -847,7 +870,7 @@ class AudiVehiclePanel extends HTMLElement {
           "</button>"
         : "";
     const button = (row, action, icon, label) =>
-      row && action ? this.actionHTML(row, {...action, label}, icon) : "";
+      row && action ? this.actionHTML(row, { ...action, label }, icon) : "";
     const lock = this.row("lock.lock");
     const state = lock && this.state(lock);
     const lockAction =
@@ -895,7 +918,12 @@ class AudiVehiclePanel extends HTMLElement {
       ["sensor.climatisation_state", "Climate", "mdi:fan", "Climate"],
       ["sensor.parked_in", "Location", "mdi:map-marker-outline", "Location"],
       ["sensor.mileage", "Odometer", "mdi:gauge", "Vehicle & Documents"],
-      ["binary_sensor.integration_problem", "Integration status", "mdi:cloud-alert", "Vehicle & Documents"],
+      [
+        "binary_sensor.integration_problem",
+        "Integration status",
+        "mdi:cloud-alert",
+        "Vehicle & Documents",
+      ],
     ];
     const rows = entries
       .filter(([key]) => this.row(key))
@@ -925,7 +953,9 @@ class AudiVehiclePanel extends HTMLElement {
         esc(this.tr("Maintenance")) +
         '</span><span class="status-value">' +
         esc(this.display(service)) +
-        (this.observationLabel(service) ? "<small>" + esc(this.observationLabel(service)) + "</small>" : "") +
+        (this.observationLabel(service)
+          ? "<small>" + esc(this.observationLabel(service)) + "</small>"
+          : "") +
         '</span><ha-icon icon="mdi:chevron-right"></ha-icon></button></section>'
       : "";
     return (
@@ -1077,7 +1107,9 @@ class AudiVehiclePanel extends HTMLElement {
       row.control && /^(number|select|climate|switch|lock)\./.test(row.key);
     const button = row.key.startsWith("button.");
     const detail = this.observationLabel(s);
-    const controls = actions.map((action)=>this.actionHTML(row,action)).join("");
+    const controls = actions
+      .map((action) => this.actionHTML(row, action))
+      .join("");
     return (
       '<article class="tile"><span class="label">' +
       esc(this.entityLabel(row)) +
@@ -1310,7 +1342,7 @@ class AudiVehiclePanel extends HTMLElement {
       (source ? " · " + esc(this.tr(source)) : "") +
       "</p>" +
       '<div class="actions">' +
-      actions.map((action)=>this.actionHTML(row,action)).join("") +
+      actions.map((action) => this.actionHTML(row, action)).join("") +
       "</div>" +
       this.editor(row, state) +
       this.commandFeedback([row]) +
@@ -1346,7 +1378,11 @@ class AudiVehiclePanel extends HTMLElement {
         ? [{ row, service: "press", label }]
         : [];
     });
-    const actions = choices.map(({row,service,label})=>this.actionHTML(row,{service,label})).join("");
+    const actions = choices
+      .map(({ row, service, label }) =>
+        this.actionHTML(row, { service, label }),
+      )
+      .join("");
     const n = Number(battery?.state);
     const pct =
       available(battery) &&
@@ -1569,13 +1605,24 @@ class AudiVehiclePanel extends HTMLElement {
                   esc(this.tr("Reported recurrence")) +
                   ": " +
                   esc(
-                    recurrence.map((day) => {
-                const token = String(day);
-                const weekday = token.toLowerCase().replace(/s$/, "");
-                const label = ["monday","tuesday","wednesday","thursday","friday","saturday","sunday"].includes(weekday) ?
-                  weekday[0].toUpperCase()+weekday.slice(1) : token;
-                return this.tr(label);
-              }).join(", "),
+                    recurrence
+                      .map((day) => {
+                        const token = String(day);
+                        const weekday = token.toLowerCase().replace(/s$/, "");
+                        const label = [
+                          "monday",
+                          "tuesday",
+                          "wednesday",
+                          "thursday",
+                          "friday",
+                          "saturday",
+                          "sunday",
+                        ].includes(weekday)
+                          ? weekday[0].toUpperCase() + weekday.slice(1)
+                          : token;
+                        return this.tr(label);
+                      })
+                      .join(", "),
                   ) +
                   "</small>"
                 : "") +
@@ -1707,7 +1754,12 @@ class AudiVehiclePanel extends HTMLElement {
       // Native more-info remains available; do not send coordinates to another provider.
     } finally {
       this.mapLoading = false;
-      if (this.scopeVersion !== scope && this.tab === "Location" && this.current()) void this.mountMap();
+      if (
+        this.scopeVersion !== scope &&
+        this.tab === "Location" &&
+        this.current()
+      )
+        void this.mountMap();
     }
   }
   tripChart(trips) {
