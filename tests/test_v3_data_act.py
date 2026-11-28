@@ -156,6 +156,52 @@ async def test_portal_reader_is_bounded_and_never_refetches_old_delivery():
 
 
 @pytest.mark.asyncio
+async def test_portal_empty_notices_preserve_acknowledged_delivery_provenance():
+    from unittest.mock import AsyncMock
+
+    from custom_components.audiconnect.v3.data_act import DataActClient
+
+    now = datetime.now(UTC)
+    created = now - timedelta(days=2)
+    real = {"name": "real.zip", "createdOn": created.isoformat()}
+    empty = {"name": "new_no_content_found.zip", "createdOn": now.isoformat()}
+    old = {
+        "name": "old_no_content_found.zip",
+        "createdOn": (created - timedelta(days=1)).isoformat(),
+    }
+    equal = {"name": "equal_no_content_found.zip", "createdOn": created.isoformat()}
+    future = {
+        "name": "future_no_content_found.zip",
+        "createdOn": (now + timedelta(days=1)).isoformat(),
+    }
+    invalid = {"name": "../invalid_no_content_found.zip", "createdOn": now.isoformat()}
+    client = DataActClient(None)
+    client._json = AsyncMock(
+        side_effect=[
+            {"Identifier": "existing"},
+            [real, empty, empty, old, equal, future, invalid],
+            [empty, old],
+            None,
+        ]
+    )
+    client._get = AsyncMock(return_value=archive({"vin": VIN, "Data": [sample("52")]}))
+    result = await client.latest(VIN)
+    assert client.delivery_diagnostics == {}
+    client.acknowledge(VIN, result[2])
+    expected = {
+        "portal_file_created": created.isoformat(),
+        "newer_empty_portal_files": 1,
+    }
+    assert client.delivery_diagnostics[VIN] == expected
+    assert await client.latest(VIN) is None
+    assert client.delivery_diagnostics[VIN] == expected
+    client._get.assert_awaited_once()
+    assert await client.latest(VIN) is None
+    assert client.delivery_diagnostics == {}
+    assert client.delivery_states[VIN] == "subscription_unavailable"
+
+
+@pytest.mark.asyncio
 async def test_empty_or_unauthorized_subscription_does_not_download():
     from unittest.mock import AsyncMock
 
