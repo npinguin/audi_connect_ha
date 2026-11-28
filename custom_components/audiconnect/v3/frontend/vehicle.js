@@ -1529,10 +1529,15 @@ class AudiVehiclePanel extends HTMLElement {
     const line = (name, value) =>
       value == null || value === ""
         ? ""
-        : "<div><small>" + esc(this.tr(name)) + "</small> · " +
-          esc(String(value)) + "</div>";
+        : "<div><small>" +
+          esc(this.tr(name)) +
+          "</small> · " +
+          esc(String(value)) +
+          "</div>";
     const list = (name, rows, render) =>
-      "<h3>" + esc(this.tr(name)) + "</h3>" +
+      "<h3>" +
+      esc(this.tr(name)) +
+      "</h3>" +
       (Array.isArray(rows)
         ? rows.length
           ? rows.map(render).join("")
@@ -1550,12 +1555,19 @@ class AudiVehiclePanel extends HTMLElement {
           line("Exterior", identity.exteriorColor) +
           line("Interior", identity.interiorColor);
         if (d.image)
-          detail += '<img alt="Audi vehicle" style="max-width:100%" src="' +
-            esc(d.image) + '">';
+          detail +=
+            '<img alt="Audi vehicle" style="max-width:100%" src="' +
+            esc(d.image) +
+            '">';
         detail +=
-          "<details><summary>" + esc(this.tr("Connected services")) + "</summary>" +
+          "<details><summary>" +
+          esc(this.tr("Connected services")) +
+          "</summary>" +
           list("Connected services", d.services, (r) =>
-            line(r.id || "Service", [r.status, r.expirationDate].filter(Boolean).join(" · ")),
+            line(
+              r.id || "Service",
+              [r.status, r.expirationDate].filter(Boolean).join(" · "),
+            ),
           ) +
           "</details>";
       } else {
@@ -1563,21 +1575,40 @@ class AudiVehiclePanel extends HTMLElement {
           line(r.serviceDate || "Service", r.serviceDescription),
         );
         detail +=
-          "<h3>" + esc(this.tr("Warranty")) + "</h3>" +
+          "<h3>" +
+          esc(this.tr("Warranty")) +
+          "</h3>" +
           (d.warranty
             ? line("Start", d.warranty.startDate) +
               line("Expiry", d.warranty.expirationDate) +
-              line("Odometer limit", [d.warranty.odometerLimit, d.warranty.odometerUnit].filter(v => v != null).join(" "))
+              line(
+                "Odometer limit",
+                [d.warranty.odometerLimit, d.warranty.odometerUnit]
+                  .filter((v) => v != null)
+                  .join(" "),
+              )
             : "<small>" + esc(this.tr("Unavailable")) + "</small>");
         detail += list("Oil specification", d.oil?.norms, (r) =>
-          line(r.oilNorm || "Oil", [r.amount, d.oil.unit].filter(v => v != null).join(" ")),
+          line(
+            r.oilNorm || "Oil",
+            [r.amount, d.oil.unit].filter((v) => v != null).join(" "),
+          ),
         );
       }
-      detail += line("Retrieved from myAudi", new Date(d.observed_at).toLocaleString());
+      detail += line(
+        "Retrieved from myAudi",
+        new Date(d.observed_at).toLocaleString(),
+      );
     } else detail = "<p>" + esc(this.tr("No dossier retrieved yet.")) + "</p>";
-    return '<section class="status-card"><h2>myAudi</h2><button data-myaudi-refresh ' +
-      (this.myaudiBusy ? "disabled" : "") + ">" +
-      esc(this.tr("Refresh myAudi dossier")) + "</button>" + detail + "</section>";
+    return (
+      '<section class="status-card"><h2>myAudi</h2><button data-myaudi-refresh ' +
+      (this.myaudiBusy ? "disabled" : "") +
+      ">" +
+      esc(this.tr("Refresh myAudi dossier")) +
+      "</button>" +
+      detail +
+      "</section>"
+    );
   }
   async serviceDetails(save = false) {
     const row = this.row("sensor.local_dealer");

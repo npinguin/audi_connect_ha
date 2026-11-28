@@ -1140,9 +1140,8 @@ class V3Engine:
         if client is None or not self.entry.options.get("v3_myaudi_enabled"):
             raise MyAudiUnavailable("myAudi not configured")
         raw = await client.dossier(vehicle.vin)
-        if (
-            client is not self.auth.myaudi_client
-            or not self.entry.options.get("v3_myaudi_enabled")
+        if client is not self.auth.myaudi_client or not self.entry.options.get(
+            "v3_myaudi_enabled"
         ):
             raise MyAudiUnavailable("myAudi disconnected")
         self.require_vehicle(vin)

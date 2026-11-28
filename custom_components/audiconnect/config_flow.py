@@ -1295,9 +1295,11 @@ class OptionsFlowHandler(OptionsFlow):
         from .v3.myaudi import MyAudiPortal, MyAudiUnavailable
 
         engine = self._discovery_engine()
-        vins = [
-            car.vin for car in engine.vehicles.values() if car.inventory_present
-        ] if engine else []
+        vins = (
+            [car.vin for car in engine.vehicles.values() if car.inventory_present]
+            if engine
+            else []
+        )
         if not vins:
             raise MyAudiUnavailable("No native vehicle available")
         async with ClientSession(cookie_jar=CookieJar()) as session:

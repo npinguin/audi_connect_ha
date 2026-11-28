@@ -108,7 +108,9 @@ class MyAudiPortal:
             parsed = login_destination(url)
             if method == "POST" and (
                 parsed.hostname != IDENTITY_HOST
-                or not parsed.path.endswith(("/login/identifier", "/login/authenticate"))
+                or not parsed.path.endswith(
+                    ("/login/identifier", "/login/authenticate")
+                )
                 or not parsed.path.startswith("/signin-service/v1/")
             ):
                 raise MyAudiUnavailable("Unexpected myAudi credential destination")
@@ -122,14 +124,21 @@ class MyAudiPortal:
                 method, url, data=data, headers=headers, allow_redirects=False
             ) as response:
                 self.quota.observe(
-                    response.status, response.headers, datetime.now(UTC),
+                    response.status,
+                    response.headers,
+                    datetime.now(UTC),
                     allow_redirect=True,
                 )
                 if response.status in (301, 302, 303):
                     location = response.headers.get("Location")
                     if not location:
                         raise MyAudiUnavailable("Invalid myAudi redirect")
-                    url, method, data, referer = urljoin(url, location), "GET", None, None
+                    url, method, data, referer = (
+                        urljoin(url, location),
+                        "GET",
+                        None,
+                        None,
+                    )
                     continue
                 if response.status != 200:
                     raise MyAudiUnavailable("myAudi sign-in rejected or unavailable")
@@ -162,12 +171,14 @@ class MyAudiPortal:
 
     async def _login(self):
         self.session.cookie_jar.clear()
-        query = urlencode({
-            "fag": "myaudi",
-            "redirectUrl": ORIGIN + OVERVIEW,
-            "ui_locales": "nl-BE",
-            "ext-country_of_residence": "BE",
-        })
+        query = urlencode(
+            {
+                "fag": "myaudi",
+                "redirectUrl": ORIGIN + OVERVIEW,
+                "ui_locales": "nl-BE",
+                "ext-country_of_residence": "BE",
+            }
+        )
         url, html = await self._login_request(
             "GET", ORIGIN + PREFIX + "/login?" + query
         )
@@ -211,15 +222,17 @@ class MyAudiPortal:
             return json.loads(await read_bounded_body(response, 2_000_000))
 
     async def _inventory(self):
-        return inventory_rows(await self._read(
-            "vgql/v1/graphql",
-            "retailservices",
-            body={
-                "operationName": "GET_USER_VEHICLES_ORDERED_BY",
-                "variables": {"orderBy": "FAVORITE_AND_REGISTRATION"},
-                "query": INVENTORY,
-            },
-        ))
+        return inventory_rows(
+            await self._read(
+                "vgql/v1/graphql",
+                "retailservices",
+                body={
+                    "operationName": "GET_USER_VEHICLES_ORDERED_BY",
+                    "variables": {"orderBy": "FAVORITE_AND_REGISTRATION"},
+                    "query": INVENTORY,
+                },
+            )
+        )
 
     async def connect(self, native_vins):
         """Verify website access against the existing native account."""
@@ -231,7 +244,9 @@ class MyAudiPortal:
                     if not set(rows).intersection(v.upper() for v in native_vins):
                         raise MyAudiUnavailable("No matching native vehicle")
             except (ClientError, OSError, TimeoutError, ValueError, RuntimeError):
-                raise MyAudiUnavailable("myAudi connection could not be verified") from None
+                raise MyAudiUnavailable(
+                    "myAudi connection could not be verified"
+                ) from None
 
     async def dossier(self, vin):
         """Read fixed routes only after fresh selected VIN membership."""
@@ -245,19 +260,43 @@ class MyAudiPortal:
                         raise MyAudiUnavailable("Vehicle unavailable in myAudi")
                     result = {"identity": row}
                     routes = (
-                        ("service", "service-record-overview/" + vin, "fa-service-record-api", None),
-                        ("warranty", "patp/v1/sprmyaudi/v1/cos/v1/vehicles/" + vin
-                         + "/follow-up-warranty", "retailservices", None),
-                        ("oil", "api/oil-norm/" + vin, "cwat-oil-norm",
-                         {"language": "nl-BE", "isNewPAT": "true"}),
-                        ("services", "vehicles/" + vin + "/usercapabilities", "cwat-vcf", None),
+                        (
+                            "service",
+                            "service-record-overview/" + vin,
+                            "fa-service-record-api",
+                            None,
+                        ),
+                        (
+                            "warranty",
+                            "patp/v1/sprmyaudi/v1/cos/v1/vehicles/"
+                            + vin
+                            + "/follow-up-warranty",
+                            "retailservices",
+                            None,
+                        ),
+                        (
+                            "oil",
+                            "api/oil-norm/" + vin,
+                            "cwat-oil-norm",
+                            {"language": "nl-BE", "isNewPAT": "true"},
+                        ),
+                        (
+                            "services",
+                            "vehicles/" + vin + "/usercapabilities",
+                            "cwat-vcf",
+                            None,
+                        ),
                     )
                     for name, path, resource, params in routes:
                         try:
-                            result[name] = await self._read(path, resource, params=params)
+                            result[name] = await self._read(
+                                path, resource, params=params
+                            )
                         except (ClientError, OSError, ValueError, RuntimeError):
                             result[name] = None
-                            if not self.connected or self.quota.read_deferred(datetime.now(UTC)):
+                            if not self.connected or self.quota.read_deferred(
+                                datetime.now(UTC)
+                            ):
                                 break
                     return result
             except (ClientError, OSError, TimeoutError, ValueError, RuntimeError):
