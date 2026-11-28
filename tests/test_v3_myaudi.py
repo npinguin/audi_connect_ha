@@ -278,7 +278,9 @@ async def test_connect_reports_no_matching_vehicle_separately():
 def test_connection_failure_evidence_excludes_untrusted_details():
     from custom_components.audiconnect.v3.myaudi import connection_failure_evidence
 
-    assert connection_failure_evidence("password_submit / http_rejected / HTTP 403") == {
+    assert connection_failure_evidence(
+        "password_submit / http_rejected / HTTP 403"
+    ) == {
         "stage": "password_submit",
         "reason": "http_rejected",
         "http_status": 403,
