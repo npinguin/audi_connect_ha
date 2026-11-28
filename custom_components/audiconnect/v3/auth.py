@@ -213,10 +213,14 @@ class V3Auth:
             if not isinstance(claims, dict):
                 return result
             audience = claims.get("aud")
-            if isinstance(audience, str) and audience or (
-                isinstance(audience, list)
+            if (
+                isinstance(audience, str)
                 and audience
-                and all(isinstance(value, str) and value for value in audience)
+                or (
+                    isinstance(audience, list)
+                    and audience
+                    and all(isinstance(value, str) and value for value in audience)
+                )
             ):
                 result["audience"] = (
                     "cariad"

@@ -451,7 +451,9 @@ async def test_refresh_if_necessary_rejected_raises_auth_error(service, api):
         await service.refresh_token_if_necessary(3400)
 
 
-def test_identity_auth_evidence_compares_family_context_without_exporting_claims(monkeypatch):
+def test_identity_auth_evidence_compares_family_context_without_exporting_claims(
+    monkeypatch,
+):
     monkeypatch.setattr("custom_components.audiconnect.v3.auth.time.time", lambda: 1000)
     native = _make_id_token(
         {
