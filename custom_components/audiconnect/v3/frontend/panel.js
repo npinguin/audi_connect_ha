@@ -2011,17 +2011,17 @@ class AudiConnectV3Panel extends HTMLElement {
         :host {display:block; min-height:100%; background:${bg}; color:${body};
           font-family:var(--ha-font-family-body,Roboto,Noto,sans-serif);font-size:var(--ha-font-size-m,16px);line-height:var(--ha-line-height-normal,1.6);}
         *{box-sizing:border-box}
-        main{max-width:1240px;margin:auto;padding:28px 24px 48px}
+        main{max-width:1240px;margin:auto;padding:clamp(12px,3vw,32px)}
         .eyebrow{letter-spacing:.12em;text-transform:uppercase;font-weight:700;
           font-size:var(--ha-font-size-s,12px);color:var(--secondary-text-color,#64748b)}
         h1{font-size:var(--ha-font-size-2xl,24px);margin:8px 0 4px;font-weight:750}
         h2{font-size:var(--ha-font-size-xl,20px);margin:0 0 18px}
         p{line-height:1.5;color:var(--secondary-text-color,#64748b)}
         .top,.toolbar,.line{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-        .toolbar{justify-content:flex-start;padding:22px 0}
+        .toolbar{justify-content:flex-start;padding:10px 0}.toolbar label{margin:0}.toolbar .tool{min-width:0;flex:1 1 200px}.filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}.filter-grid .toolbar{display:block}.filter-grid label{display:block;margin-bottom:6px}.context{margin:12px 0 18px}.context summary{cursor:pointer;font-weight:650;padding:10px 0}
         .grid{display:grid;grid-template-columns:1fr 1.6fr;gap:18px}
-        .card{border-radius:13px;background:var(--card-background-color,white);
-          border:1px solid var(--divider-color,#e2e8f0);padding:22px;min-width:0}
+        .card{border-radius:16px;background:var(--card-background-color,white);
+          border:1px solid var(--divider-color,#e2e8f0);padding:16px;min-width:0}
         .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
         .stat{font-size:20px;font-weight:700;margin-top:8px;overflow-wrap:anywhere}
         label{font-size:var(--ha-font-size-m,14px);color:var(--secondary-text-color,#64748b);display:block;font-weight:700;margin-bottom:6px}
@@ -2061,8 +2061,8 @@ class AudiConnectV3Panel extends HTMLElement {
         .cap-card .eyeline{justify-content:space-between}.cap-card .stat{font-size:22px}.cap-card .subline{font-size:13px}.cap-card b{font-size:16px}
         .function-tabs{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}.function-tabs button.current{border-color:var(--primary-color);color:var(--primary-color)}
         .compact{padding:14px 18px}.muted{color:var(--secondary-text-color)}.finding{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--divider-color)}
-        .steps{position:sticky;top:0;z-index:2;background:var(--primary-background-color);padding:8px 0}.steps button{text-align:center;min-width:100px}.steps button.current{background:var(--card-background-color);color:var(--primary-color)}
-        @media(max-width:780px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.finding{align-items:flex-start}.steps{position:static}.steps button{min-width:40%}}
+        .steps{display:flex;gap:8px;overflow:auto;flex-wrap:nowrap;padding:0 0 14px;scrollbar-width:thin}.steps button{white-space:nowrap;flex:0 0 auto;text-align:center;min-width:0;border:0;border-radius:24px;background:transparent}.steps button.current{background:var(--primary-text-color);color:var(--primary-background-color);box-shadow:none}
+        @media(max-width:780px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.finding{align-items:flex-start}}
         .eyeline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
         .callout{background:var(--secondary-background-color,#f8fafc);padding:15px;border-radius:9px}
         .attribute-row{display:flex;justify-content:space-between;align-items:center;gap:16px;
@@ -2120,6 +2120,15 @@ class AudiConnectV3Panel extends HTMLElement {
               ${families.map((source) => `<option value="${escapeHTML(source.id)}" ${family === source.id ? "selected" : ""}>${escapeHTML(source.label)}</option>`).join("")}
             </select></div>
         </div>
+        <nav class="steps" aria-label="Engineering workspace">
+          <button data-action="step-1" class="${this.step === 1 ? "current" : ""}">Overview</button>
+          <button data-action="step-2" class="${this.step === 2 ? "current" : ""}">Capabilities</button>
+          <button data-action="step-3" class="${this.step === 3 ? "current" : ""}">Configure & test</button>
+          <button data-action="step-4" class="${this.step === 4 ? "current" : ""}">API Log</button>
+          <button data-action="step-5" class="${this.step === 5 ? "current" : ""}">End-user validation</button>
+        </nav>
+        <details class="context card" ${this.step !== 1 || this.searchText || this.capabilityFilter || this.entityFilter ? "open" : ""}>
+          <summary>Search and filter engineering evidence</summary><div class="filter-grid">
         <div class="toolbar" style="padding-top:0"><label for="global-search">Search capabilities, entities and API fields</label><input id="global-search" type="search" value="${escapeHTML(this.searchText)}" placeholder="e.g. model, charging, media.longName"></div>
         <div class="toolbar"><label for="capability-filter">Capability</label><select id="capability-filter"><option value="">All capabilities</option>${[
           ...new Set(
@@ -2141,14 +2150,8 @@ class AudiConnectV3Panel extends HTMLElement {
           )
           .join("")}</select></div>
         <div class="toolbar"><label for="entity-filter">Home Assistant entity</label><select id="entity-filter"><option value="">All entities</option>${entityLinks.flatMap((link) => (link.entity_ids.length ? link.entity_ids : [link.contract_key]).map((id) => `<option value="${escapeHTML(id)}" ${this.entityFilter === id ? "selected" : ""}>${escapeHTML(id)}${link.entity_ids.length ? "" : " (not registered)"}</option>`)).join("")}</select>${selectedEntity ? `<p class="helper">${escapeHTML(selectedEntity.capabilities.map(domainName).join(" · ") || "No capability mapping declared")} · ${selectedEntity.operations.length} linked API operations</p>` : ""}</div>
+        </div></details>
         ${this.entityInspector(selectedEntity)}
-        <div class="steps">
-          <button data-action="step-1" class="${this.step === 1 ? "current" : ""}">Overview</button>
-          <button data-action="step-2" class="${this.step === 2 ? "current" : ""}">Capabilities</button>
-          <button data-action="step-3" class="${this.step === 3 ? "current" : ""}">Configure & test</button>
-          <button data-action="step-4" class="${this.step === 4 ? "current" : ""}">API Log</button>
-          <button data-action="step-5" class="${this.step === 5 ? "current" : ""}">End-user validation</button>
-        </div>
         ${this.error ? `<div class="error">${escapeHTML(this.error)}</div>` : ""}
         ${
           car && this.pending
@@ -2182,7 +2185,7 @@ class AudiConnectV3Panel extends HTMLElement {
           <section style="display:${this.step === 1 ? "block" : "none"}" data-view="overview">
             ${(this.capabilityStatus.end_user_candidates || []).length ? `<div class="card"><b>Verify your vehicle controls</b><p>Automatic discovery does not prove physical execution. Test all eligible functions or choose one; no test runs without your consent.</p><button data-action="step-5">Open vehicle discovery</button></div>` : ""}
             <div class="metrics">
-              <div class="card"><div class="eyebrow">Cloud connection</div><div class="stat">${item.poll_success ? "Connected" : "Unknown"}</div><div class="summary">${escapeHTML(item.poll_success ? new Date(item.poll_success).toLocaleString() : "No successful poll")}</div></div>
+              <div class="card"><div class="eyebrow">Cloud connection</div><div class="stat">${item.poll_success ? "Connected" : "Unknown"}</div><div class="summary">${escapeHTML(item.poll_success ? this.localTime(item.poll_success) : "No successful poll")}</div></div>
               <div class="card"><div class="eyebrow">Readable data</div><div class="stat">${family === "all" ? readable.length : (families.find((source) => source.id === family)?.normalized ?? 0)}</div><div class="summary">${family === "all" ? freshCount + " fresh · " + staleCount + " last known" : "Source observations · includes alternatives"}</div></div>
               <div class="card"><div class="eyebrow">Enabled controls</div><div class="stat">${enabledCount}</div><div class="summary">${verifiedCount} locally verified</div></div>
               <div class="card"><div class="eyebrow">Needs review</div><div class="stat">${nextActions.length}</div><div class="summary"><button data-action="step-4">View evidence</button></div></div>

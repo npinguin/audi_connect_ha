@@ -856,7 +856,6 @@ test("archive pagination back to first page uses applied period not pending edit
   assert.equal(calls[0].end_date, "2026-12-01");
 });
 
-
 test("charging groups native profile and settings in the same domain without duplicate controls or requests", () => {
   const { panel, calls } = fixture();
   panel.current().entities.push(
@@ -889,7 +888,24 @@ test("charging groups native profile and settings in the same domain without dup
   assert.match(html, /Home/);
   assert.match(html, /Last known/);
   assert.match(html, /Charging current/);
-  assert.equal((html.match(/data-entity="number.audi" data-save/g) || []).length, 1);
+  assert.equal(
+    (html.match(/data-entity="number.audi" data-save/g) || []).length,
+    1,
+  );
   assert.equal((html.match(/class="charge-settings"/g) || []).length, 1);
   assert.equal(calls.length, 0);
+});
+
+
+test("domain presentation formats recorded consumption without changing raw data", () => {
+  const { panel } = fixture();
+  panel._hass.language = "en";
+  const trip = {
+    timestamp: "2026-11-27T10:00:00Z",
+    totalElectricConsumption: 4.469999999999995,
+  };
+  const html = panel.tripChart([trip]);
+  assert.match(html, /4.47 kWh/);
+  assert.doesNotMatch(html, /999999/);
+  assert.equal(trip.totalElectricConsumption, 4.469999999999995);
 });
