@@ -1609,5 +1609,15 @@ async def test_deferred_native_poll_preserves_actual_success_and_command_reserve
         read_only=True,
     )
     await engine.poll()
+    assert not transport.calls
+    assert engine.status.poll_attempt_count == count
+    # Exercise an actually expired restriction, not a stale shorter response.
+    checkpoint = transport.quota.rate_limit_checkpoint()
+    checkpoint["cariad:read"]["retry_at"] = (
+        now - timedelta(seconds=1)
+    ).isoformat()
+    transport.quota = NativeQuota()
+    transport.quota.restore_rate_limit(checkpoint)
+    await engine.poll()
     assert len(transport.calls) == 1
     assert engine.status.poll_attempt_count == count + 1
