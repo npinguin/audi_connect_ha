@@ -53,7 +53,7 @@
     {
       "path": "custom_components/audiconnect/audi_api.py",
       "upstream_blob": "9e569a7e93500498c16cda87ca2d01c73c8582d1",
-      "development_blob": "20e1c3a3d71c6695c6b8d69f3ccca217b8eef550"
+      "development_blob": "8b4c394f50493bf79f75a4d0f2b3fa4536b10ff2"
     },
     {
       "path": "custom_components/audiconnect/audi_connect_account.py",

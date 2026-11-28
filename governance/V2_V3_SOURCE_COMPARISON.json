@@ -237,7 +237,7 @@
     "audi_connect_account": "d71287a6f1a5f28ec052219d0a3e159e63f50fd3",
     "audi_account": "b7516b1e50d414a7936d3055848ebc76f8d45dcf",
     "audi_models": "c02252e54504e5c4fde3ed08e832eb5d3f7608cb",
-    "audi_api": "20e1c3a3d71c6695c6b8d69f3ccca217b8eef550",
+    "audi_api": "8b4c394f50493bf79f75a4d0f2b3fa4536b10ff2",
     "coordinator": "4ffe0233b1c868202c14608c45e131c0b6ffd601",
     "audi_entity": "8a2b30d7d265958dce57c3649b63149e18c97e05",
     "vehicle_controls": "5349b374beeffcbcc769ea8d6aab318849f50ddd",
@@ -282,6 +282,6 @@
   "shared_vehicle_redirect_guard": {
     "base": "49fc2ab338b0c91df1b6fbbbc6a938870a01f485",
     "previous_blob": "b1063bd0f840d8b26a59a96e8d7b52f791fd2ea6",
-    "description": "Owner-approved B55 shared transport correction: prevent redirect replay of vehicle writes; leave authentication redirects and existing command routing unchanged. Pinned hash renewed after targeted regression tests; physical qualification remains required."
+    "description": "Owner-approved B55 shared transport correction: prevent redirect and aiohttp disconnect replay of vehicle writes; leave authentication redirects and existing command routing unchanged. Pinned hash renewed after targeted regression tests; physical qualification remains required."
   }
 }

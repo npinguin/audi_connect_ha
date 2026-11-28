@@ -346,7 +346,8 @@ def test_known_plug_in_vehicles_offer_unknown_cable_state_without_oem_value():
         offered = []
         ha_platforms.setup("binary_sensor", entry, offered.extend)
         plugs = [
-            entity for entity in offered
+            entity
+            for entity in offered
             if entity.unique_id.endswith(("_plug_state", "_plug_lock_state"))
         ]
         assert len(plugs) == (2 if expected else 0)

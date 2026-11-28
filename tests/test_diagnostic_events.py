@@ -119,6 +119,37 @@ class TestVehicleTransport(unittest.IsolatedAsyncioTestCase):
             allow_redirects=True,
         )
         self.assertIs(session.request.call_args.kwargs["allow_redirects"], True)
+        self.assertNotIn("middlewares", session.request.call_args.kwargs)
+
+
+    async def test_actual_aiohttp_disconnect_never_replays_vehicle_write(self):
+        from aiohttp import ClientSession, web
+        from custom_components.audiconnect.audi_api import AudiAPI
+
+        calls = []
+
+        async def disconnect(request):
+            calls.append(request.method)
+            await request.read()
+            request.transport.abort()
+            return web.Response()
+
+        app = web.Application()
+        app.router.add_route("*", "/vehicle/v1/vehicles/VIN/charging/profiles", disconnect)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        try:
+            site = web.TCPSite(runner, "127.0.0.1", 0)
+            await site.start()
+            port = runner.addresses[0][1]
+            url = f"http://127.0.0.1:{port}/vehicle/v1/vehicles/VIN/charging/profiles"
+            async with ClientSession() as session:
+                for method in ("PUT", "POST"):
+                    with self.assertRaisesRegex(RuntimeError, "outcome uncertain"):
+                        await AudiAPI(session).request(method, url, data="{}")
+            self.assertEqual(calls, ["PUT", "POST"])
+        finally:
+            await runner.cleanup()
 
 
 if __name__ == "__main__":

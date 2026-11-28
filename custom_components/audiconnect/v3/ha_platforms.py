@@ -221,7 +221,10 @@ def setup(platform: str, entry: Any, async_add_entities: Any) -> None:
                 # or PHEV even when the OEM omits plug data. No false OFF.
                 from .vehicle import powertrain_identity
 
-                plug_expected = powertrain_identity(car)["value"] in ("electric", "phev")
+                plug_expected = powertrain_identity(car)["value"] in (
+                    "electric",
+                    "phev",
+                )
                 for ident, descriptor in sorted(attributes.items()):
                     if descriptor["platform"] != platform:
                         continue
@@ -243,8 +246,10 @@ def setup(platform: str, entry: Any, async_add_entities: Any) -> None:
                         and plug_expected
                         and ident == descriptor["id"]
                     )
-                    if not missing_plug and ident not in candidates and (
-                        ident != descriptor["id"] or not previously_offered
+                    if (
+                        not missing_plug
+                        and ident not in candidates
+                        and (ident != descriptor["id"] or not previously_offered)
                     ):
                         continue
                     _source, reading = projection_reading(
