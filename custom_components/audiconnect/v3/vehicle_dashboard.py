@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+from functools import cache
+from pathlib import Path
+
 import voluptuous as vol
 from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.components import websocket_api
@@ -111,7 +115,9 @@ def vehicle_list(hass, user):
                         definition.get("name")
                         or key.split(".", 1)[1].replace("_", " "),
                     ),
-                    "translation_key": None if registered.name else canonical_entity_translation_key(key, car),
+                    "translation_key": None
+                    if registered.name
+                    else canonical_entity_translation_key(key, car),
                     "control": user.permissions.check_entity(
                         registered.entity_id, POLICY_CONTROL
                     ),
@@ -121,17 +127,34 @@ def vehicle_list(hass, user):
         {
             **{key: value for key, value in row.items() if key != "entry_id"},
             "entities": sorted(row["entities"], key=lambda item: item["key"]),
-            **({"configuration_entry": row["entry_id"]} if getattr(user, "is_admin", False) else {}),
+            **(
+                {"configuration_entry": row["entry_id"]}
+                if getattr(user, "is_admin", False)
+                else {}
+            ),
         }
         for ident, row in sorted(vehicles.items())
         if ident not in conflicts
     ]
 
 
+@cache
+def _panel_labels():
+    """Static translation data; load outside the HA event loop."""
+    return json.loads(
+        (Path(__file__).parent / "frontend" / "vehicle_labels.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+
 @websocket_api.websocket_command({vol.Required("type"): "audiconnect/vehicle/list"})
 @websocket_api.async_response
 async def ws_vehicle_list(hass, connection, msg):
-    connection.send_result(msg["id"], {"vehicles": vehicle_list(hass, connection.user)})
+    labels = await hass.async_add_executor_job(_panel_labels)
+    connection.send_result(
+        msg["id"], {"vehicles": vehicle_list(hass, connection.user), "labels": labels}
+    )
 
 
 def vehicle_trips(hass, user, entity_id, *, offset=0, limit=100, export=False):

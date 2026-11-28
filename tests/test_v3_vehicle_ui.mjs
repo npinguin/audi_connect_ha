@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
+const panelLabels = JSON.parse(fs.readFileSync("custom_components/audiconnect/v3/frontend/vehicle_labels.json", "utf8"));
 let Panel;
 class FakeElement {
   attachShadow() {
@@ -55,6 +56,7 @@ const model = {
 };
 function fixture() {
   const panel = new Panel();
+  panel.labels = panelLabels;
   const calls = [];
   panel.vehicles = [
     {
@@ -221,14 +223,12 @@ test("service edits call the scoped local settings API only for admin", async ()
 
 test("charging and climate timers consume the native structured item envelope, not a guessed array", () => {
   const { panel } = fixture();
-  panel
-    .current()
-    .entities.push({
-      key: "sensor.charging_timer_enabled_count",
-      entity_id: "sensor.timers",
-      name: "Timers",
-      control: false,
-    });
+  panel.current().entities.push({
+    key: "sensor.charging_timer_enabled_count",
+    entity_id: "sensor.timers",
+    name: "Timers",
+    control: false,
+  });
   panel._hass.states["sensor.timers"] = {
     state: "1",
     attributes: {
@@ -269,14 +269,12 @@ test("fuel-only car does not advertise charging from a generic range sensor", ()
 });
 test("reported tyre evidence and connected service expiration are surfaced without false clearance", () => {
   const { panel } = fixture();
-  panel
-    .current()
-    .entities.push({
-      key: "sensor.service_overview",
-      entity_id: "sensor.service",
-      name: "Service",
-      control: false,
-    });
+  panel.current().entities.push({
+    key: "sensor.service_overview",
+    entity_id: "sensor.service",
+    name: "Service",
+    control: false,
+  });
   panel._hass.states["sensor.service"] = {
     state: "unknown",
     attributes: {
@@ -299,38 +297,65 @@ test("reported tyre evidence and connected service expiration are surfaced witho
   assert.match(panel.healthHTML(), /does not establish/);
 });
 
-
 test("configuration opens the correct authorized Audi account and native translated entity names are reused", () => {
   const { panel } = fixture();
   panel.current().configuration_entry = "account-2";
   assert.match(panel.configurationURL(), /#config_entry=account-2$/);
-  panel._hass.localize = (key) => key.endsWith(".v3_model.name") ? "Voertuigmodel" : "";
-  assert.equal(panel.entityLabel({...model,translation_key:"v3_model"}),"Voertuigmodel");
-  assert.equal(panel.entityLabel(model),"Model");
+  panel._hass.localize = (key) =>
+    key.endsWith(".v3_model.name") ? "Voertuigmodel" : "";
+  assert.equal(
+    panel.entityLabel({ ...model, translation_key: "v3_model" }),
+    "Voertuigmodel",
+  );
+  assert.equal(panel.entityLabel(model), "Model");
 });
 test("unknown HVAC mode still allows a supported native target preference without inventing HVAC state", async () => {
-  const {panel,calls}=fixture();
-  const climate={key:"climate.climatisation",entity_id:"climate.audi",name:"Climate",control:true};
+  const { panel, calls } = fixture();
+  const climate = {
+    key: "climate.climatisation",
+    entity_id: "climate.audi",
+    name: "Climate",
+    control: true,
+  };
   panel.current().entities.push(climate);
-  panel._hass.states[climate.entity_id]={state:"unknown",attributes:{supported_features:1,min_temp:15,max_temp:30,temperature:21,target_temperature_source:"local_pending"}};
-  assert.match(panel.climatePanel(climate),/Local preference/);
-  assert.match(panel.editor(climate,panel.state(climate)),/data-save/);
-  panel.drafts.set(climate.entity_id,"22");
+  panel._hass.states[climate.entity_id] = {
+    state: "unknown",
+    attributes: {
+      supported_features: 1,
+      min_temp: 15,
+      max_temp: 30,
+      temperature: 21,
+      target_temperature_source: "local_pending",
+    },
+  };
+  assert.match(panel.climatePanel(climate), /Local preference/);
+  assert.match(panel.editor(climate, panel.state(climate)), /data-save/);
+  panel.drafts.set(climate.entity_id, "22");
   await panel.save(climate);
-  assert.equal(calls[0][1],"set_temperature");
-  assert.equal(panel._hass.states[climate.entity_id].state,"unknown");
+  assert.equal(calls[0][1], "set_temperature");
+  assert.equal(panel._hass.states[climate.entity_id].state, "unknown");
 });
 
-
 test("consumer navigation and native state labels follow the signed-in user's language", () => {
-  const {panel}=fixture();
-  for (const [language,overview,charge] of [["nl","Overzicht","Laden"],["fr","Vue d’ensemble","Recharge"],["de","Übersicht","Laden"],["es","Overview","Charging"]]) {
-    panel._hass.language=language;
+  const { panel } = fixture();
+  for (const [language, overview, charge] of [
+    ["nl", "Overzicht", "Laden"],
+    ["fr", "Vue d’ensemble", "Recharge"],
+    ["de", "Übersicht", "Laden"],
+    ["es", "Overview", "Charging"],
+  ]) {
+    panel._hass.language = language;
     panel.render();
-    assert.match(panel.shadowRoot.innerHTML,new RegExp(">"+overview+"</button>"));
-    assert.match(panel.shadowRoot.innerHTML,new RegExp(">"+charge+"</button>"));
+    assert.match(
+      panel.shadowRoot.innerHTML,
+      new RegExp(">" + overview + "</button>"),
+    );
+    assert.match(
+      panel.shadowRoot.innerHTML,
+      new RegExp(">" + charge + "</button>"),
+    );
   }
-  panel._hass.language="nl";
-  panel._hass.formatEntityState=()=>"Vergrendeld";
-  assert.equal(panel.display(panel._hass.states["lock.audi"]),"Vergrendeld");
+  panel._hass.language = "nl";
+  panel._hass.formatEntityState = () => "Vergrendeld";
+  assert.equal(panel.display(panel._hass.states["lock.audi"]), "Vergrendeld");
 });
