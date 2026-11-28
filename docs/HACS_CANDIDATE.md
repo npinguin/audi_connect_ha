@@ -1,19 +1,18 @@
-# Audi Connect 3.0.0b58 — coherent vehicle experience
+# Audi Connect 3.0.0b59 — unified vehicle UX and authentication diagnosis
 
 Experimental HACS TEST prerelease. V2 remains the default and fallback; V3 is opt-in. This is not a stable release.
 
 ## What's changed
 
-- Vehicle Management groups status, settings and native controls around charging, cabin climate, security, parking, journeys, maintenance and vehicle identity rather than individual sensor cards.
-- Access summarizes available door and window observations with individual details on demand. Charging combines native targets, profile and current information. Maintenance distinguishes inspection, oil changes and locally configured service information.
-- Trip charts use readable measurement precision without changing stored history or export values. Parking uses the native HA map and reported position, not live GPS. Technical connected-service identifiers remain available on demand.
-- The optional administrator-only Engineering Workbench uses matching presentation conventions, task navigation, compact filters and better keyboard focus and disclosure retention. Existing discovery, mapping and evidence functions remain available.
-- Request feedback identifies the last recorded outcome without treating old gateway acceptance as current physical execution.
+- One Audi Connect application combines vehicle management and the optional administrator-only Engineering workspace. Navigation follows the selected account and vehicle; native Home Assistant permissions remain authoritative.
+- Service and local dealer details are grouped in one card. Existing settings and native controls remain available; locally entered information is not manufacturer service history.
+- Identity recovery retains model/year provenance and last-known evidence; an explicit conflicting manufacturer VIN is rejected without removing the account vehicle. Existing trusted Audi render selection is retained.
+- Engineering identity evidence exposes bounded issuer category, client match, token expiry and shared CARIAD-token context without displaying credentials. A GraphQL family scan stops on token-exchange denial instead of repeatedly querying a denied family.
 
-## Upgrade and test
+## Upgrade and diagnose
 
-Back up Home Assistant, update the existing integration and restart. Select V3 to test the new experience. Test both the normal Audi Connect sidebar and optional Engineering Workbench on mobile, tablet and desktop, in light and dark themes. Check vehicle selection, permissions, status and settings, supported controls, map, history/export, persistence, restart/reload and V2 rollback. No new Audi request is needed simply to navigate these views. Independently verify physical execution of supported commands; gateway acceptance is not execution proof.
+Back up Home Assistant, update the existing integration through HACS with prereleases enabled, and restart. Enable V3 and the Audi Connect dashboard; enable Engineering in the advanced options if needed. Select the vehicle and open Engineering to inspect the native CARIAD and GraphQL identity evidence. Run the reviewed read-only identity operation once and record the outcome, model/year/image provenance and sanitized auth context. Do not export tokens or account identifiers. Verify the single application, multi-account vehicle selection, permissions, local Service settings, restart/reload and V2 rollback. Independently verify any supported physical control against actual vehicle behavior.
 
 ## Known limitations
 
-Live UX and authenticated Home Assistant acceptance of this candidate remain to be performed. Q5 charging STOP reliability, location AC current physical evidence, manufacturer identity recovery, additional VIN-specific OEM records, timer writes and actual EU Data Act portal delivery remain open. Unsupported and unknown data are not fabricated. Use original vehicle capture timestamps for freshness; a cloud poll or HA entity update is not a new vehicle measurement.
+This checkpoint is for UX and native authentication diagnosis. Independent myAudi authorization, full OEM vehicle dossier (technical specifications, equipment, actual service history, warranty and document metadata), global live coverage and physical acceptance are not complete. A native GraphQL token-exchange denial remains possible; this release does not bypass Audi authorization or add a browser-token login. No new cloud requests are needed simply to navigate the application.
