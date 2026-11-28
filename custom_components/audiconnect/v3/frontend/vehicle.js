@@ -1655,18 +1655,53 @@ class AudiVehiclePanel extends HTMLElement {
   }
   tripChart(trips) {
     const metrics = [
-      ["mileage","Distance","km","distance"],
-      ["totalElectricConsumption","Electric","kWh","electric"],
-      ["totalFuelConsumption","Fuel","L","fuel"],
+      ["mileage", "Distance", "km", "distance"],
+      ["totalElectricConsumption", "Electric", "kWh", "electric"],
+      ["totalFuelConsumption", "Fuel", "L", "fuel"],
     ];
-    const records = trips.slice(0,12).reverse();
-    return metrics.map(([key,label,unit,style])=>{
-      const values=records.filter((trip)=>typeof trip[key]==="number" && Number.isFinite(trip[key]) && trip[key]>=0);
-      if (!values.length) return "";
-      const max=Math.max(1,...values.map((trip)=>trip[key]));
-      return '<div class="trip-chart '+style+'" aria-label="'+esc(this.tr(label))+'"><h3>'+esc(this.tr(label))+' · '+esc(unit)+'</h3>'+
-        values.map((trip)=>'<div><small>'+esc(new Date(trip.timestamp).toLocaleDateString(this._hass?.language))+'</small><div class="meter"><span style="width:'+100*trip[key]/max+'%"></span></div><span>'+esc(trip[key])+' '+esc(unit)+'</span></div>').join("")+'</div>';
-    }).join("");
+    const records = trips.slice(0, 12).reverse();
+    return metrics
+      .map(([key, label, unit, style]) => {
+        const values = records.filter(
+          (trip) =>
+            typeof trip[key] === "number" &&
+            Number.isFinite(trip[key]) &&
+            trip[key] >= 0,
+        );
+        if (!values.length) return "";
+        const max = Math.max(1, ...values.map((trip) => trip[key]));
+        return (
+          '<div class="trip-chart ' +
+          style +
+          '" aria-label="' +
+          esc(this.tr(label)) +
+          '"><h3>' +
+          esc(this.tr(label)) +
+          " · " +
+          esc(unit) +
+          "</h3>" +
+          values
+            .map(
+              (trip) =>
+                "<div><small>" +
+                esc(
+                  new Date(trip.timestamp).toLocaleDateString(
+                    this._hass?.language,
+                  ),
+                ) +
+                '</small><div class="meter"><span style="width:' +
+                (100 * trip[key]) / max +
+                '%"></span></div><span>' +
+                esc(trip[key]) +
+                " " +
+                esc(unit) +
+                "</span></div>",
+            )
+            .join("") +
+          "</div>"
+        );
+      })
+      .join("");
   }
   archiveHTML() {
     const row = this.row("sensor.trip_history");
@@ -1914,9 +1949,14 @@ class AudiVehiclePanel extends HTMLElement {
           "grid glance",
         );
         if (this.tab === "Trips & Consumption") {
-          for (const [prefix, label] of [["shortterm_", "Short-term statistics"], ["longterm_", "Long-term statistics"]]) {
-            const statistics = rows.filter((row)=>row.key.startsWith("sensor."+prefix+"trip_"));
-            body += this.section(label,statistics,"grid glance");
+          for (const [prefix, label] of [
+            ["shortterm_", "Short-term statistics"],
+            ["longterm_", "Long-term statistics"],
+          ]) {
+            const statistics = rows.filter((row) =>
+              row.key.startsWith("sensor." + prefix + "trip_"),
+            );
+            body += this.section(label, statistics, "grid glance");
             for (const row of statistics) used.add(row.entity_id);
           }
         }

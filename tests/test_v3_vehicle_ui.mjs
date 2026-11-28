@@ -445,14 +445,12 @@ test("manual language and dealer contact use official link and authorized local 
   panel._hass.language = "fr-BE";
   assert.equal(panel.manualURL(), "https://ownersmanual.audi.com/home/fr_FR");
   panel._hass.language = "en";
-  panel
-    .current()
-    .entities.push({
-      key: "sensor.local_dealer",
-      entity_id: "sensor.dealer",
-      name: "Dealer",
-      control: false,
-    });
+  panel.current().entities.push({
+    key: "sensor.local_dealer",
+    entity_id: "sensor.dealer",
+    name: "Dealer",
+    control: false,
+  });
   panel._hass.states["sensor.dealer"] = {
     state: "Audi",
     attributes: {
@@ -471,12 +469,21 @@ test("manual language and dealer contact use official link and authorized local 
   assert.equal(panel.dealerHTML(), "");
 });
 
-
 test("trip chart shows independent recorded consumption values and omits missing metrics", () => {
-  const {panel}=fixture();
-  const graph=panel.tripChart([{timestamp:"2026-11-27T10:00:00Z",mileage:12,totalElectricConsumption:0,totalFuelConsumption:1.4}]);
-  assert.match(graph,/12 km/);
-  assert.match(graph,/0 kWh/);
-  assert.match(graph,/1.4 L/);
-  assert.doesNotMatch(panel.tripChart([{timestamp:"2026-11-27T10:00:00Z",mileage:12}]),/kWh/);
+  const { panel } = fixture();
+  const graph = panel.tripChart([
+    {
+      timestamp: "2026-11-27T10:00:00Z",
+      mileage: 12,
+      totalElectricConsumption: 0,
+      totalFuelConsumption: 1.4,
+    },
+  ]);
+  assert.match(graph, /12 km/);
+  assert.match(graph, /0 kWh/);
+  assert.match(graph, /1.4 L/);
+  assert.doesNotMatch(
+    panel.tripChart([{ timestamp: "2026-11-27T10:00:00Z", mileage: 12 }]),
+    /kWh/,
+  );
 });
