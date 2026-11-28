@@ -1032,7 +1032,6 @@ test("maintenance links distinguish external records from synchronized history a
   assert.equal(panel.manualURL().includes("en_GB"), false);
 });
 
-
 test("independent model year stays visible without a confirmed model", () => {
   const { panel, calls } = fixture();
   panel._hass.states["sensor.model"] = {
