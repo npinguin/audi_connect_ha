@@ -195,6 +195,33 @@ async def test_portal_empty_notices_preserve_acknowledged_delivery_provenance():
     assert client.delivery_diagnostics[VIN] == expected
     assert await client.latest(VIN) is None
     assert client.delivery_diagnostics[VIN] == expected
+    from types import SimpleNamespace
+
+    from custom_components.audiconnect.v3.status_engine import StatusEngine
+
+    car = V3Vehicle(VIN, "Audi", "Q8", "q8", "DE")
+    other = V3Vehicle("WAUZZZ4M0MD123457", "Audi", "Q5", "q5", "DE")
+    status = StatusEngine(
+        hass=None,
+        entry=None,
+        auth=SimpleNamespace(data_act_client=client),
+        transport=None,
+        storage=None,
+        vehicles={VIN.lower(): car, other.vin.lower(): other},
+        profiles={},
+        discover=None,
+        known_inventory=None,
+        operation_request=None,
+        api_record=None,
+    )
+    report = status.data_act_poll_status(car)
+    assert {key: report[key] for key in expected} == expected
+    report = status.data_act_poll_status(other)
+    assert report["portal_file_created"] is None
+    assert report["newer_empty_portal_files"] is None
+    client.authorization_required = True
+    assert status.data_act_poll_status(car)["portal_file_created"] is None
+    client.authorization_required = False
     client._get.assert_awaited_once()
     assert await client.latest(VIN) is None
     assert client.delivery_diagnostics == {}
