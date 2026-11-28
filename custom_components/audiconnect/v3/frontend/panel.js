@@ -198,6 +198,11 @@ class AudiConnectV3Panel extends HTMLElement {
       await this._apiResults();
       this.error = "";
     } catch (err) {
+      if (this.applicationContext) {
+        this._resetVehicleSelection();
+        this.entries = [];
+        this.selected = this.vin = "";
+      }
       this.error = String(err.message || err);
     } finally {
       this.loading = false;
