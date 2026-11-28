@@ -11,7 +11,11 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from ..const import DOMAIN
 from ..local_extensions import get_local_dealer, update_local_dealer_options
 from .engine import V3Engine
-from .product_contract import entity_key, product_inventory
+from .product_contract import (
+    canonical_entity_translation_key,
+    entity_key,
+    product_inventory,
+)
 from .runtime import V3_DEFAULT, V3_ENABLED, V3_RUNTIME_OPTION
 from .trip_archive import trip_history_payload
 
@@ -107,6 +111,7 @@ def vehicle_list(hass, user):
                         definition.get("name")
                         or key.split(".", 1)[1].replace("_", " "),
                     ),
+                    "translation_key": None if registered.name else canonical_entity_translation_key(key, car),
                     "control": user.permissions.check_entity(
                         registered.entity_id, POLICY_CONTROL
                     ),
@@ -116,6 +121,7 @@ def vehicle_list(hass, user):
         {
             **{key: value for key, value in row.items() if key != "entry_id"},
             "entities": sorted(row["entities"], key=lambda item: item["key"]),
+            **({"configuration_entry": row["entry_id"]} if getattr(user, "is_admin", False) else {}),
         }
         for ident, row in sorted(vehicles.items())
         if ident not in conflicts

@@ -275,6 +275,9 @@ class AudiVehiclePanel extends HTMLElement {
   set hass(hass) {
     const before = this._hass;
     this._hass = hass;
+    if (hass.language !== before?.language && typeof hass.loadBackendTranslation === "function") {
+      void hass.loadBackendTranslation("entity", "audiconnect").then(() => this.render()).catch(() => {});
+    }
     if (!this.loaded && !this.loading) {
       void this.load();
       return;
@@ -287,6 +290,11 @@ class AudiVehiclePanel extends HTMLElement {
       const active = this.shadowRoot.activeElement?.dataset;
       if (!active?.editEntity && !active?.serviceField) this.render();
     }
+  }
+  entityLabel(row) {
+    const key = row.translation_key;
+    const domain = row.key.split(".")[0];
+    return (key && this._hass?.localize?.("component.audiconnect.entity." + domain + "." + key + ".name")) || row.name;
   }
   current() {
     return this.vehicles.find((v) => v.device_id === this.selected);
@@ -341,16 +349,17 @@ class AudiVehiclePanel extends HTMLElement {
     )
       return;
     this.busy.add(row.entity_id);
+    const selected = this.selected;
     this.message = "Sending request…";
     this.render();
     try {
       await this._hass.callService(row.key.split(".")[0], service, {
         entity_id: row.entity_id,
       });
-      this.message =
+      if (this.selected === selected) this.message =
         "Request returned. Check the reported vehicle state; physical execution is not confirmed.";
     } catch {
-      this.message =
+      if (this.selected === selected) this.message =
         "Request failed or outcome is uncertain. Check vehicle status before trying again.";
     } finally {
       this.busy.delete(row.entity_id);
@@ -359,7 +368,8 @@ class AudiVehiclePanel extends HTMLElement {
   }
   async save(row) {
     const s = this.state(row);
-    if (!row.control || !available(s) || this.busy.has(row.entity_id)) return;
+    if (!row.control || !s || s.state === "unavailable" || this.busy.has(row.entity_id) ||
+        (!available(s) && !row.key.startsWith("climate."))) return;
     const raw = this.drafts.get(row.entity_id);
     const domain = row.key.split(".")[0];
     const attrs = s.attributes || {};
@@ -405,6 +415,7 @@ class AudiVehiclePanel extends HTMLElement {
     )
       return;
     this.busy.add(row.entity_id);
+    const selected = this.selected;
     this.render();
     try {
       await this._hass.callService(domain, service, {
@@ -412,10 +423,10 @@ class AudiVehiclePanel extends HTMLElement {
         ...payload,
       });
       this.drafts.delete(row.entity_id);
-      this.message =
+      if (this.selected === selected) this.message =
         "Settings request returned. Check the reported value before relying on the change.";
     } catch {
-      this.message =
+      if (this.selected === selected) this.message =
         "Settings request failed or is uncertain. Your edit is retained.";
     } finally {
       this.busy.delete(row.entity_id);
@@ -526,7 +537,19 @@ class AudiVehiclePanel extends HTMLElement {
       );
   }
   hasTab(tab) {
-    if (tab === "Charging") return (this.current()?.entities || []).some((row) => GROUPS.Charging.test(row.key) && !["sensor.range", "sensor.hybrid_range", "sensor.primary_engine_range", "sensor.secondary_engine_range", "sensor.primary_engine_range_percent", "sensor.secondary_engine_range_percent"].includes(row.key));
+    if (tab === "Charging")
+      return (this.current()?.entities || []).some(
+        (row) =>
+          GROUPS.Charging.test(row.key) &&
+          ![
+            "sensor.range",
+            "sensor.hybrid_range",
+            "sensor.primary_engine_range",
+            "sensor.secondary_engine_range",
+            "sensor.primary_engine_range_percent",
+            "sensor.secondary_engine_range_percent",
+          ].includes(row.key),
+      );
     return (
       ["Overview", "Vehicle & Documents", "Settings"].includes(tab) ||
       (this.current()?.entities || []).some((row) => GROUPS[tab]?.test(row.key))
@@ -726,7 +749,8 @@ class AudiVehiclePanel extends HTMLElement {
     );
   }
   editor(row, s) {
-    if (!row.control || !available(s)) return "";
+    if (!row.control || !s || s.state === "unavailable" ||
+        (!available(s) && !row.key.startsWith("climate."))) return "";
     const attrs = s.attributes || {};
     const value =
       this.drafts.get(row.entity_id) ??
@@ -741,7 +765,7 @@ class AudiVehiclePanel extends HTMLElement {
     ) {
       field =
         '<input type="number" aria-label="' +
-        esc(row.name) +
+        esc(this.entityLabel(row)) +
         '" data-edit-entity="' +
         id +
         '" min="' +
@@ -782,7 +806,7 @@ class AudiVehiclePanel extends HTMLElement {
     ) {
       field =
         '<select aria-label="' +
-        esc(row.name) +
+        esc(this.entityLabel(row)) +
         '" data-edit-entity="' +
         id +
         '" ' +
@@ -845,7 +869,7 @@ class AudiVehiclePanel extends HTMLElement {
       .join("");
     return (
       '<article class="tile"><span class="label">' +
-      esc(row.name) +
+      esc(this.entityLabel(row)) +
       "</span>" +
       (!button
         ? "<strong>" + esc(valueText(s)) + "</strong>"
@@ -929,6 +953,10 @@ class AudiVehiclePanel extends HTMLElement {
       this.render();
     }
   }
+  configurationURL() {
+    const entry = this.current()?.configuration_entry;
+    return "/config/integrations/integration/audiconnect" + (typeof entry === "string" && entry ? "#config_entry=" + encodeURIComponent(entry) : "");
+  }
   serviceHTML() {
     if (!this.row("sensor.local_dealer") || !this._hass?.user?.is_admin)
       return "";
@@ -975,23 +1003,69 @@ class AudiVehiclePanel extends HTMLElement {
   climatePanel(row) {
     const state = this.state(row);
     const a = state?.attributes || {};
-    const temp = typeof a.temperature === "number" && Number.isFinite(a.temperature) ? a.temperature : null;
-    const unit = a.temperature_unit || this._hass?.config?.unit_system?.temperature || "°C";
-    const source = a.state_is_optimistic ? "Requested · awaiting vehicle" : quality(state);
+    const temp =
+      typeof a.temperature === "number" && Number.isFinite(a.temperature)
+        ? a.temperature
+        : null;
+    const unit =
+      a.temperature_unit ||
+      this._hass?.config?.unit_system?.temperature ||
+      "°C";
+    const targetSource = a.target_temperature_source === "local_pending" ? "Local preference · applied on next start" : a.target_temperature_source === "optimistic" ? "Requested temperature · awaiting vehicle" : a.target_temperature_source === "last_known_vehicle" ? "Last reported target" : "";
+    const source = a.state_is_optimistic
+      ? "Requested · awaiting vehicle"
+      : quality(state);
     const actions = actionsFor(row, state);
     const id = esc(row.entity_id);
     const busy = this.busy.has(row.entity_id) ? "disabled" : "";
-    const dial = temp !== null && Number.isFinite(a.min_temp) && Number.isFinite(a.max_temp) && a.max_temp > a.min_temp ?
-      '<svg viewBox="0 0 200 130" role="img" aria-label="Target temperature"><path d="M24 113 A80 80 0 1 1 176 113" fill="none" stroke="var(--divider-color)" stroke-width="10" stroke-linecap="round"/><path d="M24 113 A80 80 0 1 1 176 113" fill="none" stroke="var(--primary-color)" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="' +
-      Math.max(0,Math.min(100,100*(temp-a.min_temp)/(a.max_temp-a.min_temp))) + ' 100"/><text x="100" y="82" text-anchor="middle" fill="currentColor" font-size="32" font-weight="600">' +
-      esc(temp) + '°</text><text x="100" y="104" text-anchor="middle" fill="currentColor" font-size="11">' + esc(unit) + '</text></svg>' :
-      '<strong class="climate-unknown">Target temperature unavailable</strong>';
-    return '<section class="status-card climate-panel"><h2>Cabin climate</h2>' + dial +
-      '<p>' + esc(valueText(state)) + (source ? ' · ' + esc(source) : '') + '</p>' +
-      '<div class="actions">' + actions.map((action) => '<button class="action" data-entity="' + id +
-      '" data-service="' + esc(action.service) + '" ' + busy + '>' + esc(action.label) + '</button>').join("") +
-      '</div>' + this.editor(row,state) +
-      '<button data-entity="' + id + '" data-details>Climate details</button></section>';
+    const dial =
+      temp !== null &&
+      Number.isFinite(a.min_temp) &&
+      Number.isFinite(a.max_temp) &&
+      a.max_temp > a.min_temp
+        ? '<svg viewBox="0 0 200 130" role="img" aria-label="Target temperature"><path d="M24 113 A80 80 0 1 1 176 113" fill="none" stroke="var(--divider-color)" stroke-width="10" stroke-linecap="round"/><path d="M24 113 A80 80 0 1 1 176 113" fill="none" stroke="var(--primary-color)" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="' +
+          Math.max(
+            0,
+            Math.min(
+              100,
+              (100 * (temp - a.min_temp)) / (a.max_temp - a.min_temp),
+            ),
+          ) +
+          ' 100"/><text x="100" y="82" text-anchor="middle" fill="currentColor" font-size="32" font-weight="600">' +
+          esc(temp) +
+          '°</text><text x="100" y="104" text-anchor="middle" fill="currentColor" font-size="11">' +
+          esc(unit) +
+          "</text></svg>"
+        : '<strong class="climate-unknown">Target temperature unavailable</strong>';
+    return (
+      '<section class="status-card climate-panel"><h2>Cabin climate</h2>' +
+      dial +
+      (targetSource ? "<p class=\"muted\">" + esc(targetSource) + "</p>" : "") +
+      "<p>" +
+      esc(valueText(state)) +
+      (source ? " · " + esc(source) : "") +
+      "</p>" +
+      '<div class="actions">' +
+      actions
+        .map(
+          (action) =>
+            '<button class="action" data-entity="' +
+            id +
+            '" data-service="' +
+            esc(action.service) +
+            '" ' +
+            busy +
+            ">" +
+            esc(action.label) +
+            "</button>",
+        )
+        .join("") +
+      "</div>" +
+      this.editor(row, state) +
+      '<button data-entity="' +
+      id +
+      '" data-details>Climate details</button></section>'
+    );
   }
   chargingPanel() {
     const battery = this.reading("sensor.state_of_charge");
@@ -1001,48 +1075,146 @@ class AudiVehiclePanel extends HTMLElement {
     const eta = this.reading("sensor.remaining_charging_time");
     const complete = this.reading("sensor.charging_complete_time");
     const control = this.row("switch.charging");
-    const candidates = control && actionsFor(control,this.state(control)).length ? [control] :
-      ["button.start_charging_modern", "button.stop_charging_modern"].map((key)=>this.row(key)).filter(Boolean);
-    const actions = candidates.flatMap((row)=>actionsFor(row,this.state(row)).map((action)=>
-      '<button class="action" data-entity="' + esc(row.entity_id) + '" data-service="' + esc(action.service) +
-      '" ' + (this.busy.has(row.entity_id) ? "disabled" : "") + '>' +
-      esc(row.key === "button.start_charging_modern" ? "Start charging" : row.key === "button.stop_charging_modern" ? "Stop charging" : action.label) + '</button>')).join("");
+    const candidates =
+      control && actionsFor(control, this.state(control)).length
+        ? [control]
+        : ["button.start_charging_modern", "button.stop_charging_modern"]
+            .map((key) => this.row(key))
+            .filter(Boolean);
+    const actions = candidates
+      .flatMap((row) =>
+        actionsFor(row, this.state(row)).map(
+          (action) =>
+            '<button class="action" data-entity="' +
+            esc(row.entity_id) +
+            '" data-service="' +
+            esc(action.service) +
+            '" ' +
+            (this.busy.has(row.entity_id) ? "disabled" : "") +
+            ">" +
+            esc(
+              row.key === "button.start_charging_modern"
+                ? "Start charging"
+                : row.key === "button.stop_charging_modern"
+                  ? "Stop charging"
+                  : action.label,
+            ) +
+            "</button>",
+        ),
+      )
+      .join("");
     const n = Number(battery?.state);
-    const pct = available(battery) && battery.attributes?.unit_of_measurement === "%" && Number.isFinite(n) && n >= 0 && n <= 100;
-    const fields = [["Charging status",state],["Plug",plug],["Charging power",power],["Time remaining",eta],["Estimated completion",complete]].filter(([,s])=>s);
-    return '<section class="status-card charge-panel"><h2>Charging</h2>' +
-      (battery ? '<div class="charge-level"><strong>' + esc(valueText(battery)) + '</strong>' +
-      (quality(battery) ? '<small>' + esc(quality(battery)) + '</small>' : '') +
-      (pct ? '<div class="meter"><span style="width:' + n + '%"></span></div>' : '') + '</div>' : '') +
-      fields.map(([label,s])=>'<div class="status-row"><span>' + label + '</span><span class="status-value">' +
-      esc(valueText(s)) + (quality(s) ? '<small>'+esc(quality(s))+'</small>' : '') + '</span></div>').join("") +
-      (actions ? '<div class="actions">' + actions + '</div>' : '') + '</section>';
+    const pct =
+      available(battery) &&
+      battery.attributes?.unit_of_measurement === "%" &&
+      Number.isFinite(n) &&
+      n >= 0 &&
+      n <= 100;
+    const fields = [
+      ["Charging status", state],
+      ["Plug", plug],
+      ["Charging power", power],
+      ["Time remaining", eta],
+      ["Estimated completion", complete],
+    ].filter(([, s]) => s);
+    return (
+      '<section class="status-card charge-panel"><h2>Charging</h2>' +
+      (battery
+        ? '<div class="charge-level"><strong>' +
+          esc(valueText(battery)) +
+          "</strong>" +
+          (quality(battery)
+            ? "<small>" + esc(quality(battery)) + "</small>"
+            : "") +
+          (pct
+            ? '<div class="meter"><span style="width:' + n + '%"></span></div>'
+            : "") +
+          "</div>"
+        : "") +
+      fields
+        .map(
+          ([label, s]) =>
+            '<div class="status-row"><span>' +
+            label +
+            '</span><span class="status-value">' +
+            esc(valueText(s)) +
+            (quality(s) ? "<small>" + esc(quality(s)) + "</small>" : "") +
+            "</span></div>",
+        )
+        .join("") +
+      (actions ? '<div class="actions">' + actions + "</div>" : "") +
+      "</section>"
+    );
   }
   ownershipHTML() {
     const model = this.reading("sensor.model");
     const classification = this.reading("sensor.car_type");
-    const envelope = model?.attributes?.connected_services || classification?.attributes?.connected_services;
+    const envelope =
+      model?.attributes?.connected_services ||
+      classification?.attributes?.connected_services;
     const list = envelope?.data?.items;
     if (!Array.isArray(list)) return "";
-    return '<section class="status-card"><h2>Connected services</h2><p class="muted">Reported by Audi · ' +
-      esc(quality({state:"reported",attributes:envelope}) || "Capture time unknown") + '</p>' +
-      list.map((service)=>'<div class="status-row"><span>'+esc(title(service.id))+'</span><span class="status-value">' +
-        (service.expiration_date ? 'Expires '+esc(service.expiration_date.slice(0,10)) : "Expiry not reported") +
-        '</span></div>').join("") + (list.length ? "" : "<p>No service records returned.</p>") + '</section>';
+    return (
+      '<section class="status-card"><h2>Connected services</h2><p class="muted">Reported by Audi · ' +
+      esc(
+        quality({ state: "reported", attributes: envelope }) ||
+          "Capture time unknown",
+      ) +
+      "</p>" +
+      list
+        .map(
+          (service) =>
+            '<div class="status-row"><span>' +
+            esc(title(service.id)) +
+            '</span><span class="status-value">' +
+            (service.expiration_date
+              ? "Expires " + esc(service.expiration_date.slice(0, 10))
+              : "Expiry not reported") +
+            "</span></div>",
+        )
+        .join("") +
+      (list.length ? "" : "<p>No service records returned.</p>") +
+      "</section>"
+    );
   }
   healthHTML() {
-    const envelope = this.reading("sensor.service_overview")?.attributes?.health_warning_evidence;
+    const envelope = this.reading("sensor.service_overview")?.attributes
+      ?.health_warning_evidence;
     if (!envelope?.data) return "";
     const data = envelope.data;
-    const warningRows = Array.isArray(data.warnings?.items) ? data.warnings.items : [];
-    const campaigns = Array.isArray(data.campaigns?.items) ? data.campaigns.items : [];
-    const rows = [...warningRows,...campaigns].map((row)=>'<div class="status-row"><span>' +
-      esc(row.text || title(row.type || row.category || "Reported vehicle notice")) + '</span><span class="status-value">' +
-      esc(row.occurred_at || "") + '</span></div>').join("");
-    return '<section class="status-card"><h2>Vehicle health &amp; notices</h2><p class="muted">' +
-      esc(quality({state:"reported",attributes:envelope}) || "Capture time unknown") +
-      '</p>' + (data.tyre_warning_reported === true ? '<p class="attention">Tyre warning reported by Audi.</p>' : '') +
-      (rows || '<p>No specific warning was returned. This does not establish that the vehicle has no faults or recalls.</p>') + '</section>';
+    const warningRows = Array.isArray(data.warnings?.items)
+      ? data.warnings.items
+      : [];
+    const campaigns = Array.isArray(data.campaigns?.items)
+      ? data.campaigns.items
+      : [];
+    const rows = [...warningRows, ...campaigns]
+      .map(
+        (row) =>
+          '<div class="status-row"><span>' +
+          esc(
+            row.text ||
+              title(row.type || row.category || "Reported vehicle notice"),
+          ) +
+          '</span><span class="status-value">' +
+          esc(row.occurred_at || "") +
+          "</span></div>",
+      )
+      .join("");
+    return (
+      '<section class="status-card"><h2>Vehicle health &amp; notices</h2><p class="muted">' +
+      esc(
+        quality({ state: "reported", attributes: envelope }) ||
+          "Capture time unknown",
+      ) +
+      "</p>" +
+      (data.tyre_warning_reported === true
+        ? '<p class="attention">Tyre warning reported by Audi.</p>'
+        : "") +
+      (rows ||
+        "<p>No specific warning was returned. This does not establish that the vehicle has no faults or recalls.</p>") +
+      "</section>"
+    );
   }
   timersHTML() {
     const groups =
@@ -1119,7 +1291,7 @@ class AudiVehiclePanel extends HTMLElement {
               "Reported schedule",
           ) +
           " · Read-only vehicle schedule</p>" +
-          (content || "<p>No schedules reported in this response.</p>") +
+          (content || (envelope.data.received_count > 0 ? "<p>Schedules were returned but could not be interpreted.</p>" : "<p>No schedules reported in this response.</p>")) +
           "</section>"
         );
       })
@@ -1399,14 +1571,42 @@ class AudiVehiclePanel extends HTMLElement {
       } else {
         if (this.tab === "Charging") {
           body += this.chargingPanel();
-          for (const row of rows) if (["sensor.state_of_charge","sensor.charging_state","binary_sensor.plug_state","sensor.charging_power","sensor.remaining_charging_time","sensor.charging_complete_time","switch.charging","button.start_charging_modern","button.stop_charging_modern"].includes(row.key)) used.add(row.entity_id);
+          for (const row of rows)
+            if (
+              [
+                "sensor.state_of_charge",
+                "sensor.charging_state",
+                "binary_sensor.plug_state",
+                "sensor.charging_power",
+                "sensor.remaining_charging_time",
+                "sensor.charging_complete_time",
+                "switch.charging",
+                "button.start_charging_modern",
+                "button.stop_charging_modern",
+              ].includes(row.key)
+            )
+              used.add(row.entity_id);
         }
         if (this.tab === "Climate" && this.row("climate.climatisation")) {
           const climate = this.row("climate.climatisation");
           body += this.climatePanel(climate);
           used.add(climate.entity_id);
         }
-        const featured = primary.filter((row)=>!(this.tab === "Charging" && ["sensor.state_of_charge","sensor.charging_state","binary_sensor.plug_state","sensor.charging_power","sensor.remaining_charging_time","sensor.charging_complete_time"].includes(row.key)) && !(this.tab === "Climate" && row.key === "climate.climatisation"));
+        const featured = primary.filter(
+          (row) =>
+            !(
+              this.tab === "Charging" &&
+              [
+                "sensor.state_of_charge",
+                "sensor.charging_state",
+                "binary_sensor.plug_state",
+                "sensor.charging_power",
+                "sensor.remaining_charging_time",
+                "sensor.charging_complete_time",
+              ].includes(row.key)
+            ) &&
+            !(this.tab === "Climate" && row.key === "climate.climatisation"),
+        );
         body += this.section(
           this.tab === "Trips & Consumption" ? "Last trip" : "Current status",
           featured,
@@ -1445,7 +1645,8 @@ class AudiVehiclePanel extends HTMLElement {
       if (this.tab === "Location") body += this.locationHTML();
       if (this.tab === "Charging" || this.tab === "Climate")
         body += this.timersHTML();
-      if (this.tab === "Service & Health") body += this.healthHTML() + this.serviceHTML();
+      if (this.tab === "Service & Health")
+        body += this.healthHTML() + this.serviceHTML();
       if (this.tab === "Vehicle & Documents") body += this.ownershipHTML();
       if (this.tab === "Vehicle & Documents" && available(modelState))
         body +=
@@ -1476,12 +1677,12 @@ class AudiVehiclePanel extends HTMLElement {
           "</div></section>";
       if (this.tab === "Service & Health" && this._hass?.user?.is_admin)
         body +=
-          '<section><h2>Manage service details</h2><a href="/config/integrations/integration/audiconnect">Open Audi Connect configuration</a><p class="muted">Edit local dealer, warranty and appointment information in Service & maintenance.</p></section>';
+          '<section><h2>Manage service details</h2><a href="' + esc(this.configurationURL()) + '">Open Audi Connect configuration</a><p class="muted">Edit local dealer, warranty and appointment information in Service & maintenance.</p></section>';
       if (this.tab === "Settings")
         body +=
           "<section><h2>Configuration</h2>" +
           (this._hass?.user?.is_admin
-            ? '<p>Manage your account, vehicle preferences, service details and connected data sources.</p><div class="actions"><a href="/config/integrations/integration/audiconnect">Manage account &amp; preferences</a><a href="/config/devices/device/' +
+            ? '<p>Manage your account, vehicle preferences, service details and connected data sources.</p><div class="actions"><a href="' + esc(this.configurationURL()) + '">Manage account &amp; preferences</a><a href="/config/devices/device/' +
               esc(vehicle.device_id) +
               '">Vehicle device & entities</a></div>'
             : "<p>Account configuration requires a Home Assistant administrator. You can manage permitted vehicle controls on the function tabs.</p>") +

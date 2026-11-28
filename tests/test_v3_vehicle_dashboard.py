@@ -159,3 +159,14 @@ def test_local_service_settings_reuse_entry_options_and_scope(native):
             native.hass, admin, dealer.entity_id, {"warranty_expiry": "invalid"}
         )
     assert native.hass.config_entries.async_update_entry.call_count == 1
+
+
+def test_admin_configuration_entry_is_exact_and_not_exposed_to_read_only_user(native):
+    normal = user({"sensor.audi_model"})
+    normal.is_admin = False
+    assert "configuration_entry" not in panel.vehicle_list(native.hass, normal)[0]
+    admin = user({"sensor.audi_model"})
+    admin.is_admin = True
+    result = panel.vehicle_list(native.hass, admin)[0]
+    assert result["configuration_entry"] == native.entry.entry_id
+    assert result["entities"][0]["translation_key"] == "v3_model"

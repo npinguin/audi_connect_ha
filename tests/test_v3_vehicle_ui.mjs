@@ -197,14 +197,12 @@ test("trip chart uses only actual nonnegative distances and preserves zero", () 
 });
 test("service edits call the scoped local settings API only for admin", async () => {
   const { panel, calls } = fixture();
-  panel
-    .current()
-    .entities.push({
-      key: "sensor.local_dealer",
-      entity_id: "sensor.dealer",
-      name: "Dealer",
-      control: false,
-    });
+  panel.current().entities.push({
+    key: "sensor.local_dealer",
+    entity_id: "sensor.dealer",
+    name: "Dealer",
+    control: false,
+  });
   await panel.serviceDetails();
   assert.equal(calls.length, 0);
   panel._hass.user.is_admin = true;
@@ -221,36 +219,104 @@ test("service edits call the scoped local settings API only for admin", async ()
   assert.match(panel.message, /saved in Home Assistant/);
 });
 
-
 test("charging and climate timers consume the native structured item envelope, not a guessed array", () => {
-  const {panel} = fixture();
-  panel.current().entities.push({key:"sensor.charging_timer_enabled_count",entity_id:"sensor.timers",name:"Timers",control:false});
-  panel._hass.states["sensor.timers"]={state:"1",attributes:{charging_timers:{
-    data:{items:[{enabled:true,target_time_local:"07:30"}],received_count:1,normalized_count:1},vehicle_freshness:"stale_last_known"
-  }}};
-  panel.tab="Charging";
+  const { panel } = fixture();
+  panel
+    .current()
+    .entities.push({
+      key: "sensor.charging_timer_enabled_count",
+      entity_id: "sensor.timers",
+      name: "Timers",
+      control: false,
+    });
+  panel._hass.states["sensor.timers"] = {
+    state: "1",
+    attributes: {
+      charging_timers: {
+        data: {
+          items: [{ enabled: true, target_time_local: "07:30" }],
+          received_count: 1,
+          normalized_count: 1,
+        },
+        vehicle_freshness: "stale_last_known",
+      },
+    },
+  };
+  panel.tab = "Charging";
   panel.render();
-  assert.match(panel.shadowRoot.innerHTML,/07:30/);
-  assert.match(panel.shadowRoot.innerHTML,/Read-only vehicle schedule/);
-  assert.match(panel.shadowRoot.innerHTML,/Last known/);
+  assert.match(panel.shadowRoot.innerHTML, /07:30/);
+  assert.match(panel.shadowRoot.innerHTML, /Read-only vehicle schedule/);
+  assert.match(panel.shadowRoot.innerHTML, /Last known/);
 });
 test("fuel-only car does not advertise charging from a generic range sensor", () => {
-  const {panel} = fixture();
-  panel.current().entities = [model,{key:"sensor.range",entity_id:"sensor.range",name:"Range",control:false}];
-  panel._hass.states["sensor.range"]={state:"500",attributes:{unit_of_measurement:"km"}};
+  const { panel } = fixture();
+  panel.current().entities = [
+    model,
+    {
+      key: "sensor.range",
+      entity_id: "sensor.range",
+      name: "Range",
+      control: false,
+    },
+  ];
+  panel._hass.states["sensor.range"] = {
+    state: "500",
+    attributes: { unit_of_measurement: "km" },
+  };
   panel.render();
-  assert.doesNotMatch(panel.shadowRoot.innerHTML,/data-tab="Charging"/);
-  assert.match(panel.shadowRoot.innerHTML,/500 km/);
+  assert.doesNotMatch(panel.shadowRoot.innerHTML, /data-tab="Charging"/);
+  assert.match(panel.shadowRoot.innerHTML, /500 km/);
 });
 test("reported tyre evidence and connected service expiration are surfaced without false clearance", () => {
-  const {panel}=fixture();
-  panel.current().entities.push({key:"sensor.service_overview",entity_id:"sensor.service",name:"Service",control:false});
-  panel._hass.states["sensor.service"]={state:"unknown",attributes:{health_warning_evidence:{
-    data:{tyre_warning_reported:true,warnings:{items:[{text:"Check tyre pressure"}]},campaigns:{items:[]}}
-  }}};
-  assert.match(panel.healthHTML(),/Tyre warning reported/);
-  panel._hass.states["sensor.model"].attributes.connected_services={data:{items:[{id:"connect",expiration_date:"2027-11-01"}]}};
-  assert.match(panel.ownershipHTML(),/2027-11-01/);
-  panel._hass.states["sensor.service"].attributes.health_warning_evidence.data={};
-  assert.match(panel.healthHTML(),/does not establish/);
+  const { panel } = fixture();
+  panel
+    .current()
+    .entities.push({
+      key: "sensor.service_overview",
+      entity_id: "sensor.service",
+      name: "Service",
+      control: false,
+    });
+  panel._hass.states["sensor.service"] = {
+    state: "unknown",
+    attributes: {
+      health_warning_evidence: {
+        data: {
+          tyre_warning_reported: true,
+          warnings: { items: [{ text: "Check tyre pressure" }] },
+          campaigns: { items: [] },
+        },
+      },
+    },
+  };
+  assert.match(panel.healthHTML(), /Tyre warning reported/);
+  panel._hass.states["sensor.model"].attributes.connected_services = {
+    data: { items: [{ id: "connect", expiration_date: "2027-11-01" }] },
+  };
+  assert.match(panel.ownershipHTML(), /2027-11-01/);
+  panel._hass.states["sensor.service"].attributes.health_warning_evidence.data =
+    {};
+  assert.match(panel.healthHTML(), /does not establish/);
+});
+
+
+test("configuration opens the correct authorized Audi account and native translated entity names are reused", () => {
+  const { panel } = fixture();
+  panel.current().configuration_entry = "account-2";
+  assert.match(panel.configurationURL(), /#config_entry=account-2$/);
+  panel._hass.localize = (key) => key.endsWith(".v3_model.name") ? "Voertuigmodel" : "";
+  assert.equal(panel.entityLabel({...model,translation_key:"v3_model"}),"Voertuigmodel");
+  assert.equal(panel.entityLabel(model),"Model");
+});
+test("unknown HVAC mode still allows a supported native target preference without inventing HVAC state", async () => {
+  const {panel,calls}=fixture();
+  const climate={key:"climate.climatisation",entity_id:"climate.audi",name:"Climate",control:true};
+  panel.current().entities.push(climate);
+  panel._hass.states[climate.entity_id]={state:"unknown",attributes:{supported_features:1,min_temp:15,max_temp:30,temperature:21,target_temperature_source:"local_pending"}};
+  assert.match(panel.climatePanel(climate),/Local preference/);
+  assert.match(panel.editor(climate,panel.state(climate)),/data-save/);
+  panel.drafts.set(climate.entity_id,"22");
+  await panel.save(climate);
+  assert.equal(calls[0][1],"set_temperature");
+  assert.equal(panel._hass.states[climate.entity_id].state,"unknown");
 });
