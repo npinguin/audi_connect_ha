@@ -22,20 +22,20 @@ Use the existing PR review, not an additional workflow or a second governance ca
 
 ### Authoritative responsibilities
 
-| Owner           | Responsibility                                                                 |
-| --------------- | ------------------------------------------------------------------------------ |
-| Shared HA entry | Account/device association, config and runtime selection                       |
-| API             | Authentication, transport, family protocols and quota                          |
-| Catalog         | Canonical capabilities, operations, attributes and reviewed discovery metadata |
-| Status          | Read discovery, polling, normalization and freshness                           |
-| Vehicle         | Canonical vehicle identity and observations                                    |
-| Command         | Eligibility, execution, durable journal, verification                          |
-| Profiles        | Bindings and persistent evidence                                               |
-| HA              | Stable native entities, services and registry lifecycle                        |
-| Workbench       | Optional administrator analysis, configuration and test UX                     |
+| Owner             | Responsibility                                                                                                    |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Shared HA entry   | Account/device association, config and runtime selection                                                          |
+| API               | Authentication, transport, family protocols and quota                                                             |
+| Catalog           | Canonical capabilities, operations, attributes and reviewed discovery metadata                                    |
+| Status            | Read discovery, polling, normalization and freshness                                                              |
+| Vehicle           | Canonical vehicle identity and observations                                                                       |
+| Command           | Eligibility, execution, durable journal, verification                                                             |
+| Profiles          | Bindings and persistent evidence                                                                                  |
+| HA                | Stable native entities, services and registry lifecycle                                                           |
+| Workbench         | Optional administrator analysis, configuration and test UX                                                        |
 | Vehicle Dashboard | Permission-scoped HA user presentation; native entities and configuration, no independent state or control policy |
-| Diagnostics     | Read-only reporting and redaction                                              |
-| Engine          | Composition and lifecycle orchestration                                        |
+| Diagnostics       | Read-only reporting and redaction                                                                                 |
+| Engine            | Composition and lifecycle orchestration                                                                           |
 
 Read: API → status → vehicle → HA. Write: HA owning device → active runtime → command → API → shared status writer → vehicle/HA and verified native readback. Engineering: discover → configure → isolated test → explicit activation. A command must never be routed to an unrelated account by VIN. Ambiguous ownership fails closed.
 

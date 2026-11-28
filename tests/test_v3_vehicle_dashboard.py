@@ -29,6 +29,7 @@ def native(monkeypatch):
         identifiers={("audiconnect", vin)},
         config_entries={"account"},
     )
+
     def registered(key, entity_id):
         return NS(
             entity_id=entity_id,
@@ -46,28 +47,47 @@ def native(monkeypatch):
     trips = registered("sensor.trip_history", "sensor.audi_trips")
     lock = registered("lock.lock", "lock.audi")
     entities = [model, trips, lock]
-    registry = NS(async_get=lambda ident: next(
-        (row for row in entities if row.entity_id == ident), None
-    ))
-    hass = NS(config_entries=NS(
-        async_get_entry=lambda ident: entry if ident == entry.entry_id else None,
-        async_entries=lambda domain: [entry],
-    ))
+    registry = NS(
+        async_get=lambda ident: next(
+            (row for row in entities if row.entity_id == ident), None
+        )
+    )
+    hass = NS(
+        config_entries=NS(
+            async_get_entry=lambda ident: entry if ident == entry.entry_id else None,
+            async_entries=lambda domain: [entry],
+        )
+    )
     monkeypatch.setattr(panel.er, "async_get", lambda hass: registry)
     monkeypatch.setattr(
         panel.er, "async_entries_for_config_entry", lambda registry, ident: entities
     )
-    monkeypatch.setattr(panel.dr, "async_get", lambda hass: NS(
-        async_get=lambda ident: device if ident == device.id else None
-    ))
-    return NS(hass=hass, entry=entry, car=car, device=device, entities=entities,
-              model=model, trips=trips, lock=lock, vin=vin)
+    monkeypatch.setattr(
+        panel.dr,
+        "async_get",
+        lambda hass: NS(async_get=lambda ident: device if ident == device.id else None),
+    )
+    return NS(
+        hass=hass,
+        entry=entry,
+        car=car,
+        device=device,
+        entities=entities,
+        model=model,
+        trips=trips,
+        lock=lock,
+        vin=vin,
+    )
 
 
 def user(read, control=()):
-    return NS(permissions=NS(check_entity=lambda ident, policy: ident in (
-        read if policy == "read" else control
-    )))
+    return NS(
+        permissions=NS(
+            check_entity=lambda ident, policy: (
+                ident in (read if policy == "read" else control)
+            )
+        )
+    )
 
 
 def test_user_panel_independent_of_workbench_and_permission_scoped(native):

@@ -551,7 +551,10 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
         _async_register_services(hass)
         if selected_v3:
             from .v3.registry_lifecycle import async_apply_v3_entity_visibility
-            from .v3.dashboard import async_setup_dashboard, async_setup_vehicle_dashboard
+            from .v3.dashboard import (
+                async_setup_dashboard,
+                async_setup_vehicle_dashboard,
+            )
 
             await async_apply_v3_entity_visibility(hass, config_entry, True)
             await hass.config_entries.async_forward_entry_setups(

@@ -103,7 +103,8 @@ def vehicle_list(hass, user):
                     "name": _display_name(
                         registered.name or registered.original_name,
                         vin,
-                        definition.get("name") or key.split(".", 1)[1].replace("_", " "),
+                        definition.get("name")
+                        or key.split(".", 1)[1].replace("_", " "),
                     ),
                     "control": user.permissions.check_entity(
                         registered.entity_id, POLICY_CONTROL
