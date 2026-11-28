@@ -7,6 +7,7 @@ from collections import deque
 from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 from aiohttp import ClientResponseError, ClientSession
 from aiohttp.hdrs import METH_GET, METH_POST, METH_PUT
@@ -70,6 +71,14 @@ class AudiAPI:
             _LOGGER.debug("Headers: %s", headers)
             _LOGGER.debug("Kwargs: %s", kwargs)
             _LOGGER.debug("Proxy: %s", self.__proxy)
+
+        # A vehicle mutation must not be replayed by HTTP redirects. Leave
+        # authentication redirects and read-only regional discovery unchanged.
+        path = urlsplit(url).path.lower()
+        if method.upper() in ("POST", "PUT", "PATCH", "DELETE") and (
+            "/vehicles/" in path or path.startswith("/vehicle/v1/engine/")
+        ):
+            kwargs["allow_redirects"] = False
 
         try:
             async with asyncio.timeout(TIMEOUT):

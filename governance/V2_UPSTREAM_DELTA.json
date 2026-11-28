@@ -53,7 +53,7 @@
     {
       "path": "custom_components/audiconnect/audi_api.py",
       "upstream_blob": "9e569a7e93500498c16cda87ca2d01c73c8582d1",
-      "development_blob": "b1063bd0f840d8b26a59a96e8d7b52f791fd2ea6"
+      "development_blob": "20e1c3a3d71c6695c6b8d69f3ccca217b8eef550"
     },
     {
       "path": "custom_components/audiconnect/audi_connect_account.py",
@@ -94,6 +94,11 @@
       "path": "custom_components/audiconnect/device_tracker.py",
       "upstream_blob": "d817fe9dcb4012dec5d600b7d31a6512146d3b97",
       "development_blob": "58ba7b3e08b59a7e6c6b0216de460077be894650"
+    },
+    {
+      "path": "custom_components/audiconnect/diagnostic_events.py",
+      "upstream_blob": "7d6b41f009b8de4266a67a901e24f4e66805c2fc",
+      "development_blob": "a08b893637f54f4177b6b49c0e451e6517ba5bb4"
     },
     {
       "path": "custom_components/audiconnect/diagnostics.py",
