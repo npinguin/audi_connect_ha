@@ -143,8 +143,8 @@ def test_audiconnect_has_no_reverse_consumer_dependency():
     """External mobility and energy consumers do not own Audi runtime."""
     integration = V3.parent
     manifest = json.loads((integration / "manifest.json").read_text())
-    for dependency in (
-        manifest.get("dependencies", []) + manifest.get("after_dependencies", [])
+    for dependency in manifest.get("dependencies", []) + manifest.get(
+        "after_dependencies", []
     ):
         assert not any(
             token in dependency.lower()
