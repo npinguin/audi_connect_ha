@@ -1653,3 +1653,42 @@ async def test_enrollment_refusal_defers_only_affected_vehicle_and_survives_relo
     await engine.poll()
     assert transport.request_count == 4
     assert engine.vehicles[VIN.lower()].climate_state == "off"
+
+
+@pytest.mark.asyncio
+async def test_partial_fresh_inventory_after_restart_retains_known_model_year():
+    from custom_components.audiconnect.v3.transport import INVENTORY_OPERATION
+
+    engine, transport, store = engine_for()
+    original = transport.discover_vehicles
+
+    async def complete():
+        rows = await original()
+        rows[0]["vehicle"]["core"] = {"modelYear": 2022}
+        return rows
+
+    transport.discover_vehicles = complete
+    await engine.discover()
+    assert engine.require_vehicle(VIN).model_year == "2022"
+
+    async def load_identity(key, country):
+        return store.records[key]["manufacturer_identity"]
+
+    store.async_identity = load_identity
+    transport.discover_vehicles = original
+    restarted = V3Engine(
+        SimpleNamespace(),
+        SimpleNamespace(entry_id="example"),
+        engine.registry,
+        auth=engine.auth,
+        transport=transport,
+        storage=store,
+    )
+    await restarted.discover()
+    car = restarted.require_vehicle(VIN)
+    assert car.model == "Audi Q8 TFSI e"
+    assert car.model_year == "2022"
+    assert car.year_operation == INVENTORY_OPERATION
+    assert not car.identity_restored
+    assert store.records[VIN.lower()]["manufacturer_identity"]["year"] == "2022"
+    assert transport.calls == [("inventory",), ("inventory",)]
