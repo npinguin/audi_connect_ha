@@ -57,7 +57,11 @@ from .const import (
     uses_auth0,
 )
 from .coordinator import AudiDataUpdateCoordinator
-from .local_extensions import CONF_LOCAL_DEALERS, DEALER_FIELDS, update_local_dealer_options
+from .local_extensions import (
+    CONF_LOCAL_DEALERS,
+    DEALER_FIELDS,
+    update_local_dealer_options,
+)
 from .v3.coordinator_clean import NativeStatusUnavailable, V3CleanCoordinator
 from .v3.engine import V3Engine
 from .v3.service_commands import execute as v3_execute_action
@@ -275,11 +279,9 @@ async def _async_update_listener(
     if runtime_data is not None and runtime_data.v3 is not None:
         current = dict(config_entry.options)
         previous = runtime_data.options_snapshot
-        if (
-            runtime_data.data_snapshot == _reloadable_data(config_entry)
-            and {k: v for k, v in previous.items() if k != CONF_LOCAL_DEALERS}
-            == {k: v for k, v in current.items() if k != CONF_LOCAL_DEALERS}
-        ):
+        if runtime_data.data_snapshot == _reloadable_data(config_entry) and {
+            k: v for k, v in previous.items() if k != CONF_LOCAL_DEALERS
+        } == {k: v for k, v in current.items() if k != CONF_LOCAL_DEALERS}:
             # Local service entities read the live entry options. Refresh only
             # their existing coordinator projection; do not tear down OEM auth.
             runtime_data.options_snapshot = current

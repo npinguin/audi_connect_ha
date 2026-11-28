@@ -106,6 +106,7 @@ const OVERVIEW = [
   "sensor.parked_in",
   "sensor.mileage",
   "sensor.service_overview",
+  "binary_sensor.integration_problem",
 ];
 const GROUPS = {
   Charging:
@@ -121,7 +122,7 @@ const GROUPS = {
   "Service & Health":
     /^(sensor\.(service_|oil_|local_dealer|mileage)|binary_sensor\.(oil_level|braking_status))/,
   "Vehicle & Documents":
-    /^sensor\.(model|car_type|primary_engine_type|secondary_engine_type|vehicle_reported_|vehicle_data_|last_update_time|mileage|cloud_last_successful_poll|integration_status|data_act_status|last_error)/,
+    /^(sensor\.(model|car_type|primary_engine_type|secondary_engine_type|vehicle_reported_|vehicle_data_|last_update_time|mileage|cloud_last_successful_poll|integration_status|data_act_status|last_error)|binary_sensor\.integration_problem)/,
 };
 const QUICK = [
   "switch.charging",
@@ -309,12 +310,20 @@ class AudiVehiclePanel extends HTMLElement {
       return;
     }
     const rows = this.current()?.entities || [];
-    const userChanged = before && (before.user?.id !== hass.user?.id ||
-      before.user?.is_admin !== hass.user?.is_admin);
-    const registryChanged = before && (before.entities !== hass.entities ||
-      before.devices !== hass.devices ||
-      (before.connected === false && hass.connected === true) ||
-      rows.some((row)=>Boolean(before.states[row.entity_id]) !== Boolean(hass.states[row.entity_id])));
+    const userChanged =
+      before &&
+      (before.user?.id !== hass.user?.id ||
+        before.user?.is_admin !== hass.user?.is_admin);
+    const registryChanged =
+      before &&
+      (before.entities !== hass.entities ||
+        before.devices !== hass.devices ||
+        (before.connected === false && hass.connected === true) ||
+        rows.some(
+          (row) =>
+            Boolean(before.states[row.entity_id]) !==
+            Boolean(hass.states[row.entity_id]),
+        ));
     if (userChanged || registryChanged) {
       if (userChanged) {
         this.resetVehicleView();
@@ -352,13 +361,25 @@ class AudiVehiclePanel extends HTMLElement {
   observationLabel(state) {
     const q = this.qualityLabel(state);
     const stamp = Date.parse(state?.attributes?.vehicle_captured);
-    return [q, Number.isFinite(stamp) ? new Date(stamp).toLocaleString(this._hass?.language) : ""].filter(Boolean).join(" · ");
+    return [
+      q,
+      Number.isFinite(stamp)
+        ? new Date(stamp).toLocaleString(this._hass?.language)
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
   }
   identityLabel(state) {
     const a = state?.attributes || {};
     if (!available(state)) return this.tr("Identity not confirmed");
-    return this.tr(a.presentation_source === "ha_registry_last_known" ? "Last known registry identity" :
-      a.identity_restored ? "Last known manufacturer identity" : "Manufacturer information when reported");
+    return this.tr(
+      a.presentation_source === "ha_registry_last_known"
+        ? "Last known registry identity"
+        : a.identity_restored
+          ? "Last known manufacturer identity"
+          : "Manufacturer information when reported",
+    );
   }
   display(state) {
     if (!available(state)) return this.tr(valueText(state));
@@ -385,7 +406,9 @@ class AudiVehiclePanel extends HTMLElement {
     );
   }
   current() {
-    return this.revalidating ? undefined : this.vehicles.find((v) => v.device_id === this.selected);
+    return this.revalidating
+      ? undefined
+      : this.vehicles.find((v) => v.device_id === this.selected);
   }
   state(row) {
     return this._hass?.states?.[row.entity_id];
@@ -402,15 +425,17 @@ class AudiVehiclePanel extends HTMLElement {
         type: "audiconnect/vehicle/list",
       });
       if (this.reloadPending) return;
-      const previous = this.vehicles.find((v)=>v.device_id === this.selected);
+      const previous = this.vehicles.find((v) => v.device_id === this.selected);
       this.vehicles = result.vehicles || [];
       this.labels = result.labels || this.labels;
       this.revalidating = false;
       if (!this.current()) this.selected = this.vehicles[0]?.device_id || "";
       const current = this.current();
-      if (previous?.device_id !== current?.device_id ||
-          previous?.configuration_entry !== current?.configuration_entry ||
-          JSON.stringify(previous?.entities) !== JSON.stringify(current?.entities))
+      if (
+        previous?.device_id !== current?.device_id ||
+        previous?.configuration_entry !== current?.configuration_entry ||
+        JSON.stringify(previous?.entities) !== JSON.stringify(current?.entities)
+      )
         this.resetVehicleView();
       this.message = "";
     } catch {
@@ -788,6 +813,14 @@ class AudiVehiclePanel extends HTMLElement {
         : "")
     );
   }
+  actionHTML(row, action, icon = "") {
+    if (!row || !action) return "";
+    return '<button class="action" data-entity="' + esc(row.entity_id) +
+      '" data-service="' + esc(action.service) + '" ' +
+      (this.loading || this.busy.has(row.entity_id) ? "disabled" : "") + '>' +
+      (icon ? '<ha-icon icon="' + esc(icon) + '"></ha-icon>' : "") +
+      esc(this.tr(action.label)) + "</button>";
+  }
   homeActions() {
     const link = (tab, label, icon) =>
       this.hasTab(tab)
@@ -800,19 +833,7 @@ class AudiVehiclePanel extends HTMLElement {
           "</button>"
         : "";
     const button = (row, action, icon, label) =>
-      row && action
-        ? '<button data-entity="' +
-          esc(row.entity_id) +
-          '" data-service="' +
-          esc(action.service) +
-          '" ' +
-          (this.busy.has(row.entity_id) ? "disabled" : "") +
-          '><ha-icon icon="' +
-          icon +
-          '"></ha-icon>' +
-          esc(this.tr(label)) +
-          "</button>"
-        : "";
+      row && action ? this.actionHTML(row, {...action, label}, icon) : "";
     const lock = this.row("lock.lock");
     const state = lock && this.state(lock);
     const lockAction =
@@ -860,6 +881,7 @@ class AudiVehiclePanel extends HTMLElement {
       ["sensor.climatisation_state", "Climate", "mdi:fan", "Climate"],
       ["sensor.parked_in", "Location", "mdi:map-marker-outline", "Location"],
       ["sensor.mileage", "Odometer", "mdi:gauge", "Vehicle & Documents"],
+      ["binary_sensor.integration_problem", "Integration status", "mdi:cloud-alert", "Vehicle & Documents"],
     ];
     const rows = entries
       .filter(([key]) => this.row(key))
@@ -889,6 +911,7 @@ class AudiVehiclePanel extends HTMLElement {
         esc(this.tr("Maintenance")) +
         '</span><span class="status-value">' +
         esc(this.display(service)) +
+        (this.observationLabel(service) ? "<small>" + esc(this.observationLabel(service)) + "</small>" : "") +
         '</span><ha-icon icon="mdi:chevron-right"></ha-icon></button></section>'
       : "";
     return (
@@ -1039,22 +1062,8 @@ class AudiVehiclePanel extends HTMLElement {
     const control =
       row.control && /^(number|select|climate|switch|lock)\./.test(row.key);
     const button = row.key.startsWith("button.");
-    const busy = this.busy.has(row.entity_id);
     const detail = this.observationLabel(s);
-    const controls = actions
-      .map(
-        (x) =>
-          '<button class="action" data-entity="' +
-          esc(row.entity_id) +
-          '" data-service="' +
-          esc(x.service) +
-          '" ' +
-          (busy ? "disabled" : "") +
-          ">" +
-          esc(this.tr(x.label)) +
-          "</button>",
-      )
-      .join("");
+    const controls = actions.map((action)=>this.actionHTML(row,action)).join("");
     return (
       '<article class="tile"><span class="label">' +
       esc(this.entityLabel(row)) +
@@ -1251,7 +1260,6 @@ class AudiVehiclePanel extends HTMLElement {
       : this.observationLabel(state);
     const actions = actionsFor(row, state);
     const id = esc(row.entity_id);
-    const busy = this.busy.has(row.entity_id) ? "disabled" : "";
     const dial =
       temp !== null &&
       Number.isFinite(a.min_temp) &&
@@ -1288,20 +1296,7 @@ class AudiVehiclePanel extends HTMLElement {
       (source ? " · " + esc(this.tr(source)) : "") +
       "</p>" +
       '<div class="actions">' +
-      actions
-        .map(
-          (action) =>
-            '<button class="action" data-entity="' +
-            id +
-            '" data-service="' +
-            esc(action.service) +
-            '" ' +
-            busy +
-            ">" +
-            esc(this.tr(action.label)) +
-            "</button>",
-        )
-        .join("") +
+      actions.map((action)=>this.actionHTML(row,action)).join("") +
       "</div>" +
       this.editor(row, state) +
       this.commandFeedback([row]) +
@@ -1337,20 +1332,7 @@ class AudiVehiclePanel extends HTMLElement {
         ? [{ row, service: "press", label }]
         : [];
     });
-    const actions = choices
-      .map(
-        ({ row, service, label }) =>
-          '<button class="action" data-entity="' +
-          esc(row.entity_id) +
-          '" data-service="' +
-          esc(service) +
-          '" ' +
-          (this.busy.has(row.entity_id) ? "disabled" : "") +
-          ">" +
-          esc(this.tr(label)) +
-          "</button>",
-      )
-      .join("");
+    const actions = choices.map(({row,service,label})=>this.actionHTML(row,{service,label})).join("");
     const n = Number(battery?.state);
     const pct =
       available(battery) &&
@@ -1495,47 +1477,144 @@ class AudiVehiclePanel extends HTMLElement {
     );
   }
   timersHTML() {
-    const groups = this.tab === "Charging"
-      ? [
-        [["sensor.charging_timer_enabled_count","sensor.charging_state"],"charging_timers","Charging schedules"],
-        [["sensor.charging_state","sensor.charging_timer_enabled_count"],"departure_charging_timers","Departure schedules"],
-      ] : [
-        [["climate.climatisation","sensor.climatisation_timer_enabled_count"],"climate_timers","Climate schedules"],
-        [["climate.climatisation"],"departure_climate_timers","Departure schedules"],
-        [["climate.climatisation","sensor.climatisation_timer_enabled_count"],"ventilation_timers","Ventilation schedules"],
-      ];
-    const enabled = (v) => this.tr(v === true ? "Enabled" : v === false ? "Disabled" : "Unknown");
-    return groups.map(([keys, detail, label]) => {
-      // These native entities project the same canonical detail, not separate sources.
-      const envelope = keys.map((key)=>this.reading(key)?.attributes?.[detail])
-        .find((value)=>Array.isArray(value?.data?.items));
-      if (!envelope) return "";
-      const content = envelope.data.items.map((timer)=>{
-        const time = timer.departure_datetime_local || timer.target_datetime_local ||
-          timer.start_datetime_local || timer.departure_time_local ||
-          timer.target_time_local || timer.start_time_local || timer.target_datetime || timer.start_datetime;
-        const days = timer.recurring_on && Object.keys(timer.recurring_on)
-          .filter((day)=>timer.recurring_on[day] === true);
-        const recurrence = days?.length ? days : Array.isArray(timer.repetition_days) ? timer.repetition_days : [];
-        const windows = Array.isArray(timer.preferred_charging_times) ? timer.preferred_charging_times : [];
-        return '<div class="status-row"><span>' + esc(time || this.tr("Time not reported")) +
-          (recurrence.length ? '<small>' + esc(this.tr("Reported recurrence")) + ': ' +
-            esc(recurrence.map((day)=>this.tr(String(day))).join(", ")) + '</small>' : '') +
-          (typeof timer.climatisation === "boolean" ? '<small>' + esc(this.tr("Climate on departure")) +
-            ': ' + esc(enabled(timer.climatisation)) + '</small>' : '') +
-          windows.map((window)=>'<small>' + esc(this.tr("Preferred charging window")) + ': ' +
-            esc(window.start_time_local || this.tr("Time not reported")) + ' – ' +
-            esc(window.end_time_local || this.tr("Time not reported")) + ' · ' +
-            esc(enabled(window.enabled)) + '</small>').join("") +
-          '</span><span class="status-value">' + esc(enabled(timer.enabled)) + '</span></div>';
-      }).join("");
-      return '<section class="status-card"><h2>' + esc(this.tr(label)) +
-        '</h2><p class="muted">' + esc(this.observationLabel({state:"reported", attributes:envelope}) ||
-          this.tr("Reported schedule")) + ' · ' + esc(this.tr("Read-only vehicle schedule")) + '</p>' +
-        (content || '<p>' + esc(this.tr(envelope.data.received_count > 0 ?
-          "Schedules were returned but could not be interpreted." : "No schedules reported in this response.")) + '</p>') +
-        '</section>';
-    }).join("");
+    const groups =
+      this.tab === "Charging"
+        ? [
+            [
+              ["sensor.charging_timer_enabled_count", "sensor.charging_state"],
+              "charging_timers",
+              "Charging schedules",
+            ],
+            [
+              ["sensor.charging_state", "sensor.charging_timer_enabled_count"],
+              "departure_charging_timers",
+              "Departure schedules",
+            ],
+          ]
+        : [
+            [
+              [
+                "climate.climatisation",
+                "sensor.climatisation_timer_enabled_count",
+              ],
+              "climate_timers",
+              "Climate schedules",
+            ],
+            [
+              ["climate.climatisation"],
+              "departure_climate_timers",
+              "Departure schedules",
+            ],
+            [
+              [
+                "climate.climatisation",
+                "sensor.climatisation_timer_enabled_count",
+              ],
+              "ventilation_timers",
+              "Ventilation schedules",
+            ],
+          ];
+    const enabled = (v) =>
+      this.tr(v === true ? "Enabled" : v === false ? "Disabled" : "Unknown");
+    return groups
+      .map(([keys, detail, label]) => {
+        // These native entities project the same canonical detail, not separate sources.
+        const envelope = keys
+          .map((key) => this.reading(key)?.attributes?.[detail])
+          .find((value) => Array.isArray(value?.data?.items));
+        if (!envelope) return "";
+        const content = envelope.data.items
+          .map((timer) => {
+            const time =
+              timer.departure_datetime_local ||
+              timer.target_datetime_local ||
+              timer.start_datetime_local ||
+              timer.departure_time_local ||
+              timer.target_time_local ||
+              timer.start_time_local ||
+              timer.target_datetime ||
+              timer.start_datetime;
+            const days =
+              timer.recurring_on &&
+              Object.keys(timer.recurring_on).filter(
+                (day) => timer.recurring_on[day] === true,
+              );
+            const recurrence = days?.length
+              ? days
+              : Array.isArray(timer.repetition_days)
+                ? timer.repetition_days
+                : [];
+            const windows = Array.isArray(timer.preferred_charging_times)
+              ? timer.preferred_charging_times
+              : [];
+            return (
+              '<div class="status-row"><span>' +
+              esc(time || this.tr("Time not reported")) +
+              (recurrence.length
+                ? "<small>" +
+                  esc(this.tr("Reported recurrence")) +
+                  ": " +
+                  esc(
+                    recurrence.map((day) => this.tr(String(day))).join(", "),
+                  ) +
+                  "</small>"
+                : "") +
+              (typeof timer.climatisation === "boolean"
+                ? "<small>" +
+                  esc(this.tr("Climate on departure")) +
+                  ": " +
+                  esc(enabled(timer.climatisation)) +
+                  "</small>"
+                : "") +
+              windows
+                .map(
+                  (window) =>
+                    "<small>" +
+                    esc(this.tr("Preferred charging window")) +
+                    ": " +
+                    esc(
+                      window.start_time_local || this.tr("Time not reported"),
+                    ) +
+                    " – " +
+                    esc(window.end_time_local || this.tr("Time not reported")) +
+                    " · " +
+                    esc(enabled(window.enabled)) +
+                    "</small>",
+                )
+                .join("") +
+              '</span><span class="status-value">' +
+              esc(enabled(timer.enabled)) +
+              "</span></div>"
+            );
+          })
+          .join("");
+        return (
+          '<section class="status-card"><h2>' +
+          esc(this.tr(label)) +
+          '</h2><p class="muted">' +
+          esc(
+            this.observationLabel({
+              state: "reported",
+              attributes: envelope,
+            }) || this.tr("Reported schedule"),
+          ) +
+          " · " +
+          esc(this.tr("Read-only vehicle schedule")) +
+          "</p>" +
+          (content ||
+            "<p>" +
+              esc(
+                this.tr(
+                  envelope.data.received_count > 0
+                    ? "Schedules were returned but could not be interpreted."
+                    : "No schedules reported in this response.",
+                ),
+              ) +
+              "</p>") +
+          "</section>"
+        );
+      })
+      .join("");
   }
   locationHTML() {
     const row = this.row("device_tracker.position");
@@ -1589,7 +1668,8 @@ class AudiVehiclePanel extends HTMLElement {
     try {
       const helpers = await window.loadCardHelpers();
       if (
-        this.scopeVersion !== scope || this.tab !== "Location" ||
+        this.scopeVersion !== scope ||
+        this.tab !== "Location" ||
         this.row("device_tracker.position")?.entity_id !== key
       )
         return;
@@ -1607,6 +1687,7 @@ class AudiVehiclePanel extends HTMLElement {
       // Native more-info remains available; do not send coordinates to another provider.
     } finally {
       this.mapLoading = false;
+      if (this.scopeVersion !== scope && this.tab === "Location" && this.current()) void this.mountMap();
     }
   }
   tripChart(trips) {
@@ -1799,7 +1880,9 @@ class AudiVehiclePanel extends HTMLElement {
             .filter(Boolean)
             .join(" · "),
         ) +
-        "</p><p class=\"muted\">" + esc(this.identityLabel(modelState)) + "</p>" +
+        '</p><p class="muted">' +
+        esc(this.identityLabel(modelState)) +
+        "</p>" +
         (status
           ? '<p class="hero-status">' +
             esc(status) +
@@ -1812,7 +1895,9 @@ class AudiVehiclePanel extends HTMLElement {
         selector +
         "</div>" +
         (this.tab === "Overview" && image
-          ? '<div class="vehicle-picture"><img referrerpolicy="no-referrer" alt="' + esc(this.tr("Manufacturer vehicle image")) + '" src="' +
+          ? '<div class="vehicle-picture"><img referrerpolicy="no-referrer" alt="' +
+            esc(this.tr("Manufacturer vehicle image")) +
+            '" src="' +
             esc(image) +
             '"></div>'
           : "") +
@@ -1857,6 +1942,7 @@ class AudiVehiclePanel extends HTMLElement {
               "sensor.service_overview",
               "sensor.vehicle_data_freshness",
               "sensor.vehicle_data_age",
+              "binary_sensor.integration_problem",
             ].includes(row.key)
           )
             used.add(row.entity_id);

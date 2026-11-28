@@ -129,7 +129,9 @@ async def test_v3_setup_keeps_optional_channel_only_after_valid_inventory(
         config_entries=SimpleNamespace(async_forward_entry_setups=forward),
         async_add_executor_job=AsyncMock(return_value=object()),
     )
-    setup_panel = AsyncMock(side_effect=RuntimeError('panel unavailable') if panel_failure else None)
+    setup_panel = AsyncMock(
+        side_effect=RuntimeError("panel unavailable") if panel_failure else None
+    )
     monkeypatch.setattr(dashboard, "async_setup_vehicle_dashboard", setup_panel)
     monkeypatch.setattr(integration, "AudiAccount", Mock())
     monkeypatch.setattr(integration, "V3Engine", Mock(return_value=engine))
@@ -184,7 +186,9 @@ async def test_local_service_only_update_preserves_v3_runtime(other_change):
         options["scan_interval"] = 30
     if other_change == "data":
         data["region"] = "FR"
-    entry = SimpleNamespace(entry_id="test", data=data, options=options, runtime_data=runtime)
+    entry = SimpleNamespace(
+        entry_id="test", data=data, options=options, runtime_data=runtime
+    )
     hass = SimpleNamespace(config_entries=SimpleNamespace(async_reload=AsyncMock()))
     await integration._async_update_listener(hass, entry)
     if other_change is None:

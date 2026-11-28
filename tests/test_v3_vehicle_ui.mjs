@@ -390,7 +390,7 @@ test("registry change immediately drops the previous vehicle's archive and reloa
   };
   panel.hass = { ...panel._hass, entities: {} };
   assert.equal(panel.current(), undefined);
-  assert.doesNotMatch(panel.shadowRoot.innerHTML,/Private/);
+  assert.doesNotMatch(panel.shadowRoot.innerHTML, /Private/);
   await panel.run(lock, "unlock");
   assert.equal(calls.length, 1);
   complete({ vehicles: [], labels: panelLabels });
@@ -489,43 +489,112 @@ test("trip chart shows independent recorded consumption values and omits missing
   );
 });
 
-
 test("unrelated registry update preserves authorized drafts and archive after revalidation", async () => {
-  const {panel,calls}=fixture();
-  panel.drafts.set(target.entity_id,"90");
-  const archive={total:1,trips:[{mileage:12}]};
-  panel.archive=archive;
-  panel.hass={...panel._hass,entities:{}};
-  assert.equal(panel.current(),undefined);
-  await panel.run(lock,"unlock");
+  const { panel, calls } = fixture();
+  panel.drafts.set(target.entity_id, "90");
+  const archive = { total: 1, trips: [{ mileage: 12 }] };
+  panel.archive = archive;
+  panel.hass = { ...panel._hass, entities: {} };
+  assert.equal(panel.current(), undefined);
+  await panel.run(lock, "unlock");
   await Promise.resolve();
-  assert.equal(calls.length,1);
-  assert.equal(panel.drafts.get(target.entity_id),"90");
-  assert.equal(panel.archive,archive);
-  assert.equal(panel.current().device_id,"device");
+  assert.equal(calls.length, 1);
+  assert.equal(panel.drafts.get(target.entity_id), "90");
+  assert.equal(panel.archive, archive);
+  assert.equal(panel.current().device_id, "device");
 });
 
 test("reported timer variants from native alternate entities are visible without writes", () => {
-  const {panel,calls}=fixture();
-  panel.current().entities.push({key:"sensor.charging_state",entity_id:"sensor.charge",name:"Charging",control:false});
-  panel._hass.states["sensor.charge"]={state:"ready",attributes:{charging_timers:{data:{items:[{enabled:true,departure_time_local:"08:00",repetition_days:["monday","friday"],climatisation:true,preferred_charging_times:[{start_time_local:"01:00",end_time_local:"05:00",enabled:false}]}],received_count:1},vehicle_freshness:"stale_last_known"}}};
-  panel.tab="Charging";
-  const html=panel.timersHTML();
-  for(const value of ["08:00","monday, friday","Climate on departure","Preferred charging window","01:00","05:00","Disabled","Last known"])assert.ok(html.includes(value),value);
-  assert.equal(calls.length,0);
-  panel.current().entities.push({key:"sensor.climatisation_timer_enabled_count",entity_id:"sensor.climate_timers",name:"Timers",control:false});
-  panel._hass.states["sensor.climate_timers"]={state:"1",attributes:{climate_timers:{data:{items:[{target_time_local:"06:30",enabled:true}]}}}};
-  panel.tab="Climate";
-  assert.match(panel.timersHTML(),/06:30/);
+  const { panel, calls } = fixture();
+  panel
+    .current()
+    .entities.push({
+      key: "sensor.charging_state",
+      entity_id: "sensor.charge",
+      name: "Charging",
+      control: false,
+    });
+  panel._hass.states["sensor.charge"] = {
+    state: "ready",
+    attributes: {
+      charging_timers: {
+        data: {
+          items: [
+            {
+              enabled: true,
+              departure_time_local: "08:00",
+              repetition_days: ["monday", "friday"],
+              climatisation: true,
+              preferred_charging_times: [
+                {
+                  start_time_local: "01:00",
+                  end_time_local: "05:00",
+                  enabled: false,
+                },
+              ],
+            },
+          ],
+          received_count: 1,
+        },
+        vehicle_freshness: "stale_last_known",
+      },
+    },
+  };
+  panel.tab = "Charging";
+  const html = panel.timersHTML();
+  for (const value of [
+    "08:00",
+    "monday, friday",
+    "Climate on departure",
+    "Preferred charging window",
+    "01:00",
+    "05:00",
+    "Disabled",
+    "Last known",
+  ])
+    assert.ok(html.includes(value), value);
+  assert.equal(calls.length, 0);
+  panel
+    .current()
+    .entities.push({
+      key: "sensor.climatisation_timer_enabled_count",
+      entity_id: "sensor.climate_timers",
+      name: "Timers",
+      control: false,
+    });
+  panel._hass.states["sensor.climate_timers"] = {
+    state: "1",
+    attributes: {
+      climate_timers: {
+        data: { items: [{ target_time_local: "06:30", enabled: true }] },
+      },
+    },
+  };
+  panel.tab = "Climate";
+  assert.match(panel.timersHTML(), /06:30/);
 });
 
-test("cached identity and individual measurement capture appear in overview",()=>{
-  const {panel}=fixture();
-  panel._hass.states["sensor.model"].attributes.presentation_source="ha_registry_last_known";
-  panel._hass.states["sensor.model"].attributes.identity_restored=true;
-  panel._hass.states["lock.audi"].attributes.vehicle_captured="2026-11-27T08:00:00Z";
+test("cached identity and individual measurement capture appear in overview", () => {
+  const { panel } = fixture();
+  panel._hass.states["sensor.model"].attributes.presentation_source =
+    "ha_registry_last_known";
+  panel._hass.states["sensor.model"].attributes.identity_restored = true;
+  panel._hass.states["lock.audi"].attributes.vehicle_captured =
+    "2026-11-27T08:00:00Z";
   panel.render();
-  assert.match(panel.shadowRoot.innerHTML,/Last known registry identity/);
-  assert.match(panel.shadowRoot.innerHTML,/Newest vehicle measurement/);
-  assert.ok(panel.observationLabel(panel._hass.states["lock.audi"]).includes("2026"));
+  assert.match(panel.shadowRoot.innerHTML, /Last known registry identity/);
+  assert.match(panel.shadowRoot.innerHTML, /Newest vehicle measurement/);
+  assert.ok(
+    panel.observationLabel(panel._hass.states["lock.audi"]).includes("2026"),
+  );
+});
+
+
+test("maintenance and native integration health expose actual reported quality",()=>{
+  const {panel}=fixture();
+  panel.current().entities.push({key:"sensor.service_overview",entity_id:"sensor.service",name:"Service",control:false},{key:"binary_sensor.integration_problem",entity_id:"binary_sensor.problem",name:"Integration problem",control:false});
+  panel._hass.states["sensor.service"]={state:"due_soon",attributes:{vehicle_freshness:"stale_last_known"}};
+  panel._hass.states["binary_sensor.problem"]={state:"on",attributes:{}};
+  assert.match(panel.statusRows(),/Last known/);
+  assert.match(panel.statusRows(),/Integration status/);
 });
