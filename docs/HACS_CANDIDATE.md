@@ -1,18 +1,18 @@
-# Audi Connect 3.0.0b59 — unified vehicle UX and authentication diagnosis
+# Audi Connect 3.0.0b60 — experimental myAudi connection
 
-Experimental HACS TEST prerelease. V2 remains the default and fallback; V3 is opt-in. This is not a stable release.
+HACS TEST prerelease for the first live Belgian Dutch myAudi owner-website connection. V2 remains the default/fallback; V3 and this additional source are opt-in. Not a stable release.
 
-## What's changed
+## What's new
 
-- One Audi Connect application combines vehicle management and the optional administrator-only Engineering workspace. Navigation follows the selected account and vehicle; native Home Assistant permissions remain authoritative.
-- Service and local dealer details are grouped in one card. Existing settings and native controls remain available; locally entered information is not manufacturer service history.
-- Identity recovery retains model/year provenance and last-known evidence; an explicit conflicting manufacturer VIN is rejected without removing the account vehicle. Existing trusted Audi render selection is retained.
-- Engineering identity evidence exposes bounded issuer category, client match, token expiry and shared CARIAD-token context without displaying credentials. A GraphQL family scan stops on token-exchange denial instead of repeatedly querying a denied family.
+- In V3 Configure → Additional data sources → myAudi (Belgium, experimental), connect or reconnect with your Audi ID and password. The integration starts a normal website login, follows provider-generated HTTPS redirects/forms, and validates the session against an existing native account vehicle before saving.
+- Independently scoped cookie jar and session lifecycle; no imported browser tokens, no native token replacement, no automatic consent, and no additional command rights. Credentials are stored locally in the HA config entry, as with the existing optional source. Disconnect removes the local myAudi credentials and closes the isolated session; it does not claim server-side revocation.
+- In the existing Audi Connect application, administrators can explicitly refresh the selected vehicle's read-only myAudi dossier in Vehicle & Documents and Service & Health. Model/year/coding, colors, drivetrain and trusted images; service-record overview, follow-up warranty, oil norms and connected service capability codes are projected when returned. Missing data is unavailable, not proof of no service history.
+- Native CARIAD and EU Data Act, entity IDs, profiles, history and native controls are retained. No new automatic myAudi poller. The session is reestablished on an explicit read when expired.
 
-## Upgrade and diagnose
+## Live test
 
-Back up Home Assistant, update the existing integration through HACS with prereleases enabled, and restart. Enable V3 and the Audi Connect dashboard; enable Engineering in the advanced options if needed. Select the vehicle and open Engineering to inspect the native CARIAD and GraphQL identity evidence. Run the reviewed read-only identity operation once and record the outcome, model/year/image provenance and sanitized auth context. Do not export tokens or account identifiers. Verify the single application, multi-account vehicle selection, permissions, local Service settings, restart/reload and V2 rollback. Independently verify any supported physical control against actual vehicle behavior.
+Back up Home Assistant, install the prerelease through HACS and restart. Enable V3 and the Audi Connect dashboard if needed. Open Configure → Additional data sources → myAudi → Connect, enter credentials **locally in HA only**, and verify the matching vehicle. Select the vehicle, refresh the dossier and check the actual returned data. Test restart, expired session, failed reconnect and disconnect; verify native sources and existing controls remain unaffected. If sign-in fails, report the displayed error without passwords, cookies, tokens, authorization codes or VINs.
 
 ## Known limitations
 
-This checkpoint is for UX and native authentication diagnosis. Independent myAudi authorization, full OEM vehicle dossier (technical specifications, equipment, actual service history, warranty and document metadata), global live coverage and physical acceptance are not complete. A native GraphQL token-exchange denial remains possible; this release does not bypass Audi authorization or add a browser-token login. No new cloud requests are needed simply to navigate the application.
+Automated tests use synthetic HTTP fixtures; real provider login and session renewal are not yet demonstrated from HA. Belgium Dutch is the only initial market configuration. Interactive challenges or consent requirements are not bypassed. Complete technical specifications, factory equipment, service-work details, manuals/documents, recalls, navigation, global support and native identity integration remain open. No production or upstream merge acceptance is asserted.
