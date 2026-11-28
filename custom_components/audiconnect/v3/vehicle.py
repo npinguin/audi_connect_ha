@@ -260,6 +260,7 @@ class V3Vehicle:
     identity_operation: str | None = None
     registry_model: str | None = None
     year_operation: str | None = None
+    year_observed_at: str | None = None
 
     @classmethod
     def from_graphql(cls, item: dict[str, Any], country: str) -> V3Vehicle:

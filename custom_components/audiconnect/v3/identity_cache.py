@@ -2,7 +2,11 @@
 
 import re
 from datetime import datetime
-from .vehicle import manufacturer_model_label, model_family_from_name, select_vehicle_image
+from .vehicle import (
+    manufacturer_model_label,
+    model_family_from_name,
+    select_vehicle_image,
+)
 
 
 def validated_image(url, vin=None):
@@ -74,6 +78,12 @@ def validate_identity(row, region, vin=None):
         or year_operation.endswith(".images")
     ):
         year_operation = operation
+    year_stamp = row.get("year_observed_at")
+    try:
+        if not year or datetime.fromisoformat(year_stamp).tzinfo is None:
+            year_stamp = None
+    except (TypeError, ValueError):
+        year_stamp = None
     return {
         "model": model,
         "source": source,
@@ -83,6 +93,7 @@ def validate_identity(row, region, vin=None):
         "family": model_family_from_name(model),
         "observed_at": stamp,
         "year_operation": year_operation,
+        **({"year_observed_at": year_stamp} if year_stamp else {}),
         **(
             {"image_url": image}
             if (image := validated_image(row.get("image_url"), vin))
@@ -101,7 +112,11 @@ def without_optional_identity(row):
     ):
         return {}
     if row.get("year_operation") == IDENTITY_OPERATION:
-        return {**row, "year": "", "year_operation": None}
+        return {
+            key: value
+            for key, value in {**row, "year": "", "year_operation": None}.items()
+            if key != "year_observed_at"
+        }
     return row
 
 
@@ -127,6 +142,7 @@ def withdraw_optional_identity(car, profile):
     if car.year_operation == IDENTITY_OPERATION:
         car.model_year = ""
         car.year_operation = None
+        car.year_observed_at = None
         changed = True
     saved = profile.manufacturer_identity
     retained = without_optional_identity(saved)
@@ -152,6 +168,7 @@ def apply_cached_identity(car, row):
     if not car.model_year and identity["year"]:
         car.model_year = identity["year"]
         car.year_operation = identity["year_operation"]
+        car.year_observed_at = identity.get("year_observed_at")
     if not car.model:
         car.model = identity["model"]
         car.model_family = identity["family"]
@@ -163,8 +180,13 @@ def apply_cached_identity(car, row):
             car.name = car.model
 
 
-def capture_identity(car):
-    if car.identity_restored or not car.model or not car.identity_observed_at:
+def capture_identity(car, *, retain_model=False):
+    """Keep original model provenance when a separately observed year is added."""
+    if (
+        (car.identity_restored and not retain_model)
+        or not car.model
+        or not car.identity_observed_at
+    ):
         return {}
     return validate_identity(
         {
@@ -175,6 +197,7 @@ def capture_identity(car):
             "observed_at": car.identity_observed_at,
             "operation": car.identity_operation,
             "year_operation": car.year_operation,
+            "year_observed_at": car.year_observed_at,
             "image_url": car.image_url,
         },
         car.country,

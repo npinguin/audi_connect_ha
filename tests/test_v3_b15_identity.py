@@ -50,7 +50,9 @@ def test_cached_identity_cannot_authorize_remote_engine():
     )
 
 
-@pytest.mark.parametrize("label", ["Audi", "Audi vehicle", "unknown", "WAUZZZ4M0MD123456"])
+@pytest.mark.parametrize(
+    "label", ["Audi", "Audi vehicle", "unknown", "WAUZZZ4M0MD123456"]
+)
 def test_cached_identity_rejects_labels_invalid_for_live_inventory(label):
     from custom_components.audiconnect.v3.identity_cache import validate_identity
 
@@ -107,3 +109,18 @@ def test_malformed_retained_identity_operation_does_not_break_restore():
     result = validate_identity(row, "DE")
     assert result["operation"] == INVENTORY_OPERATION
     assert result["year_operation"] == INVENTORY_OPERATION
+
+
+def test_legacy_year_provenance_is_not_invented():
+    from custom_components.audiconnect.v3.identity_cache import validate_identity
+
+    row = {
+        "model": "Audi Q8",
+        "source": "audi_long_name",
+        "region": "DE",
+        "observed_at": "2026-11-12T14:00:00+00:00",
+        "year": "2022",
+    }
+    assert "year_observed_at" not in validate_identity(row, "DE")
+    row["year_observed_at"] = "2026-11-13T14:00:00"
+    assert "year_observed_at" not in validate_identity(row, "DE")

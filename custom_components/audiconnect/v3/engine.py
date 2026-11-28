@@ -195,8 +195,11 @@ class V3Engine:
             if not previous[0] and car.model:
                 car.identity_restored = False
                 car.identity_observed_at = observed_at.isoformat()
+            year_added = not previous[1] and bool(car.model_year)
+            if year_added:
+                car.year_observed_at = observed_at.isoformat()
             self._rebind_identity_context(car, profile, old_context)
-            identity = capture_identity(car)
+            identity = capture_identity(car, retain_model=year_added)
             if identity:
                 profile.manufacturer_identity = identity
             self.health.observe_inventory(self, car)
@@ -216,6 +219,7 @@ class V3Engine:
         if candidate.model_year:
             car.model_year = candidate.model_year
             car.year_operation = operation
+            car.year_observed_at = observed_at.isoformat()
         if candidate.car_type:
             car.car_type = candidate.car_type
         if car.name == "Audi vehicle":
@@ -256,6 +260,8 @@ class V3Engine:
                 continue
             if parsed.vin.lower() in excluded:
                 continue
+            if parsed.model_year:
+                parsed.year_observed_at = datetime.now(UTC).isoformat()
             from .identity_cache import apply_cached_identity
 
             if parsed.vin.lower() not in self.vehicles:
@@ -287,6 +293,7 @@ class V3Engine:
                 vehicle.car_type = parsed.car_type
             if parsed.model_year:
                 vehicle.model_year = parsed.model_year
+                vehicle.year_observed_at = parsed.year_observed_at
                 vehicle.year_operation = (
                     parsed.year_operation
                     or parsed.identity_operation
