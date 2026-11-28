@@ -1,19 +1,13 @@
-# Audi Connect 3.0.0b61 — myAudi connection failure diagnosis
+# Audi Connect 3.0.0b62 — trip archive UX
 
-Experimental HACS TEST for the observed B60 myAudi sign-in failure. V2 remains the default and fallback; V3 and myAudi remain opt-in.
+Experimental HACS TEST. V2 remains the default and fallback; V3 and optional sources remain opt-in.
 
-## Changes
-
-- Normal HTML content negotiation and Belgian Dutch language headers on website requests.
-- Distinguish website redirects, identity-provider form parsing and submissions, callback, CSRF/session validation, GraphQL inventory and native VIN matching failures.
-- Report allowlisted failure phase, reason and available HTTP status in the myAudi Connect form, HA warning log and standard V3 diagnostic export, even when the optional source has not been configured.
-- Failure evidence belongs to the loaded runtime, is cleared on successful connection and resets on reload/restart. No credential, raw URL, response body, account identifier or VIN is included in this evidence. Export does not make network requests.
-- Preserve native CARIAD, EU Data Act, vehicle settings and history. No new browser impersonation or authentication challenge bypass.
+- One completed trip per row, with date/time, reported duration, distance, electricity and fuel.
+- Compact observed period totals, quick UTC 7/30/90-day filters and custom range.
+- 25/50/100 rows per page, first/previous/next/last controls above and below a bounded scrolling list, sticky column headings.
+- Preserve original archive and JSON/CSV exports, permission boundaries and zero versus missing values. No additional cloud requests or archive storage.
+- Keep native OEM short/long-term statistics in More details.
+- B61 myAudi login diagnosis retained; live sign-in and full vehicle dossier still unproven.
 
 ## Live test
-
-Back up HA, install this prerelease and restart. Open Audi Connect Configure → Additional data sources → myAudi → Connect. Enter credentials locally in HA only. If sign-in fails, record the displayed phase/reason/status and download standard diagnostics before restarting or reloading the integration. The report includes runtime.v3.myaudi.last_connect_failure. Do not share passwords, cookies, tokens, authorization codes or raw login responses. Do not repeatedly retry a provider rejection. If the connection succeeds, refresh the selected vehicle dossier and verify actual returned data.
-
-## Known limitations
-
-B60 failed live sign-in; B61 improves the diagnostic path and ordinary content negotiation, but the root cause and a successful HA myAudi session are not yet proven. Belgian Dutch is the initial website configuration. Full technical dossier and global support remain open. This release does not claim stable or upstream acceptance.
+Back up HA, install through HACS and restart. Check Trips & Consumption on desktop and mobile, filters, page sizes and pagination, scroll retention, displayed units and raw exports. Test myAudi Connect once and capture the standard diagnostics before reloading if it fails. Native source and existing physical command acceptance remain separate. Not stable or upstream merge acceptance.
