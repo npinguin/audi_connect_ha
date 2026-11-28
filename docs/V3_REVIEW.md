@@ -28,6 +28,8 @@ Latest vehicle data age refers to the newest usable vehicle measurement, not the
 
 Previously registered, mapped read-only sensors and reviewed native control identities are offered again on reload even if their current OEM value or write route is absent. Registration is not authorization. The same entity recovers when valid evidence returns. Its identity does not establish current availability or new vehicle support. Explicitly retired identities such as the redundant V3 Charging ready sensor remain retired; no registry deletion is required.
 
+Two optional native diagnostic readings, Safelock active and Charge power limitation reason, are mapped only when the vehicle reports the matching typed value. The app schema is reference evidence, not proof of vehicle support. The limitation token is reported without inventing a reason or changing a command.
+
 ### Optional parking address
 
 **Parked in** continues to use Home Assistant zones locally. A separate **Parking address** sensor can resolve the last reported parked coordinates when **Reverse geocoding** is explicitly enabled under **Additional data sources → Reverse geocoding** (off by default). Supply an authorized HTTPS Nominatim-compatible reverse endpoint, for example a self-hosted service; the public OpenStreetMap Nominatim endpoint is not supported for vehicle tracking. Only rounded coordinates (three decimal places) are sent, without Audi credentials or identifiers. The address is approximate, not live GPS. OpenStreetMap data attribution: [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See the [public Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) for the distinction between public and self-hosted services.

@@ -58,6 +58,8 @@ def test_product_contract_covers_v2_plus_only_deliberate_extensions():
         "sensor.data_act_status",
         "sensor.last_error",
         "binary_sensor.integration_problem",
+        "binary_sensor.safelock_active",
+        "sensor.charge_power_limitation_reason",
         "sensor.door_status",
         "sensor.window_status",
         "sensor.parked_in",
@@ -183,6 +185,8 @@ def test_product_diagnostic_allowlist_is_explicit_and_vehicle_properties_are_not
         "sensor.data_act_status",
         "sensor.last_error",
         "binary_sensor.integration_problem",
+        "binary_sensor.safelock_active",
+        "sensor.charge_power_limitation_reason",
     }
     assert canonical_entity_category("device_tracker.position") is None
     assert canonical_entity_category("button.refresh_vehicle_data") is None
