@@ -95,6 +95,9 @@ test("consumer tabs are capability-adaptive and navigation never dispatches", ()
   panel.render();
   assert.match(panel.shadowRoot.innerHTML, /Audi &lt;script&gt;/);
   assert.doesNotMatch(panel.shadowRoot.innerHTML, /data-tab="Climate"/);
+  assert.match(panel.shadowRoot.innerHTML, /data-page="Controls"/);
+  assert.match(panel.shadowRoot.innerHTML, /data-page="My Audi"/);
+  assert.doesNotMatch(panel.shadowRoot.innerHTML, /Engineering Workbench/);
   panel.click({
     target: { closest: () => ({ dataset: { tab: "Charging" } }) },
   });
@@ -124,4 +127,17 @@ test("inline configuration sends actual native number service and rejects out-of
   panel.drafts.set(target.entity_id, "120");
   await panel.save(target);
   assert.equal(calls.length, 1);
+});
+
+test("home shortcuts and primary navigation reach function settings without requests", () => {
+  const { panel, calls } = fixture();
+  panel.render();
+  assert.match(panel.shadowRoot.innerHTML, /Manage your Audi/);
+  panel.click({ target: { closest: () => ({ dataset: { page: "Controls" } }) } });
+  assert.equal(panel.tab, "Charging");
+  assert.match(panel.shadowRoot.innerHTML, /data-save/);
+  panel.click({ target: { closest: () => ({ dataset: { page: "My Audi" } }) } });
+  assert.equal(panel.tab, "Vehicle & Documents");
+  assert.match(panel.shadowRoot.innerHTML, /Owner's Manual/);
+  assert.equal(calls.length, 0);
 });

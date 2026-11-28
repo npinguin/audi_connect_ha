@@ -12,9 +12,9 @@ Follow the [main README](../readme.md) for installation and sign-in. Back up Hom
 
 V3 enumerates vehicles during setup; the V2-only startup update preference is retained for rollback. To revert, select V2 in the same entry and reload. Do not delete the integration or the registry to resolve a temporary data problem. Retain device IDs, entity IDs, user preferences and trip history. Verify automations after any runtime change.
 
-### Vehicle Dashboard and daily management
+### Audi Connect — daily vehicle management
 
-The Audi Connect sidebar provides a vehicle-centred experience independent of the optional Engineering Workbench. Choose an available vehicle; only data and controls that Home Assistant grants the signed-in user for that vehicle may appear. Use the normal dashboard to understand status, perform actions, edit supported vehicle settings and inspect history, without knowing API families or enabling engineering.
+The Audi Connect sidebar is designed around five everyday destinations: **Home** (at a glance and quick actions), **Controls** (charging, climate and security), **Trips** (history and consumption), **My Audi** (location, service, vehicle and documents), and **Settings** (account and preferences). It is independent of the optional Engineering Workbench. Status and useful actions come first, context-specific settings next, and additional native detail is available on demand. Choose an available vehicle; only data and controls that Home Assistant grants the signed-in user for that vehicle may appear. Use the normal dashboard to understand status, perform actions, edit supported vehicle settings and inspect history, without knowing API families or enabling engineering.
 
 | Journey             | Expected outcome                                                                                                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

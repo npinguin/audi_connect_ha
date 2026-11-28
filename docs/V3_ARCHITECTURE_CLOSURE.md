@@ -14,7 +14,7 @@ Preserve proven behavior as a first-class regression requirement. Each change mu
 | --------------- | ----------------------------------------------------------------------------------------- |
 | Simplification  | Remove duplicate state, paths or decisions; explain any unavoidable added complexity.     |
 | Ownership       | One existing owner per responsibility and authoritative contract; no parallel writer.     |
-| --------------- | ----------------------------------------------------------------------------------------- |
+| Maintainability | Declarative mappings, bounded state, native HA mechanisms, focused tests and rollback.    |
 | Extendability   | Add reviewed variants through existing catalog and contracts; no parallel resolver or UI. |
 | User experience | Ordinary use needs no Workbench, duplicate integration, API knowledge or entity rename.   |
 

@@ -10,17 +10,24 @@ const esc = (value) =>
 const title = (value) => String(value ?? "").replace(/_/g, " ");
 const available = (state) =>
   !!state && !["unavailable", "unknown"].includes(state.state);
-const TABS = [
-  "Overview",
-  "Charging",
-  "Climate",
-  "Access & Security",
-  "Location",
-  "Trips & Consumption",
-  "Service & Health",
-  "Vehicle & Documents",
-  "Settings",
-];
+const PAGES = {
+  Home: ["Overview"],
+  Controls: ["Charging", "Climate", "Access & Security"],
+  Trips: ["Trips & Consumption"],
+  "My Audi": ["Location", "Service & Health", "Vehicle & Documents"],
+  Settings: ["Settings"],
+};
+const TABS = Object.values(PAGES).flat();
+const PRIMARY = {
+  Overview: ["sensor.state_of_charge", "sensor.tank_level", "sensor.range", "sensor.charging_state", "sensor.climatisation_state", "sensor.door_status", "sensor.window_status", "sensor.parked_in", "sensor.service_overview"],
+  Charging: ["sensor.state_of_charge", "sensor.charging_state", "sensor.charging_power", "sensor.charging_complete_time", "sensor.remaining_charging_time", "binary_sensor.plug_state", "sensor.active_charging_profile_name"],
+  Climate: ["climate.climatisation", "sensor.climatisation_state", "sensor.outdoor_temperature", "sensor.next_climatisation_timer_local", "sensor.remaining_climatisation_time"],
+  "Access & Security": ["lock.lock", "sensor.door_status", "sensor.window_status", "binary_sensor.any_door_open", "binary_sensor.any_door_unlocked", "binary_sensor.any_window_open"],
+  Location: ["sensor.parked_in", "sensor.parking_address", "sensor.park_time", "sensor.position_last_updated", "device_tracker.position"],
+  "Trips & Consumption": ["sensor.last_trip_distance", "sensor.last_trip_duration", "sensor.last_trip_average_fuel_consumption", "sensor.last_trip_average_electric_consumption", "sensor.last_trip_fuel_consumption", "sensor.last_trip_electric_consumption"],
+  "Service & Health": ["sensor.service_overview", "sensor.service_inspection_time", "sensor.service_inspection_distance", "sensor.oil_change_time", "sensor.local_dealer"],
+  "Vehicle & Documents": ["sensor.model", "sensor.car_type", "sensor.primary_engine_type", "sensor.secondary_engine_type"],
+};
 const OVERVIEW = [
   "sensor.state_of_charge",
   "sensor.tank_level",
@@ -120,19 +127,24 @@ function actionsFor(row, state) {
       a.lock_enabled && { service: "lock", label: "Lock" },
       a.unlock_enabled && { service: "unlock", label: "Unlock" },
     ].filter(Boolean);
+  if (domain === "climate")
+    return [
+      a.start_enabled && { service: "turn_on", label: "Start climate" },
+      a.stop_enabled && { service: "turn_off", label: "Stop climate" },
+    ].filter(Boolean);
   if (domain === "switch")
     return [
       (a.on_enabled ??
         a.control_actions?.start ??
         a.control_actions?.enable) === true && {
         service: "turn_on",
-        label: "Start / On",
+        label: row.key === "switch.charging" ? "Start charging" : row.key === "switch.climate_quick_control" ? "Start climate" : "Turn on",
       },
       (a.off_enabled ??
         a.control_actions?.stop ??
         a.control_actions?.disable) === true && {
         service: "turn_off",
-        label: "Stop / Off",
+        label: row.key === "switch.charging" ? "Stop charging" : row.key === "switch.climate_quick_control" ? "Stop climate" : "Turn off",
       },
     ].filter(Boolean);
   return [];
@@ -151,6 +163,7 @@ class AudiVehiclePanel extends HTMLElement {
     this.message = "";
     this.archive = null;
     this.archiveLoading = false;
+    this.expanded = new Set();
     this.shadowRoot.addEventListener("click", (event) => this.click(event));
     this.shadowRoot.addEventListener("input", (event) => {
       if (event.target.dataset.editEntity)
@@ -163,6 +176,7 @@ class AudiVehiclePanel extends HTMLElement {
       if (event.target.id === "vehicle-select") {
         this.selected = event.target.value;
         this.archive = null;
+        this.expanded.clear();
         this.message = "";
         this.render();
       }
@@ -345,7 +359,22 @@ class AudiVehiclePanel extends HTMLElement {
     const button = event.target.closest?.("button");
     if (!button || button.disabled) return;
     const data = button.dataset;
-    if (data.tab && TABS.includes(data.tab)) {
+    if (data.page && Object.hasOwn(PAGES, data.page)) {
+      const first = PAGES[data.page].find((tab) => this.hasTab(tab));
+      if (first) {
+        this.tab = first;
+        this.message = "";
+        this.render();
+      }
+      return;
+    }
+    if (data.expand !== undefined) {
+      if (this.expanded.has(this.tab)) this.expanded.delete(this.tab);
+      else this.expanded.add(this.tab);
+      this.render();
+      return;
+    }
+    if (data.tab && TABS.includes(data.tab) && this.hasTab(data.tab)) {
       this.tab = data.tab;
       this.message = "";
       this.render();
@@ -383,6 +412,32 @@ class AudiVehiclePanel extends HTMLElement {
           composed: true,
         }),
       );
+  }
+  hasTab(tab) {
+    return ["Overview", "Vehicle & Documents", "Settings"].includes(tab) ||
+      (this.current()?.entities || []).some((row) => GROUPS[tab]?.test(row.key));
+  }
+  ordered(rows, keys) {
+    return keys.flatMap((key) => rows.filter((row) => row.key === key));
+  }
+  section(label, rows, className = "grid") {
+    return rows.length ? '<section><h2>' + esc(label) + '</h2><div class="' +
+      className + '">' + rows.map((row) => this.tile(row)).join("") + '</div></section>' : "";
+  }
+  shortcuts() {
+    const choices = [
+      ["Charging", "mdi:ev-station", "Charge"],
+      ["Climate", "mdi:fan", "Climate"],
+      ["Access & Security", "mdi:lock-outline", "Security"],
+      ["Location", "mdi:map-marker-outline", "Find car"],
+      ["Service & Health", "mdi:car-wrench", "Service"],
+      ["Vehicle & Documents", "mdi:book-open-variant", "Manual"],
+    ];
+    return '<section><h2>Manage your Audi</h2><div class="shortcuts">' + choices
+      .filter(([tab]) => this.hasTab(tab))
+      .map(([tab, icon, label]) => '<button data-tab="' + esc(tab) +
+        '"><ha-icon icon="' + esc(icon) + '"></ha-icon>' + esc(label) + '</button>').join("") +
+      '</div></section>';
   }
   editor(row, s) {
     if (!row.control || !available(s)) return "";
@@ -594,21 +649,15 @@ class AudiVehiclePanel extends HTMLElement {
       this.tab === "Overview"
         ? all.filter((r) => OVERVIEW.includes(r.key))
         : all.filter((r) => GROUPS[this.tab]?.test(r.key));
-    const hasTab = (t) =>
-      ["Overview", "Vehicle & Documents", "Settings"].includes(t) ||
-      all.some((r) => GROUPS[t]?.test(r.key));
-    const nav = TABS.filter(hasTab)
-      .map(
-        (t) =>
-          '<button data-tab="' +
-          esc(t) +
-          '" aria-pressed="' +
-          (t === this.tab) +
-          '">' +
-          esc(t) +
-          "</button>",
-      )
-      .join("");
+    const activePage = Object.keys(PAGES).find((page) => PAGES[page].includes(this.tab)) || "Home";
+    const nav = Object.entries(PAGES)
+      .filter(([, tabs]) => tabs.some((tab) => this.hasTab(tab)))
+      .map(([page]) => '<button data-page="' + esc(page) + '" aria-pressed="' +
+        (page === activePage) + '">' + esc(page) + '</button>').join("");
+    const subtabs = PAGES[activePage].filter((tab) => this.hasTab(tab));
+    const subnav = subtabs.length > 1 ? '<nav class="subnav" aria-label="Function">' +
+      subtabs.map((tab) => '<button data-tab="' + esc(tab) + '" aria-pressed="' +
+        (tab === this.tab) + '">' + esc(tab) + '</button>').join("") + '</nav>' : "";
     let body = "";
     if (vehicle) {
       body =
@@ -640,22 +689,37 @@ class AudiVehiclePanel extends HTMLElement {
         "</section>" +
         '<nav aria-label="Vehicle functions">' +
         nav +
-        "</nav>";
+        "</nav>" + subnav;
+      const primary = this.ordered(rows, PRIMARY[this.tab] || []);
+      const used = new Set(primary.map((row) => row.entity_id));
       if (this.tab === "Overview") {
-        const quick = all.filter((r) => QUICK.includes(r.key));
-        if (quick.length)
-          body +=
-            '<section><h2>Quick actions</h2><div class="grid">' +
-            quick.map((r) => this.tile(r)).join("") +
-            "</div></section>";
+        body += this.section("At a glance", primary, "grid glance");
+        const quick = this.ordered(all, QUICK)
+          .filter((row) => actionsFor(row, this.state(row)).length);
+        const has = (key) => quick.some((row) => row.key === key);
+        const concise = quick.filter((row) =>
+          !(has("switch.charging") && /^button\.(start|stop)_charging/.test(row.key)) &&
+          !(has("climate.climatisation") && row.key === "switch.climate_quick_control") &&
+          row.key !== "button.wake_vehicle_modern");
+        body += this.section("Quick actions", concise, "grid quick");
+        body += this.shortcuts();
+      } else {
+        body += this.section(this.tab === "Trips & Consumption" ? "Last trip" : "Current status", primary, "grid glance");
+        const controls = rows.filter((row) => !used.has(row.entity_id) &&
+          /^(button|switch|lock|climate|number|select)\./.test(row.key));
+        const settings = controls.filter((row) => /^(number|select)\./.test(row.key) ||
+          /^switch\.climatisation_/.test(row.key));
+        body += this.section("Actions", controls.filter((row) => !settings.includes(row)));
+        body += this.section("Settings", settings);
+        for (const row of controls) used.add(row.entity_id);
       }
-      if (rows.length)
-        body +=
-          "<section><h2>" +
-          esc(this.tab === "Overview" ? "Vehicle status" : this.tab) +
-          '</h2><div class="grid">' +
-          rows.map((r) => this.tile(r)).join("") +
-          "</div></section>";
+      const remaining = rows.filter((row) => !used.has(row.entity_id));
+      if (remaining.length) {
+        const expanded = this.expanded.has(this.tab);
+        body += '<section><button class="disclosure" data-expand aria-expanded="' +
+          expanded + '">' + (expanded ? "Hide details" : "More details") + '</button>' +
+          (expanded ? this.section("Additional information", remaining) : "") + '</section>';
+      }
       if (this.tab === "Trips & Consumption") body += this.archiveHTML();
       if (this.tab === "Vehicle & Documents" && available(modelState))
         body +=
@@ -674,7 +738,7 @@ class AudiVehiclePanel extends HTMLElement {
           "</p></section>";
       if (this.tab === "Vehicle & Documents")
         body +=
-          '<section><h2>Official documents & information</h2><p class="muted">Open the manufacturer service directly. Documents and factory data are not copied into Audi Connect.</p><div class="actions">' +
+          '<section><h2>Official documents & information</h2><p class="muted">Open the official Audi services for your vehicle.</p><div class="actions">' +
           DOCS.map(
             ([label, url]) =>
               '<a href="' +
@@ -691,7 +755,7 @@ class AudiVehiclePanel extends HTMLElement {
         body +=
           "<section><h2>Configuration</h2>" +
           (this._hass?.user?.is_admin
-            ? '<p>Manage account, polling, data sources, service details and discovery using the existing configuration.</p><div class="actions"><a href="/config/integrations/integration/audiconnect">Configure Audi Connect</a><a href="/config/devices/device/' +
+            ? '<p>Manage your account, vehicle preferences, service details and connected data sources.</p><div class="actions"><a href="/config/integrations/integration/audiconnect">Manage account &amp; preferences</a><a href="/config/devices/device/' +
               esc(vehicle.device_id) +
               '">Vehicle device & entities</a></div>'
             : "<p>Account configuration requires a Home Assistant administrator. You can manage permitted vehicle controls on the function tabs.</p>") +
@@ -700,7 +764,7 @@ class AudiVehiclePanel extends HTMLElement {
       body =
         "<section><h2>" +
         (this.loading ? "Loading vehicles…" : "No accessible Audi vehicles") +
-        "</h2><p>Choose V3 in Audi Connect configuration and check your Home Assistant access.</p></section>";
+        "</h2><p>Check that your Audi account is connected and that you have access to a vehicle.</p></section>";
     const focused = this.shadowRoot.activeElement;
     if (focused?.dataset?.editEntity) return;
     this.shadowRoot.innerHTML =
@@ -708,7 +772,7 @@ class AudiVehiclePanel extends HTMLElement {
       ":host{display:block;color:var(--primary-text-color);background:var(--primary-background-color);min-height:100%;font-family:var(--paper-font-body1_-_font-family,inherit)}" +
       "*{box-sizing:border-box}main{max-width:1240px;margin:auto;padding:clamp(12px,3vw,32px)}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}header strong{font-size:1.35rem;margin-right:auto}select,button,a,input{font:inherit}button,select,a,input{min-height:42px;border:1px solid var(--divider-color);border-radius:10px;padding:9px 13px;color:var(--primary-text-color);background:var(--card-background-color);cursor:pointer}a{display:inline-flex;align-items:center;text-decoration:none}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--primary-color)}button:disabled{opacity:.5;cursor:default}" +
       ".hero{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:150px;border-radius:22px;padding:clamp(18px,4vw,36px);background:var(--card-background-color);border:1px solid var(--divider-color);overflow:hidden}.hero img{width:min(48%,500px);max-height:220px;object-fit:contain}.hero h1{margin:6px 0;font-size:clamp(1.6rem,4vw,2.8rem)}.eyebrow{letter-spacing:.15em;font-size:.75rem;color:var(--secondary-text-color)}.muted,small,.label{color:var(--secondary-text-color)}" +
-      "nav{display:flex;gap:8px;overflow:auto;padding:16px 0}nav button{white-space:nowrap}nav button[aria-pressed=true],.action{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}section{margin:12px 0 24px}h2{font-size:1.15rem;margin:10px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}.tile{display:flex;flex-direction:column;gap:9px;min-height:140px;border:1px solid var(--divider-color);background:var(--card-background-color);border-radius:16px;padding:16px;overflow-wrap:anywhere}.tile strong{font-size:1.4rem;text-transform:none}.label{font-size:.86rem}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.tile button{font-size:.85rem}.editor{display:flex;gap:6px;align-items:center}.editor input,.editor select{min-width:0;width:100%}.meter{height:7px;background:var(--divider-color);border-radius:7px;overflow:hidden}.meter span{display:block;height:100%;background:var(--primary-color);border-radius:7px}.message{padding:12px;border-left:3px solid var(--primary-color);background:var(--card-background-color)}.table{overflow:auto}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--divider-color);text-align:left}" +
+      "nav{display:flex;gap:8px;overflow:auto;padding:16px 0}nav button{white-space:nowrap;flex:1;font-weight:600}.subnav{padding:0 0 8px}.subnav button{flex:0 0 auto;font-weight:400}.shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}.shortcuts button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:14px 8px}.shortcuts ha-icon{--mdc-icon-size:26px}.disclosure{width:100%;text-align:left}.glance .tile{min-height:110px}.quick .tile{min-height:125px}nav button[aria-pressed=true],.action{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}section{margin:12px 0 24px}h2{font-size:1.15rem;margin:10px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}.tile{display:flex;flex-direction:column;gap:9px;min-height:140px;border:1px solid var(--divider-color);background:var(--card-background-color);border-radius:16px;padding:16px;overflow-wrap:anywhere}.tile strong{font-size:1.4rem;text-transform:none}.label{font-size:.86rem}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.tile button{font-size:.85rem}.editor{display:flex;gap:6px;align-items:center}.editor input,.editor select{min-width:0;width:100%}.meter{height:7px;background:var(--divider-color);border-radius:7px;overflow:hidden}.meter span{display:block;height:100%;background:var(--primary-color);border-radius:7px}.message{padding:12px;border-left:3px solid var(--primary-color);background:var(--card-background-color)}.table{overflow:auto}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--divider-color);text-align:left}" +
       "@media(max-width:600px){.hero{flex-direction:column;align-items:flex-start;gap:4px}.hero img{width:100%;max-height:145px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{padding:12px}.tile strong{font-size:1.12rem}}" +
       '</style><main><header><strong>Audi Connect</strong><select id="vehicle-select" aria-label="Vehicle">' +
       this.vehicles
