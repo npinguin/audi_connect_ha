@@ -1108,7 +1108,13 @@ class CommandEngine:
                     record.observe_http(None)
                     car.last_command_result = "transport_uncertain"
                 raise
-            except (TimeoutError, OSError, RuntimeError, ValueError, ClientError) as err:
+            except (
+                TimeoutError,
+                OSError,
+                RuntimeError,
+                ValueError,
+                ClientError,
+            ) as err:
                 if record.http_status is None:
                     record.observe_http(None)
                     car.last_command_result = "transport_uncertain"

@@ -165,7 +165,9 @@ async def test_fast_discovery_enables_known_controls_without_mutating_requests()
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("failure", [TimeoutError, ClientPayloadError])
-async def test_normal_command_persisted_before_dispatch_and_timeout_blocks_restart(failure):
+async def test_normal_command_persisted_before_dispatch_and_timeout_blocks_restart(
+    failure,
+):
     from pathlib import Path
     from types import SimpleNamespace as NS
     from custom_components.audiconnect.v3.engine import V3Engine
