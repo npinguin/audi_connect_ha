@@ -249,3 +249,23 @@ def test_dossier_preserves_observed_capability_status_lists():
         "2026-11-28T00:00:00+00:00",
     )
     assert [item["status"] for item in result["services"]] == [[0, 1], [], None]
+
+
+@pytest.mark.asyncio
+async def test_connect_failure_preserves_safe_stage_without_exception_data():
+    portal = MyAudiPortal(None, "test@example.invalid", "synthetic")
+    portal._ensure_session = AsyncMock(side_effect=OSError("secret response detail"))
+    with pytest.raises(MyAudiUnavailable) as caught:
+        await portal.connect([VIN])
+    assert caught.value.diagnostic == "not_started / network_error"
+    assert "secret" not in str(caught.value)
+
+
+@pytest.mark.asyncio
+async def test_connect_reports_no_matching_vehicle_separately():
+    portal = MyAudiPortal(None, "test@example.invalid", "synthetic")
+    portal._ensure_session = AsyncMock()
+    portal._inventory = AsyncMock(return_value={OTHER: row(OTHER, OTHER)})
+    with pytest.raises(MyAudiUnavailable) as caught:
+        await portal.connect([VIN])
+    assert caught.value.diagnostic == "vehicle_match / no_matching_vehicle"

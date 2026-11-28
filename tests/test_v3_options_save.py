@@ -631,13 +631,14 @@ async def test_myaudi_options_validate_before_save_and_disconnect_independently(
         )
     )
     flow._validate_myaudi_credentials = AsyncMock(
-        side_effect=MyAudiUnavailable("rejected")
+        side_effect=MyAudiUnavailable("rejected", diagnostic="password_submit / http_rejected / HTTP 403")
     )
     assert (await flow.async_step_myaudi())["step_id"] == "myaudi"
     result = await flow.async_step_myaudi_credentials(
         {"email": "new@example.invalid", "password": "synthetic-new"}
     )
     assert result["errors"]["base"] == "myaudi_unavailable"
+    assert result["description_placeholders"]["failure"] == "password_submit / http_rejected / HTTP 403"
     assert options["v3_myaudi_password"] == "synthetic-old"
     flow._validate_myaudi_credentials = AsyncMock()
     result = await flow.async_step_myaudi_credentials(

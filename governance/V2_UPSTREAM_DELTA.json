@@ -83,7 +83,7 @@
     {
       "path": "custom_components/audiconnect/config_flow.py",
       "upstream_blob": "a53844c689bbca85f11f05c1f9a1727b0d828e54",
-      "development_blob": "438f14e7ee72096b08ec2c83874ce7a27576678d"
+      "development_blob": "6887a3d30a5353846c3c5ab89d72910d976b403f"
     },
     {
       "path": "custom_components/audiconnect/const.py",

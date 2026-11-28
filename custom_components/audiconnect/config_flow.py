@@ -1301,7 +1301,9 @@ class OptionsFlowHandler(OptionsFlow):
             else []
         )
         if not vins:
-            raise MyAudiUnavailable("No native vehicle available")
+            raise MyAudiUnavailable(
+                "No native vehicle available", diagnostic="vehicle_match / no_native_vehicle"
+            )
         async with ClientSession(cookie_jar=CookieJar()) as session:
             await MyAudiPortal(session, email, password).connect(vins)
 
@@ -1315,6 +1317,7 @@ class OptionsFlowHandler(OptionsFlow):
             CONF_USERNAME, ""
         )
         errors = {}
+        failure = ""
         if user_input is not None:
             email = user_input.get("email", "").strip()
             password = user_input.get("password", "")
@@ -1323,8 +1326,10 @@ class OptionsFlowHandler(OptionsFlow):
             else:
                 try:
                     await self._validate_myaudi_credentials(email, password)
-                except MyAudiUnavailable:
+                except MyAudiUnavailable as err:
                     errors["base"] = "myaudi_unavailable"
+                    failure = err.diagnostic or "connection / unavailable"
+                    _LOGGER.warning("myAudi connection failed: %s", failure)
                 else:
                     options.update(
                         v3_myaudi_enabled=True,
@@ -1334,6 +1339,7 @@ class OptionsFlowHandler(OptionsFlow):
                     return self.async_create_entry(title="", data=options)
         return self.async_show_form(
             step_id="myaudi_credentials",
+            description_placeholders={"failure": failure},
             data_schema=vol.Schema(
                 {
                     vol.Required("email", default=email): TextSelector(),
