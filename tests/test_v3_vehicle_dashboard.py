@@ -286,7 +286,7 @@ async def test_consumer_websocket_dispatch_with_native_ha_registry_and_permissio
     )
     # Seed an already loaded fixture account without calling the Audi network.
     hass.config_entries._entries[entry.entry_id] = entry
-    vin = "testvin00000000001"
+    vin = "testvin0000000001"
     engine = Mock(spec=V3Engine)
     engine.vehicles = {vin: NS(vin=vin, inventory_present=True, trip_history=[])}
     entry.runtime_data = NS(v3=engine)
@@ -334,6 +334,9 @@ async def test_consumer_websocket_dispatch_with_native_ha_registry_and_permissio
             )
         ],
     )
+    assert len(vin) == 17
+    assert user.permissions.check_entity(model.entity_id, "read")
+    assert panel._scoped_vehicle(hass, model) is not None
     for handler in (
         panel.ws_vehicle_list,
         panel.ws_vehicle_trips,

@@ -968,6 +968,30 @@ class AudiVehiclePanel extends HTMLElement {
         : "") + serviceHtml
     );
   }
+  accessStatus(rows) {
+    const groups = [
+      ["Doors", /^(sensor\.door|binary_sensor\.(any_door|(?:left|right)_(?:front|rear)_door))/],
+      ["Windows", /^(sensor\.window|binary_sensor\.(any_window|(?:left|right)_(?:front|rear)_window))/],
+      ["Other openings and security", /^binary_sensor\.(trunk|hood|sun_roof|roof_cover|safelock|parking_light)/],
+    ];
+    const used = new Set();
+    const html = groups.map(([label, pattern])=>{
+      const members = rows.filter((row)=>pattern.test(row.key));
+      if (!members.length) return "";
+      for (const row of members) used.add(row.entity_id);
+      return '<section class="status-card"><h2>' + esc(this.tr(label)) + '</h2>' +
+        members.map((row)=>{
+          const s = this.state(row);
+          const evidence = this.observationLabel(s);
+          return '<button class="status-row" data-entity="' + esc(row.entity_id) +
+            '" data-details><span>' + esc(this.entityLabel(row)) +
+            '</span><span class="status-value">' + esc(this.display(s)) +
+            (evidence ? '<small>' + esc(evidence) + '</small>' : '') +
+            '</span><ha-icon icon="mdi:chevron-right"></ha-icon></button>';
+        }).join("") + '</section>';
+    }).join("");
+    return {html,used};
+  }
   editor(row, s) {
     if (
       !row.control ||
@@ -2042,6 +2066,7 @@ class AudiVehiclePanel extends HTMLElement {
           body += this.climatePanel(climate);
           used.add(climate.entity_id);
         }
+        const access = this.tab === "Access & Security" ? this.accessStatus(rows) : null;
         const featured = primary.filter(
           (row) =>
             !(
@@ -2055,13 +2080,18 @@ class AudiVehiclePanel extends HTMLElement {
                 "sensor.charging_complete_time",
               ].includes(row.key)
             ) &&
-            !(this.tab === "Climate" && row.key === "climate.climatisation"),
+            !(this.tab === "Climate" && row.key === "climate.climatisation") &&
+            !access?.used.has(row.entity_id),
         );
         body += this.section(
           this.tab === "Trips & Consumption" ? "Last trip" : "Current status",
           featured,
           "grid glance",
         );
+        if (access) {
+          body += access.html;
+          for (const id of access.used) used.add(id);
+        }
         if (this.tab === "Trips & Consumption") {
           for (const [prefix, label] of [
             ["shortterm_", "Short-term statistics"],

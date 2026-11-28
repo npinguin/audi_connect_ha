@@ -140,11 +140,13 @@ function browserJourney() {
     panel.hass = hass;
     await tick();
     const root = panel.shadowRoot;
-    const tab = (key) =>
-      root.querySelector("nav button[data-tab='" + key + "']").click();
     const overflow = () =>
       root.querySelector("main").scrollWidth <=
       root.querySelector("main").clientWidth + 1;
+    const tab = (key) => {
+      root.querySelector("nav button[data-tab='" + key + "']").click();
+      assert(overflow(), key + " overflow");
+    };
     assert(root.querySelector(".hero"), "Vehicle hero");
     assert(
       root.querySelectorAll(".energy-grid .energy").length === 2,
@@ -277,16 +279,17 @@ function browserJourney() {
 
 const browserScript = "(" + browserJourney.toString() + ")();";
 
-function fixture(width) {
+function fixture(width, theme) {
   return (
     '<!doctype html><html><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     "<style>html,body{margin:0;font:16px sans-serif}body{width:" +
     width +
-    "px;max-width:100vw;--primary-text-color:#f4f4f4;--secondary-text-color:#b9c2cc;" +
-    "--primary-background-color:#13171b;--secondary-background-color:#20262c;" +
-    "--card-background-color:#20262c;--divider-color:#3d4650;--primary-color:#729fcf;" +
-    "--text-primary-color:#10161c;background:#13171b}</style></head>" +
+    "px;max-width:100vw;" +
+    (theme === "light"
+      ? "--primary-text-color:#13171b;--secondary-text-color:#4b5563;--primary-background-color:#f5f6f7;--secondary-background-color:#ffffff;--card-background-color:#ffffff;--divider-color:#d4d8de;--primary-color:#285b89;--text-primary-color:#ffffff;background:#f5f6f7"
+      : "--primary-text-color:#f4f4f4;--secondary-text-color:#b9c2cc;--primary-background-color:#13171b;--secondary-background-color:#20262c;--card-background-color:#20262c;--divider-color:#3d4650;--primary-color:#729fcf;--text-primary-color:#10161c;background:#13171b") +
+    "}</style></head>" +
     '<body data-result="PENDING"><audiconnect-vehicle-panel></audiconnect-vehicle-panel>' +
     '<script src="' +
     panelScript +
@@ -296,12 +299,12 @@ function fixture(width) {
   );
 }
 
-for (const width of [390, 768, 1280]) {
-  test("consumer panel in Chromium at " + width + "px", () => {
+for (const width of [390, 768, 1280]) for (const theme of ["dark", "light"]) {
+  test("consumer panel in Chromium at " + width + "px (" + theme + ")", () => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), "audi-browser-"));
     try {
       const file = path.join(directory, "fixture.html");
-      fs.writeFileSync(file, fixture(width));
+      fs.writeFileSync(file, fixture(width, theme));
       const result = spawnSync(
         process.env.AUDICONNECT_BROWSER || "google-chrome",
         [
