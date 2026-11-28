@@ -45,7 +45,10 @@ def configure_readback(record, params):
         value = values.get("value")
         if type(value) is int and value in range(20, 101, 5):
             match = ("targetstateOfCharge", [value])
-    if (record.capability, record.action) == ("charging", "set_location_charge_current"):
+    if (record.capability, record.action) == (
+        "charging",
+        "set_location_charge_current",
+    ):
         ident, value = values.get("profile_id"), values.get("value")
         if type(ident) is int and value in PROFILE_CURRENT_OPTIONS:
             match = ("locationChargingCurrent", [f"{ident}:{value}"])
