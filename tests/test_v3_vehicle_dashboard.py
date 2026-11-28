@@ -237,3 +237,14 @@ def test_duplicate_loaded_account_is_rejected_even_with_one_readable_entity(nati
         )
     other.options["runtime_version"] = "v2"
     assert len(panel.vehicle_list(native.hass, user({native.model.entity_id}))) == 1
+
+
+def test_profile_names_keep_native_instance_identity(native):
+    profile = NS(**vars(native.model))
+    profile.entity_id = "number.home_target"
+    profile.unique_id = native.vin + "_number_charge_profile_2_target_soc"
+    profile.original_name = "Charging profile 2 target SOC"
+    native.entities.append(profile)
+    rows = panel.vehicle_list(native.hass, user({profile.entity_id}))
+    assert rows[0]["entities"][0]["translation_key"] is None
+    assert rows[0]["entities"][0]["name"] == profile.original_name

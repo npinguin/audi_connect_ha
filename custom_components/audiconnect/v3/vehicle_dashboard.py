@@ -68,7 +68,7 @@ def _scoped_vehicle(hass, registered):
     # A shared device must not resolve through two loaded Audi accounts.
     for other_id in device.config_entries - {entry.entry_id}:
         other = _loaded_engine(hass.config_entries.async_get_entry(other_id))
-        if other is not None and vin in other.vehicles:
+        if other is not None and vin in other.vehicles and other.vehicles[vin].inventory_present:
             return None
     return entry, vehicle, device, key
 
@@ -121,7 +121,7 @@ def vehicle_list(hass, user):
                         or key.split(".", 1)[1].replace("_", " "),
                     ),
                     "translation_key": None
-                    if registered.name
+                    if registered.name or key == "number.charge_profile_{profile_id}_target_soc"
                     else canonical_entity_translation_key(key, car),
                     "control": user.permissions.check_entity(
                         registered.entity_id, POLICY_CONTROL

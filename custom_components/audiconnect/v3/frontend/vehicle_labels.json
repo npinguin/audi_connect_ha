@@ -793,5 +793,15 @@
     "Servicecontact",
     "Contact entretien",
     "Servicekontakt"
+  ],
+  "Short-term statistics": [
+    "Statistieken korte termijn",
+    "Statistiques à court terme",
+    "Kurzzeitstatistik"
+  ],
+  "Long-term statistics": [
+    "Statistieken lange termijn",
+    "Statistiques à long terme",
+    "Langzeitstatistik"
   ]
 }

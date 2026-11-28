@@ -10,8 +10,140 @@ const panelScript = pathToFileURL(
   path.resolve("custom_components/audiconnect/v3/frontend/vehicle.js"),
 ).href;
 
-const browserScript =
-  '\nconst panel = document.querySelector("audiconnect-vehicle-panel");\nconst calls = [];\nconst assert = (value, msg) => { if (!value) throw new Error(msg); };\nconst tick = async () => { await Promise.resolve(); await Promise.resolve(); };\nconst read = (state, attributes = {}) => ({state, attributes});\nconst rows = [\n  ["sensor.model","sensor.model","Model"],\n  ["sensor.state_of_charge","sensor.battery","Battery"],\n  ["sensor.tank_level","sensor.fuel","Fuel"],\n  ["sensor.charging_state","sensor.charge_state","Charging state"],\n  ["number.target_state_of_charge","number.target","Charge limit",true],\n  ["climate.climatisation","climate.cabin","Cabin",true],\n  ["lock.lock","lock.car","Lock",true],\n  ["sensor.service_overview","sensor.service","Service"],\n  ["sensor.local_dealer","sensor.dealer","Dealer"],\n  ["sensor.vehicle_data_freshness","sensor.freshness","Freshness"]\n].map(([key,entity_id,name,control=false])=>({key,entity_id,name,control}));\nconst fixture = {device_id:"test-car",name:"Audi test vehicle",configuration_entry:"test-account",entities:rows};\nconst hass = {\n  language:"en", user:{is_admin:true},\n  states:{\n    "sensor.model":read("Q8 test model",{model_year:2025,vehicle_type:"phev"}),\n    "sensor.battery":read("78",{unit_of_measurement:"%",vehicle_freshness:"fresh"}),\n    "sensor.fuel":read("64",{unit_of_measurement:"%",vehicle_freshness:"fresh"}),\n    "sensor.charge_state":read("ready",{vehicle_freshness:"fresh"}),\n    "number.target":read("80",{min:50,max:100,step:5,unit_of_measurement:"%"}),\n    "climate.cabin":read("off",{supported_features:1,start_enabled:true,stop_enabled:true,temperature:21,min_temp:15,max_temp:30}),\n    "lock.car":read("locked",{lock_enabled:false,unlock_enabled:true,state_source:"last_known_vehicle"}),\n    "sensor.service":read("scheduled"),\n    "sensor.dealer":read("Not configured"),\n    "sensor.freshness":read("fresh")\n  },\n  callWS:async(msg)=>{\n    calls.push(msg);\n    if(msg.type==="audiconnect/vehicle/list")return {vehicles:[fixture]};\n    if(msg.type==="audiconnect/vehicle/service_details")return {settings:msg.updates||{dealer_name:"Audi"}};\n    throw new Error("Unexpected websocket");\n  },\n  callService:async(domain,service,data)=>{calls.push({domain,service,data});}\n};\nwindow.confirm=()=>true;\nasync function verify(){\n  panel.hass=hass;\n  await tick();\n  const root=panel.shadowRoot;\n  assert(root.querySelector(".hero"),"Vehicle hero");\n  assert(root.querySelectorAll(".energy-grid .energy").length===2,"Battery and fuel");\n  assert(root.querySelector(".shortcuts"),"Quick actions");\n  assert(root.querySelector("button[data-tab=\'Settings\']"),"Settings gear");\n  assert(root.querySelector("main").scrollWidth<=root.querySelector("main").clientWidth+1,"Overview overflow");\n  assert(!root.querySelector(".shortcuts button[data-service=\'unlock\']"),"Stale lock must not choose direct unlock");\n  const start=calls.length;\n  root.querySelector("nav button[data-tab=\'Charging\']").click();\n  assert(root.querySelector(".charge-panel"),"Specialized charging");\n  assert(calls.length===start,"Navigation must not dispatch");\n  const input=root.querySelector("input[data-edit-entity=\'number.target\']");\n  assert(input,"Charge limit editor");\n  input.value="90";\n  input.dispatchEvent(new Event("input",{bubbles:true}));\n  root.querySelector("button[data-entity=\'number.target\'][data-save]").click();\n  await tick();\n  assert(calls.length===start+1&&calls.at(-1).service==="set_value"&&calls.at(-1).data.value===90,"Native configuration dispatch");\n  assert(hass.states["number.target"].state==="80","No fabricated readback");\n  root.querySelector("nav button[data-tab=\'Climate\']").click();\n  assert(root.querySelector(".climate-panel svg"),"Climate gauge");\n  root.querySelector(".climate-panel button[data-service=\'turn_on\']").click();\n  await tick();\n  assert(calls.at(-1).service==="turn_on"&&calls.at(-1).data.entity_id==="climate.cabin","Native climate action");\n  root.querySelector("nav button[data-tab=\'Service & Health\']").click();\n  root.querySelector("button[data-service-edit]").click();\n  await tick();\n  const dealer=root.querySelector("input[data-service-field=\'dealer_name\']");\n  assert(dealer&&dealer.value==="Audi","Service editor loaded");\n  dealer.value="New dealer";\n  dealer.dispatchEvent(new Event("input",{bubbles:true}));\n  root.querySelector("button[data-service-save]").click();\n  await tick();\n  assert(calls.at(-1).updates.dealer_name==="New dealer","Scoped service save");\n  root.querySelector("button[data-tab=\'Settings\']").click();\n  assert(root.querySelector("a[href$=\'#config_entry=test-account\']"),"Correct account settings");\n  root.querySelector("nav button[data-tab=\'Overview\']").click();\n  assert(root.querySelector("main").scrollWidth<=root.querySelector("main").clientWidth+1,"Overview overflow after actions");\n  document.body.dataset.result="PASS";\n}\nverify().catch((err)=>{\n  document.body.dataset.result="FAIL";\n  const out=document.createElement("pre");\n  out.textContent=err.stack;\n  document.body.append(out);\n});\n';
+function browserJourney() {
+  const panel = document.querySelector("audiconnect-vehicle-panel");
+  const calls = [];
+  const assert = (value, msg) => { if (!value) throw new Error(msg); };
+  const tick = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
+  const read = (state, attributes = {}) => ({state, attributes});
+  const rows = [
+    ["sensor.model","sensor.model","Model"],
+    ["sensor.state_of_charge","sensor.battery","Battery"],
+    ["sensor.tank_level","sensor.fuel","Fuel"],
+    ["sensor.charging_state","sensor.charge_state","Charging state"],
+    ["number.target_state_of_charge","number.target","Charge limit",true],
+    ["climate.climatisation","climate.cabin","Cabin",true],
+    ["lock.lock","lock.car","Lock",true],
+    ["device_tracker.position","device_tracker.car","Parking position"],
+    ["sensor.trip_history","sensor.archive","Trips"],
+    ["sensor.service_overview","sensor.service","Service"],
+    ["sensor.local_dealer","sensor.dealer","Dealer"],
+    ["sensor.vehicle_data_freshness","sensor.freshness","Freshness"]
+  ].map(([key,entity_id,name,control=false])=>({key,entity_id,name,control}));
+  const fixture = {device_id:"test-car",name:"Audi test vehicle",configuration_entry:"test-account",entities:rows};
+  const restricted = {device_id:"test-car",name:"Audi test vehicle",entities:[rows[0],{...rows[6],control:false}]};
+  let isAdmin = true;
+  let mapConfig;
+  window.loadCardHelpers = async () => ({
+    createCardElement: (config) => {
+      mapConfig = config;
+      return document.createElement("div");
+    },
+  });
+  const hass = {
+    language:"en", user:{id:"admin",is_admin:true},
+    states:{
+      "sensor.model":read("Q8 test model",{model_year:2025,vehicle_type:"phev"}),
+      "sensor.battery":read("78",{unit_of_measurement:"%",vehicle_freshness:"fresh"}),
+      "sensor.fuel":read("64",{unit_of_measurement:"%",vehicle_freshness:"fresh"}),
+      "sensor.charge_state":read("ready",{vehicle_freshness:"fresh"}),
+      "number.target":read("80",{min:50,max:100,step:5,unit_of_measurement:"%"}),
+      "climate.cabin":read("off",{supported_features:1,start_enabled:true,stop_enabled:true,temperature:21,min_temp:15,max_temp:30}),
+      "lock.car":read("locked",{lock_enabled:false,unlock_enabled:true,state_source:"last_known_vehicle"}),
+      "device_tracker.car":read("not_home",{latitude:50,longitude:4,vehicle_freshness:"stale_last_known"}),
+      "sensor.archive":read("1"),
+      "sensor.service":read("scheduled"),
+      "sensor.dealer":read("Audi",{configured:true,dealer_city:"Test city"}),
+      "sensor.freshness":read("fresh")
+    },
+    callWS:async(msg)=>{
+      calls.push(msg);
+      if(msg.type==="audiconnect/vehicle/list")return {vehicles:[isAdmin?fixture:restricted]};
+      if(msg.type==="audiconnect/vehicle/service_details")return {settings:msg.updates||{dealer_name:"Audi"}};
+      if(msg.type==="audiconnect/vehicle/trips")return {total:1,offset:0,limit:25,trips:[{timestamp:"2026-11-27T10:00:00Z",mileage:12,totalElectricConsumption:0,totalFuelConsumption:1.4}]};
+      throw new Error("Unexpected websocket");
+    },
+    callService:async(domain,service,data)=>{calls.push({domain,service,data});}
+  };
+  window.confirm=()=>true;
+  async function verify(){
+    panel.hass=hass;
+    await tick();
+    const root=panel.shadowRoot;
+    const tab=(key)=>root.querySelector("nav button[data-tab='"+key+"']").click();
+    const overflow=()=>root.querySelector("main").scrollWidth<=root.querySelector("main").clientWidth+1;
+    assert(root.querySelector(".hero"),"Vehicle hero");
+    assert(root.querySelectorAll(".energy-grid .energy").length===2,"Battery and fuel");
+    assert(root.querySelector(".shortcuts"),"Quick actions");
+    assert(root.querySelector("button[data-tab='Settings']"),"Settings gear");
+    assert(overflow(),"Overview overflow");
+    assert(!root.querySelector(".shortcuts button[data-service='unlock']"),"Stale lock must not choose direct unlock");
+    const start=calls.length;
+    tab("Charging");
+    assert(root.querySelector(".charge-panel"),"Specialized charging");
+    assert(calls.length===start,"Navigation must not dispatch");
+    const input=root.querySelector("input[data-edit-entity='number.target']");
+    assert(input,"Charge limit editor");
+    input.value="90";
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+    root.querySelector("button[data-entity='number.target'][data-save]").click();
+    await tick();
+    assert(calls.length===start+1&&calls.at(-1).service==="set_value"&&calls.at(-1).data.value===90,"Native configuration dispatch");
+    assert(hass.states["number.target"].state==="80","No fabricated readback");
+    tab("Climate");
+    assert(root.querySelector(".climate-panel svg"),"Climate gauge");
+    root.querySelector(".climate-panel button[data-service='turn_on']").click();
+    await tick();
+    assert(calls.at(-1).service==="turn_on"&&calls.at(-1).data.entity_id==="climate.cabin","Native climate action");
+    tab("Access & Security");
+    assert(root.querySelector("button[data-entity='lock.car'][data-service='unlock']"),"Explicit access action");
+    assert(root.textContent.includes("Last known"),"Access freshness");
+    tab("Location");
+    await tick();
+    assert(mapConfig?.type==="map"&&mapConfig.entities[0]==="device_tracker.car","Native map uses only selected entity");
+    assert(root.textContent.includes("Not live driving GPS"),"Parking truth");
+    tab("Trips & Consumption");
+    await tick();
+    assert(root.querySelectorAll(".trip-chart").length===3,"Distance, electric and fuel charts");
+    assert(root.textContent.includes("0 kWh"),"Recorded zero preserved");
+    tab("Service & Health");
+    assert(root.textContent.includes("Test city"),"Local service contact");
+    root.querySelector("button[data-service-edit]").click();
+    await tick();
+    const dealer=root.querySelector("input[data-service-field='dealer_name']");
+    assert(dealer&&dealer.value==="Audi","Service editor loaded");
+    dealer.value="New dealer";
+    dealer.dispatchEvent(new Event("input",{bubbles:true}));
+    root.querySelector("button[data-service-save]").click();
+    await tick();
+    assert(calls.at(-1).updates.dealer_name==="New dealer","Scoped service save");
+    tab("Vehicle & Documents");
+    assert(root.querySelector("a[href='https://ownersmanual.audi.com/home/en_GB']"),"Official manual");
+    root.querySelector("button[data-tab='Settings']").click();
+    assert(root.querySelector("a[href$='#config_entry=test-account']"),"Correct account settings");
+    tab("Overview");
+    assert(overflow(),"Overview overflow after actions");
+    isAdmin=false;
+    panel.hass={...hass,user:{id:"resident",is_admin:false},entities:{}};
+    assert(!panel.current(),"Old account view cleared");
+    await tick();
+    assert(!root.querySelector("nav button[data-tab='Trips & Consumption']"),"Archive denied");
+    assert(!root.querySelector("nav button[data-tab='Charging']"),"Charging denied");
+    tab("Access & Security");
+    assert(!root.querySelector("button[data-service='unlock']"),"Read-only resident cannot dispatch lock");
+    root.querySelector("button[data-tab='Settings']").click();
+    assert(!root.querySelector("a[href*='config_entry=']"),"Account admin link denied");
+    document.body.dataset.result="PASS";
+  }
+  verify().catch((err)=>{
+    document.body.dataset.result="FAIL";
+    const out=document.createElement("pre");
+    out.textContent=err.stack;
+    document.body.append(out);
+  });
+}
+
+const browserScript = "(" + browserJourney.toString() + ")();";
 
 function fixture(width) {
   return (

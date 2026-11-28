@@ -400,33 +400,83 @@ test("registry change immediately drops the previous vehicle's archive and reloa
   assert.equal(panel.vehicles.length, 0);
 });
 
-
 test("specialized charging preserves independent native direction and actual command journal status", () => {
   const { panel } = fixture();
-  const charging = {key:"switch.charging",entity_id:"switch.charge",name:"Charging",control:true};
-  const stop = {key:"button.stop_charging_modern",entity_id:"button.stop",name:"Stop",control:true};
-  panel.current().entities.push(charging,stop);
-  panel._hass.states["switch.charge"] = {state:"off",attributes:{on_enabled:true,off_enabled:false,command_status:"verified",command_requested_at:"2026-11-27T08:00:00Z"}};
-  panel._hass.states["button.stop"] = {state:"2026-11-27T09:00:00Z",attributes:{command_status:"readback_mismatch",command_requested_at:"2026-11-27T09:00:00Z"}};
-  const html=panel.chargingPanel();
-  assert.match(html,/data-entity="switch.charge" data-service="turn_on"/);
-  assert.match(html,/data-entity="button.stop" data-service="press"/);
-  assert.match(html,/Vehicle reported a different state/);
-  assert.doesNotMatch(html,/Matching vehicle observation/);
+  const charging = {
+    key: "switch.charging",
+    entity_id: "switch.charge",
+    name: "Charging",
+    control: true,
+  };
+  const stop = {
+    key: "button.stop_charging_modern",
+    entity_id: "button.stop",
+    name: "Stop",
+    control: true,
+  };
+  panel.current().entities.push(charging, stop);
+  panel._hass.states["switch.charge"] = {
+    state: "off",
+    attributes: {
+      on_enabled: true,
+      off_enabled: false,
+      command_status: "verified",
+      command_requested_at: "2026-11-27T08:00:00Z",
+    },
+  };
+  panel._hass.states["button.stop"] = {
+    state: "2026-11-27T09:00:00Z",
+    attributes: {
+      command_status: "readback_mismatch",
+      command_requested_at: "2026-11-27T09:00:00Z",
+    },
+  };
+  const html = panel.chargingPanel();
+  assert.match(html, /data-entity="switch.charge" data-service="turn_on"/);
+  assert.match(html, /data-entity="button.stop" data-service="press"/);
+  assert.match(html, /Vehicle reported a different state/);
+  assert.doesNotMatch(html, /Matching vehicle observation/);
 });
 
 test("manual language and dealer contact use official link and authorized local state only", () => {
-  const { panel }=fixture();
-  panel._hass.language="nl-BE";
-  assert.equal(panel.manualURL(),"https://ownersmanual.audi.com/home/nl_NL");
-  panel._hass.language="fr-BE";
-  assert.equal(panel.manualURL(),"https://ownersmanual.audi.com/home/fr_FR");
-  panel._hass.language="en";
-  panel.current().entities.push({key:"sensor.local_dealer",entity_id:"sensor.dealer",name:"Dealer",control:false});
-  panel._hass.states["sensor.dealer"]={state:"Audi",attributes:{configured:true,dealer_city:"Brussels",dealer_address:"<address>",next_service_date:"2027-01-01"}};
-  assert.match(panel.dealerHTML(),/Brussels/);
-  assert.match(panel.dealerHTML(),/&lt;address&gt;/);
-  assert.match(panel.dealerHTML(),/2027-01-01/);
-  panel.current().entities=panel.current().entities.filter(row=>row.key!=="sensor.local_dealer");
-  assert.equal(panel.dealerHTML(),"");
+  const { panel } = fixture();
+  panel._hass.language = "nl-BE";
+  assert.equal(panel.manualURL(), "https://ownersmanual.audi.com/home/nl_NL");
+  panel._hass.language = "fr-BE";
+  assert.equal(panel.manualURL(), "https://ownersmanual.audi.com/home/fr_FR");
+  panel._hass.language = "en";
+  panel
+    .current()
+    .entities.push({
+      key: "sensor.local_dealer",
+      entity_id: "sensor.dealer",
+      name: "Dealer",
+      control: false,
+    });
+  panel._hass.states["sensor.dealer"] = {
+    state: "Audi",
+    attributes: {
+      configured: true,
+      dealer_city: "Brussels",
+      dealer_address: "<address>",
+      next_service_date: "2027-01-01",
+    },
+  };
+  assert.match(panel.dealerHTML(), /Brussels/);
+  assert.match(panel.dealerHTML(), /&lt;address&gt;/);
+  assert.match(panel.dealerHTML(), /2027-01-01/);
+  panel.current().entities = panel
+    .current()
+    .entities.filter((row) => row.key !== "sensor.local_dealer");
+  assert.equal(panel.dealerHTML(), "");
+});
+
+
+test("trip chart shows independent recorded consumption values and omits missing metrics", () => {
+  const {panel}=fixture();
+  const graph=panel.tripChart([{timestamp:"2026-11-27T10:00:00Z",mileage:12,totalElectricConsumption:0,totalFuelConsumption:1.4}]);
+  assert.match(graph,/12 km/);
+  assert.match(graph,/0 kWh/);
+  assert.match(graph,/1.4 L/);
+  assert.doesNotMatch(panel.tripChart([{timestamp:"2026-11-27T10:00:00Z",mileage:12}]),/kWh/);
 });
