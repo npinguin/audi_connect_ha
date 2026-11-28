@@ -20,6 +20,7 @@ const TABS = [
   "Service & Health",
   "Vehicle & Documents",
   "Settings",
+  "Engineering",
 ];
 const TAB_LABEL = {
   "Access & Security": "Access",
@@ -329,6 +330,8 @@ class AudiVehiclePanel extends HTMLElement {
     });
   }
   resetVehicleView() {
+    this.engineeringElement = null;
+    this.engineeringKey = "";
     this.scopeVersion++;
     this.drafts.clear();
     this.archive = null;
@@ -349,6 +352,56 @@ class AudiVehiclePanel extends HTMLElement {
     this.vehicles = [];
     this.revalidating = false;
     if (this.loading) this.reloadPending = true;
+  }
+  set panel(value) {
+    this._panel = value;
+  }
+  engineeringContext() {
+    if (
+      !this._hass?.user?.is_admin ||
+      this.revalidating ||
+      this._hass.connected === false
+    )
+      return null;
+    return this.current()?.engineering_context || null;
+  }
+  async mountEngineering() {
+    const context = this.tab === "Engineering" && this.engineeringContext();
+    const host = this.shadowRoot.querySelector?.("#engineering-workspace");
+    if (!context || !host) {
+      this.engineeringElement = null;
+      this.engineeringKey = "";
+      return;
+    }
+    const key = JSON.stringify(context);
+    if (this.engineeringKey !== key) {
+      this.engineeringElement = null;
+      this.engineeringKey = key;
+    }
+    try {
+      if (!customElements.get("audiconnect-v3-panel")) {
+        const url =
+          this._panel?.config?.workbench_module_url ||
+          "/audiconnect_v3/panel.js";
+        await import(url);
+      }
+      if (
+        this.tab !== "Engineering" ||
+        JSON.stringify(this.engineeringContext()) !== key ||
+        this.shadowRoot.querySelector?.("#engineering-workspace") !== host
+      )
+        return;
+      if (!this.engineeringElement) {
+        this.engineeringElement = document.createElement("audiconnect-v3-panel");
+        this.engineeringElement.applicationContext = context;
+      }
+      if (this.engineeringElement.parentNode !== host)
+        host.replaceChildren(this.engineeringElement);
+      this.engineeringElement.hass = this._hass;
+    } catch {
+      if (this.shadowRoot.querySelector?.("#engineering-workspace") === host)
+        host.textContent = this.tr("Engineering workspace unavailable");
+    }
   }
   set hass(hass) {
     const before = this._hass;
@@ -414,6 +467,8 @@ class AudiVehiclePanel extends HTMLElement {
       rows.some((r) => before.states[r.entity_id] !== hass.states[r.entity_id])
     ) {
       this.render();
+    } else if (this.tab === "Engineering") {
+      void this.mountEngineering();
     }
   }
   tr(label) {
@@ -864,6 +919,7 @@ class AudiVehiclePanel extends HTMLElement {
       );
   }
   hasTab(tab) {
+    if (tab === "Engineering") return Boolean(this.engineeringContext());
     if (tab === "Charging")
       return (this.current()?.entities || []).some(
         (row) =>
@@ -2470,7 +2526,12 @@ class AudiVehiclePanel extends HTMLElement {
         nav +
         "</nav>";
       const used = new Set();
-      if (this.tab === "Overview") {
+      if (this.tab === "Engineering") {
+        body +=
+          '<section id="engineering-workspace" aria-label="' +
+          esc(this.tr("Engineering")) +
+          '"></section>';
+      } else if (this.tab === "Overview") {
         body +=
           '<div class="overview-layout"><div>' +
           this.energyCards() +
@@ -2774,6 +2835,7 @@ class AudiVehiclePanel extends HTMLElement {
       }
     }
     if (this.tab === "Location") void this.mountMap();
+    void this.mountEngineering();
   }
 }
 customElements.define("audiconnect-vehicle-panel", AudiVehiclePanel);

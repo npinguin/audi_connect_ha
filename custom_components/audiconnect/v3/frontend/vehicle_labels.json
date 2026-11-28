@@ -8,6 +8,12 @@
   "Service": ["Onderhoud", "Entretien", "Service"],
   "Vehicle": ["Voertuig", "Véhicule", "Fahrzeug"],
   "Settings": ["Instellingen", "Paramètres", "Einstellungen"],
+  "Engineering": ["Engineering", "Ingénierie", "Engineering"],
+  "Engineering workspace unavailable": [
+    "Engineeringwerkruimte niet beschikbaar",
+    "Espace d’ingénierie indisponible",
+    "Engineering-Arbeitsbereich nicht verfügbar"
+  ],
   "My garage": ["Mijn garage", "Mon garage", "Meine Garage"],
   "Quick actions": ["Snelle acties", "Actions rapides", "Schnellaktionen"],
   "Vehicle status": ["Voertuigstatus", "État du véhicule", "Fahrzeugstatus"],

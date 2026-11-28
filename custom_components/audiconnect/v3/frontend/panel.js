@@ -174,6 +174,17 @@ class AudiConnectV3Panel extends HTMLElement {
     try {
       const response = await this.api("list");
       this.entries = response.integrations || [];
+      if (this.applicationContext) {
+        const { entry_id, vin } = this.applicationContext;
+        const entry = this.entries.find((e) => e.entry_id === entry_id);
+        if (!entry?.vehicles.some((v) => v.vin === vin)) {
+          this._resetVehicleSelection();
+          this.selected = this.vin = "";
+          throw new Error("Selected vehicle is not authorized for engineering");
+        }
+        this.selected = entry_id;
+        this.vin = vin;
+      }
       if (!this.entries.some((e) => e.entry_id === this.selected)) {
         this.selected = this.entries[0]?.entry_id || "";
       }
@@ -288,6 +299,8 @@ class AudiConnectV3Panel extends HTMLElement {
 
   async _change(e) {
     if (this.loading) return;
+    if (this.applicationContext && ["entry", "vehicle"].includes(e.target.id))
+      return;
     if (e.target.id === "entry") {
       this.selected = e.target.value;
       this.vin = "";
@@ -2095,15 +2108,15 @@ class AudiConnectV3Panel extends HTMLElement {
       </style>
       <main>
         <div class="top">
-          <div><div class="eyebrow">Audi Connect · V3</div>
-            <h1>Audi Engineering Dashboard</h1>
-            <p>Explore your Audi, validate functions and manage API mappings.</p></div>
-          <div class="actions"><a href="/audiconnect-vehicles">Vehicle management</a><button data-action="refresh" ${this.loading ? "disabled" : ""}>↻ Refresh</button></div>
+          <div><div class="eyebrow">Audi Connect · Engineering</div>
+            <h1>Engineering Workbench</h1>
+            <p>Investigate capabilities, verify operations and review evidence.</p></div>
+          <div class="actions">${this.applicationContext ? "" : '<a href="/audiconnect-vehicles">Vehicle management</a>'}<button data-action="refresh" ${this.loading ? "disabled" : ""}>↻ Refresh</button></div>
         </div>
         <div class="toolbar">
-          <div class="tool"><label>Integration</label>
+          <div class="tool" ${this.applicationContext ? "hidden" : ""}><label>Integration</label>
             <select id="entry" ${this.loading ? "disabled" : ""}>${this.entries.map((v) => `<option value="${escapeHTML(v.entry_id)}" ${v.entry_id === this.selected ? "selected" : ""}>Audi Connect / ${escapeHTML(v.entry_id.slice(0, 8))}</option>`).join("")}</select></div>
-          <div class="tool"><label>Vehicle</label><select id="vehicle" ${this.loading ? "disabled" : ""}>
+          <div class="tool" ${this.applicationContext ? "hidden" : ""}><label>Vehicle</label><select id="vehicle" ${this.loading ? "disabled" : ""}>
             ${(item?.vehicles || [])
               .map(
                 (v) =>
