@@ -470,8 +470,7 @@ class StatusEngine:
 
                 complete &= (
                     normalize_cariad_trip(
-                        reply.data,
-                        final_units=ident == "cariad.mobility.status.lastTrip",
+                        reply.data, operation=ident
                     )[0]
                     is not None
                 )
