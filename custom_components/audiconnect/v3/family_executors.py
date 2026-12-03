@@ -7,15 +7,14 @@ MBB mutations are limited to the reviewed climate and RLU contracts.
 
 from __future__ import annotations
 
+import base64
+import re
 from dataclasses import dataclass
 from typing import Any, Protocol
 from urllib.parse import urlencode, urlsplit
-import base64
-import re
-
-from .registry import MANUAL_ENTRY_PATH, MANUAL_FAMILY
 
 from ..const import MYAUDI_APP_VERSION as APP_VERSION, MYAUDI_USER_AGENT as APP_AGENT
+from .registry import MANUAL_ENTRY_PATH, MANUAL_FAMILY
 
 LEGACY_BASE = "https://msg.volkswagen.de"
 LEGACY_REGION_HOSTS = frozenset(

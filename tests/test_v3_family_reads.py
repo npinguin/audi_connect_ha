@@ -262,3 +262,52 @@ async def test_manual_family_checks_only_selected_vehicle_without_native_poll():
     with pytest.raises(ValueError):
         await engine.test_family_reads(car.vin, "ownersmanual", rescan_after="")
     assert calls == [car.vin]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        (200, "entry_response_received"),
+        (202, "entry_requires_verification"),
+        (302, "redirect_requires_browser"),
+        (403, "access_denied"),
+        (429, "rate_limited"),
+    ],
+)
+async def test_manual_transport_is_one_isolated_request(monkeypatch, status, expected):
+    import aiohttp
+    from custom_components.audiconnect.v3.transport import V3Transport
+
+    calls = []
+
+    class Context:
+        def __init__(self, value):
+            self.value = value
+
+        async def __aenter__(self):
+            return self.value
+
+        async def __aexit__(self, *args):
+            pass
+
+    class Session:
+        def get(self, url, *, headers, allow_redirects):
+            calls.append(url)
+            assert not allow_redirects
+            assert "Cookie" not in headers and "Authorization" not in headers
+            # Deliberately no body reader, cookies or redirect header.
+            return Context(SimpleNamespace(status=status, content_type="text/html"))
+
+    def open_session(*, cookie_jar):
+        assert isinstance(cookie_jar, aiohttp.DummyCookieJar)
+        return Context(Session())
+
+    monkeypatch.setattr(aiohttp, "ClientSession", open_session)
+    transport = V3Transport.__new__(V3Transport)
+    result = await transport.test_manual_entry("WAUZZZ4M0MD123456")
+    assert len(calls) == 1
+    assert calls[0].startswith("https://ownersmanual.audi.com/web/rdw/start?")
+    assert result.status == status
+    assert result.data == {"entry_result": expected, "content_kind": "text/html"}
+    assert result.request == {"method": "GET", "path": "/web/rdw/start"}
