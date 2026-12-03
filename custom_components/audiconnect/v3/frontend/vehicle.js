@@ -2846,7 +2846,9 @@ class AudiVehiclePanel extends HTMLElement {
       const status = [movingLabel, lockLabel].filter(Boolean).join(" · ");
       body =
         '<section class="hero"><div class="hero-head"><div><h1>' +
-        esc(available(modelState) ? this.modelLabel(modelState) : vehicle.name) +
+        esc(
+          available(modelState) ? this.modelLabel(modelState) : vehicle.name,
+        ) +
         "</h1><p>" +
         esc(
           [attrs.model_year, attrs.vehicle_type && title(attrs.vehicle_type)]

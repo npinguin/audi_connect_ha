@@ -2157,7 +2157,9 @@ async def test_acknowledged_zip_retains_content_state_on_repeat_and_recovery(has
 
 
 def test_reviewed_additional_data_act_fields_preserve_capture_and_read_only_authority():
-    from custom_components.audiconnect.v3.attribute_runtime import remove_family_observations
+    from custom_components.audiconnect.v3.attribute_runtime import (
+        remove_family_observations,
+    )
 
     now = datetime.now(UTC)
     old = (now - timedelta(minutes=5)).isoformat()
@@ -2167,9 +2169,21 @@ def test_reviewed_additional_data_act_fields_preserve_capture_and_read_only_auth
     )
     fields = [
         ("b6ea5ae8-53ff-386d-8415-1baa0602bbb6", "outdoor_temperature", "15.5"),
-        ("9185af4f-0ef9-3e85-a533-340303acb264", "battery_care_mode.charge_bcam_threshold", "80"),
-        ("90bf5833-6b80-3517-8b6b-6eee0abc1076", "setting_climatisation_at_unlock", "false"),
-        ("7a9942b3-4865-3b98-a8f6-b4fd4a67ccf6", "climatisation_settings.climatisation_without_hv_power", "true"),
+        (
+            "9185af4f-0ef9-3e85-a533-340303acb264",
+            "battery_care_mode.charge_bcam_threshold",
+            "80",
+        ),
+        (
+            "90bf5833-6b80-3517-8b6b-6eee0abc1076",
+            "setting_climatisation_at_unlock",
+            "false",
+        ),
+        (
+            "7a9942b3-4865-3b98-a8f6-b4fd4a67ccf6",
+            "climatisation_settings.climatisation_without_hv_power",
+            "true",
+        ),
     ]
     payload = {
         "vin": VIN,
