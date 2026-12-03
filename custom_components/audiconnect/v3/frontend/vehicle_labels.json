@@ -805,16 +805,8 @@
     "Durée nominale de recharge complète",
     "Nominelle Vollladezeit"
   ],
-  "Engine displacement": [
-    "Cilinderinhoud",
-    "Cylindrée",
-    "Hubraum"
-  ],
-  "Audi source": [
-    "Audi-bron",
-    "Source Audi",
-    "Audi-Quelle"
-  ],
+  "Engine displacement": ["Cilinderinhoud", "Cylindrée", "Hubraum"],
+  "Audi source": ["Audi-bron", "Source Audi", "Audi-Quelle"],
   "Rescue sheet (PDF)": [
     "Reddingskaart (PDF)",
     "Fiche de secours (PDF)",

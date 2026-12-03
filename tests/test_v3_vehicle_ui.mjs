@@ -1207,7 +1207,10 @@ test("public model reference is scoped, localized and separate from live data", 
   const { panel, calls } = fixture();
   const state = panel._hass.states["sensor.model"];
   state.state = "Audi Q8 TFSI e 55 TFSI e quattro 290(394) kW(PS) tiptronic";
-  state.attributes = { presentation_source: "manufacturer", model_year: "2025" };
+  state.attributes = {
+    presentation_source: "manufacturer",
+    model_year: "2025",
+  };
   panel._hass.language = "nl_BE";
   panel.tab = "Vehicle & Documents";
   panel.render();
@@ -1224,13 +1227,20 @@ test("public model reference is scoped, localized and separate from live data", 
     ["de-AT", "DE"],
     ["en-GB", "EN"],
     ["es", "EN"],
+    ["constructor", "EN"],
   ]) {
     panel._hass.language = language;
     assert.ok(panel.officialDocuments().includes("Hybrid_" + code + ".pdf"));
   }
   state.state = "Audi Q8 60 TFSI e quattro";
   assert.ok(panel.publicReferenceHTML());
-  for (const name of ["Audi Q8", "Audi Q8 e-tron", "Audi Q7 55 TFSI e quattro", "unknown", "unavailable"]) {
+  for (const name of [
+    "Audi Q8",
+    "Audi Q8 e-tron",
+    "Audi Q7 55 TFSI e quattro",
+    "unknown",
+    "unavailable",
+  ]) {
     state.state = name;
     assert.equal(panel.publicReferenceHTML(), "");
     assert.doesNotMatch(panel.officialDocuments(), /Hybrid_.*\.pdf/);
@@ -1247,6 +1257,9 @@ test("public model reference is scoped, localized and separate from live data", 
   panel.current().entities = [lock, target];
   assert.equal(panel.publicReferenceHTML(), "");
   panel.current().entities.push(model);
+  panel._hass.connected = false;
+  assert.equal(panel.publicReferenceHTML(), "");
+  panel._hass.connected = true;
   panel.revalidating = true;
   assert.equal(panel.publicReferenceHTML(), "");
   assert.equal(calls.length, 0);
