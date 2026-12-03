@@ -1220,5 +1220,8 @@ def test_timer_order_does_not_conflict_but_changed_schedule_does():
     assert vehicle.readings["charging_timer_enabled_count"]["value"] == 0
     timers[0]["enabled"] = True
     observe()
-    assert vehicle.readings["charging_timers_detail"]["reason"] == "conflicting_source_values"
+    assert (
+        vehicle.readings["charging_timers_detail"]["reason"]
+        == "conflicting_source_values"
+    )
     assert vehicle.readings["charging_timer_enabled_count"]["status"] == "invalid_value"

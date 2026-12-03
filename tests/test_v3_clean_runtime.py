@@ -1834,7 +1834,9 @@ async def test_native_inventory_uses_response_observation_time():
         ("fresh_capture_unavailable", "accepted_unconfirmed", "stop_unconfirmed"),
     ],
 )
-async def test_stop_notification_uses_native_ha_translations(monkeypatch, reason, state, key):
+async def test_stop_notification_uses_native_ha_translations(
+    monkeypatch, reason, state, key
+):
     from unittest.mock import AsyncMock, Mock
     from homeassistant.components import persistent_notification
     from homeassistant.helpers import translation
@@ -1849,20 +1851,29 @@ async def test_stop_notification_uses_native_ha_translations(monkeypatch, reason
     engine.commands.retry_charging_stop = AsyncMock()
     engine.commands.charging_stop_retry_current = Mock(return_value=True)
     localized = json.loads(
-        (CATALOG.parents[2] / "custom_components/audiconnect/translations/de.json").read_text()
+        (
+            CATALOG.parents[2] / "custom_components/audiconnect/translations/de.json"
+        ).read_text()
     )["common"]
     lookup = AsyncMock(
-        return_value={f"component.audiconnect.common.{k}": v for k, v in localized.items()}
+        return_value={
+            f"component.audiconnect.common.{k}": v for k, v in localized.items()
+        }
     )
     notify = Mock()
     monkeypatch.setattr(translation, "async_get_translations", lookup)
     monkeypatch.setattr(persistent_notification, "async_create", notify)
     await engine._recover_charging_stop(VIN, original)
-    lookup.assert_awaited_once_with(engine.hass, "de", "common", integrations=["audiconnect"])
-    assert notify.call_args.args[1] == " ".join(
-        localized[k] for k in (key, "stop_check", "stop_no_retry", "stop_no_further_retry")
+    lookup.assert_awaited_once_with(
+        engine.hass, "de", "common", integrations=["audiconnect"]
     )
-    assert notify.call_args.kwargs["title"] == localized["stop_title"].format(vehicle="Test Audi")
+    assert notify.call_args.args[1] == " ".join(
+        localized[k]
+        for k in (key, "stop_check", "stop_no_retry", "stop_no_further_retry")
+    )
+    assert notify.call_args.kwargs["title"] == localized["stop_title"].format(
+        vehicle="Test Audi"
+    )
     engine.commands.charging_stop_retry_current.side_effect = [True, False]
     notify.reset_mock()
     await engine._recover_charging_stop(VIN, original)
