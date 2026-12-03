@@ -659,30 +659,30 @@ class V3Transport:
                 plan.url, headers=plan.headers, allow_redirects=False
             ) as response,
         ):
-        status = response.status
-        content_kind = (
-            response.content_type
-            if response.content_type in ("text/html", "application/json")
-            else "other"
-        )
-        if status in (301, 302, 303, 307, 308):
-            outcome = "redirect_requires_browser"
-        elif status in (401, 403):
-            outcome = "access_denied"
-        elif status == 429:
-            outcome = "rate_limited"
-        elif status == 202:
-            outcome = "entry_requires_verification"
-        elif status == 200:
-            outcome = "entry_response_received"
-        else:
-            outcome = "unexpected_status"
-        return V3Response(
-            status=status,
-            data={"entry_result": outcome, "content_kind": content_kind},
-            observed_at=datetime.now(UTC),
-            request={"method": "GET", "path": MANUAL_ENTRY_PATH},
-        )
+            status = response.status
+            content_kind = (
+                response.content_type
+                if response.content_type in ("text/html", "application/json")
+                else "other"
+            )
+            if status in (301, 302, 303, 307, 308):
+                outcome = "redirect_requires_browser"
+            elif status in (401, 403):
+                outcome = "access_denied"
+            elif status == 429:
+                outcome = "rate_limited"
+            elif status == 202:
+                outcome = "entry_requires_verification"
+            elif status == 200:
+                outcome = "entry_response_received"
+            else:
+                outcome = "unexpected_status"
+            return V3Response(
+                status=status,
+                data={"entry_result": outcome, "content_kind": content_kind},
+                observed_at=datetime.now(UTC),
+                request={"method": "GET", "path": MANUAL_ENTRY_PATH},
+            )
 
     async def _save_quota_checkpoint(self, before):
         checkpoint = self.quota.rate_limit_checkpoint()
