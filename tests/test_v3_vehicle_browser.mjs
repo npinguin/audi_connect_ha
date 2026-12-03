@@ -218,6 +218,35 @@ function browserJourney() {
       "Stale lock must not choose direct unlock",
     );
     const start = calls.length;
+    root.querySelector("[data-inspect-list]").click();
+    const inspector = root.querySelector("#entity-inspector");
+    assert(inspector, "Entity inspector available");
+    const text = root.querySelector("#inspect-json");
+    assert(text.readOnly, "Raw JSON is read only");
+    assert(JSON.parse(text.value).attributes.model_year === 2025, "Raw year");
+    assert(overflow(), "Inspector does not overflow");
+    const select = root.querySelector("#inspect-entity");
+    select.value = "number.target";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    assert(
+      JSON.parse(root.querySelector("#inspect-json").value).attributes.max === 100,
+      "Native entity selector includes controls without dispatch",
+    );
+    const copyText = root.querySelector("#inspect-json");
+    copyText.focus();
+    copyText.setSelectionRange(0, 12);
+    panel.hass = {
+      ...hass,
+      states: {
+        ...hass.states,
+        "sensor.battery": read("77", { unit_of_measurement: "%" }),
+      },
+    };
+    assert(root.activeElement?.id === "inspect-json", "Inspector focus survives update");
+    assert(root.activeElement.selectionEnd === 12, "JSON selection survives update");
+    root.querySelector("[data-close-inspector]").click();
+    assert(!root.querySelector("#entity-inspector"), "Inspector closes");
+    assert(calls.length === start, "Inspection must not dispatch");
     tab("Charging");
     assert(root.querySelector(".charge-panel"), "Specialized charging");
     assert(calls.length === start, "Navigation must not dispatch");
