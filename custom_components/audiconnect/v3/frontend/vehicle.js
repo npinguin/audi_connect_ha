@@ -987,7 +987,9 @@ class AudiVehiclePanel extends HTMLElement {
       evidence && evidence !== value
         ? "<small>" + esc(evidence) + "</small>"
         : "";
-    const writable = controls && row.control;
+    const edit = controls ? this.editor(row, state) : "";
+    const feedback = controls && row.control ? this.commandFeedback([row]) : "";
+    const hasControls = actions.length > 0 || Boolean(edit);
     const id = esc(row.entity_id);
     const localService =
       row.key === "sensor.service_overview" && !this.hasConfiguredDealer()
@@ -1009,7 +1011,7 @@ class AudiVehiclePanel extends HTMLElement {
             )
             .join("")
         : "";
-    if (!writable && !actions.length)
+    if (!hasControls && !feedback)
       return (
         '<button class="status-row" data-entity="' +
         id +
@@ -1021,7 +1023,6 @@ class AudiVehiclePanel extends HTMLElement {
         localService +
         '</span><ha-icon icon="mdi:chevron-right"></ha-icon></button>'
       );
-    const edit = writable ? this.editor(row, state) : "";
     const buttons = actions
       .map((action) => this.actionHTML(row, action))
       .join("");
@@ -1039,9 +1040,9 @@ class AudiVehiclePanel extends HTMLElement {
       '<button data-entity="' +
       id +
       '" data-details>' +
-      esc(this.tr(writable ? "Control / edit" : "Details")) +
+      esc(this.tr(hasControls ? "Control / edit" : "Details")) +
       "</button>" +
-      this.commandFeedback([row]) +
+      feedback +
       "</div>"
     );
   }

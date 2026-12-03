@@ -1054,3 +1054,14 @@ test("independent model year stays visible without a confirmed model", () => {
   assert.equal(panel.identityDetails(state, new Set()), "");
   assert.equal(calls.length, 0);
 });
+
+test("read-only rows remain details even with HA control permission", () => {
+  const { panel, calls } = fixture();
+  panel._hass.language = "en";
+  const html = panel.domainRow({ ...model, control: true }, true);
+  assert.match(html, /data-details/);
+  assert.match(html, /class="status-row"/);
+  assert.doesNotMatch(html, /Control \/ edit|data-save/);
+  assert.match(panel.domainRow(target, true), /Control \/ edit/);
+  assert.equal(calls.length, 0);
+});
