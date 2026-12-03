@@ -1735,7 +1735,8 @@ class AudiVehiclePanel extends HTMLElement {
   }
   vehicleVIN() {
     // The existing server-side vehicle list supplies VIN only to admins.
-    if (!this._hass?.user?.is_admin || this._hass.connected === false) return "";
+    if (!this._hass?.user?.is_admin || this._hass.connected === false)
+      return "";
     const vin = String(this.current()?.vin || "").toUpperCase();
     return /^[A-HJ-NPR-Z0-9]{17}$/.test(vin) ? vin : "";
   }
@@ -1755,25 +1756,27 @@ class AudiVehiclePanel extends HTMLElement {
         ? new Date(parsed).toLocaleString(this._hass?.language)
         : this.tr("Capture time unknown");
     };
-    const details = hasModel ? [
-      [
-        this.entityLabel(row),
-        this.modelLabel(state),
-        [
-          this.identityLabel(state),
-          a.presentation_source === "manufacturer"
-            ? stamp(a.identity_observed_at)
-            : "",
+    const details = hasModel
+      ? [
+          [
+            this.entityLabel(row),
+            this.modelLabel(state),
+            [
+              this.identityLabel(state),
+              a.presentation_source === "manufacturer"
+                ? stamp(a.identity_observed_at)
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          ],
+          [
+            this.tr("Model year"),
+            a.model_year || this.tr("Model year unknown"),
+            a.model_year ? stamp(a.year_observed_at) : "",
+          ],
         ]
-          .filter(Boolean)
-          .join(" · "),
-      ],
-      [
-        this.tr("Model year"),
-        a.model_year || this.tr("Model year unknown"),
-        a.model_year ? stamp(a.year_observed_at) : "",
-      ],
-    ] : [];
+      : [];
     return (
       '<section class="status-card"><h2>' +
       esc(this.tr("Manufacturer identity")) +
@@ -1860,7 +1863,9 @@ class AudiVehiclePanel extends HTMLElement {
     }[language];
     const vin = this.vehicleVIN();
     if (!vin || !locale)
-      return "https://ownersmanual.audi.com/" + (locale ? "home/" + locale : "");
+      return (
+        "https://ownersmanual.audi.com/" + (locale ? "home/" + locale : "")
+      );
     const url = new URL("https://ownersmanual.audi.com/web/rdw/start");
     url.searchParams.set("cid", btoa(vin));
     url.searchParams.set("language", locale);

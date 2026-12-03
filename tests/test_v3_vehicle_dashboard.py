@@ -528,6 +528,8 @@ def test_dashboard_vin_is_admin_only_and_independent_of_workbench(native):
     admin.is_admin = True
     assert panel.vehicle_list(native.hass, admin)[0]["vin"] == native.vin.upper()
     assert "engineering_context" not in panel.vehicle_list(native.hass, admin)[0]
-    assert "vin" not in panel.vehicle_list(native.hass, user({native.model.entity_id}))[0]
+    assert (
+        "vin" not in panel.vehicle_list(native.hass, user({native.model.entity_id}))[0]
+    )
     admin.permissions.check_entity = lambda *_: False
     assert panel.vehicle_list(native.hass, admin) == []

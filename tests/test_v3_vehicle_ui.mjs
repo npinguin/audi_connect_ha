@@ -1157,7 +1157,6 @@ test("clicking native entity values opens Home Assistant more-info only", () => 
   assert.equal(panel.event, null);
 });
 
-
 test("selected authorized vehicle manual uses Base64 VIN and HA locale", () => {
   const { panel, calls } = fixture();
   const vin = "WAUZZZ4M0MD123456";
@@ -1177,7 +1176,10 @@ test("selected authorized vehicle manual uses Base64 VIN and HA locale", () => {
     assert.equal(url.searchParams.get("language"), locale);
     assert.equal(url.searchParams.get("origin"), "GPSR");
     for (const maintenance of [true, false]) {
-      assert.match(panel.officialDocuments(maintenance), /\/web\/rdw\/start\?cid=/);
+      assert.match(
+        panel.officialDocuments(maintenance),
+        /\/web\/rdw\/start\?cid=/,
+      );
     }
   }
   const html = panel.identityDetails(panel.reading("sensor.model"), new Set());
@@ -1191,7 +1193,10 @@ test("selected authorized vehicle manual uses Base64 VIN and HA locale", () => {
   panel._hass.language = "nl_BE";
   panel._hass.user.is_admin = false;
   assert.equal(panel.manualURL(), "https://ownersmanual.audi.com/home/nl_NL");
-  assert.doesNotMatch(panel.identityDetails(panel.reading("sensor.model"), new Set()), new RegExp(vin));
+  assert.doesNotMatch(
+    panel.identityDetails(panel.reading("sensor.model"), new Set()),
+    new RegExp(vin),
+  );
   panel._hass.user.is_admin = true;
   panel.revalidating = true;
   assert.equal(panel.manualURL(), "https://ownersmanual.audi.com/home/nl_NL");
