@@ -692,6 +692,33 @@ def test_undated_charge_mode_options_preserve_discovery_without_write_permission
         assert vehicle.readings["preferredChargeMode"]["captured"] is None
 
 
+def test_undated_charge_mode_option_order_is_not_a_source_conflict():
+    from custom_components.audiconnect.v3.command_policy import charge_mode_evidence
+
+    vehicle, profile, now = car(), Profile(), datetime.now(UTC)
+    for values in (["manual", "timer"], ["timer", "manual", "timer"]):
+        observe_read_only(
+            vehicle,
+            profile,
+            {
+                "charging": {
+                    "chargeMode": {
+                        "value": {
+                            "availableChargeModes": values,
+                            "preferredChargeMode": "manual",
+                        }
+                    }
+                }
+            },
+            now,
+        )
+    reading = vehicle.readings["availableChargeModes"]
+    assert reading["value"] == ["manual", "timer"]
+    assert reading["status"] == "readable_but_stale"
+    assert reading["captured"] is None
+    assert charge_mode_evidence(vehicle, None)["writable_modes"] == []
+
+
 def test_inactive_charging_projection_has_explicit_not_applicable_reason():
     from custom_components.audiconnect.v3.product_contract import projection_reading
     from custom_components.audiconnect.v3.historical_catalog import ATTRIBUTES
