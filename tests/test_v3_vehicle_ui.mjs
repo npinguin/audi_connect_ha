@@ -1070,7 +1070,11 @@ test("German OEM tokens use local fallback without overriding native translation
   const { panel } = fixture();
   panel._hass.language = "de";
   panel._hass.formatEntityState = (state) => state.state;
-  assert.equal(panel.display({ state: "manual", attributes: {} }), "Manuell");
+  assert.equal(
+    panel.display({ state: "manual", attributes: {} }),
+    panelLabels.manual[2],
+  );
+  assert.notEqual(panelLabels.manual[2], "manual");
   assert.equal(
     panel.display({ state: "notReadyForCharging", attributes: {} }),
     "Nicht ladebereit",
@@ -1100,11 +1104,27 @@ test("expanded native trip metrics are compact and remain read only", () => {
     attributes: { unit_of_measurement: "km" },
   };
   const used = new Set();
-  const html = panel.nativeTripDetails([row], used);
+  panel.tab = "Trips & Consumption";
+  const html = panel.journeyGroups([row], used);
   assert.match(html, /trip-summary/);
   assert.match(html, /23 km/);
   assert.match(html, /data-details/);
   assert.doesNotMatch(html, /data-save|Control \/ edit/);
   assert.equal(used.has(row.entity_id), true);
   assert.equal(calls.length, 0);
+});
+
+test("manufacturer wording is cleaned only for presentation", () => {
+  const { panel } = fixture();
+  const raw = "Audi Q5 TFSI e 55 TFSI e quattro 270(367) kW(PS) S tronic";
+  const state = {
+    state: raw,
+    attributes: { presentation_source: "manufacturer" },
+  };
+  assert.equal(
+    panel.modelLabel(state),
+    "Audi Q5 55 TFSI e quattro 270 kW (367 PS) S tronic",
+  );
+  assert.equal(state.state, raw);
+  assert.equal(panel.modelLabel({ state: raw, attributes: {} }), raw);
 });

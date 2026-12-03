@@ -541,6 +541,14 @@ class AudiVehiclePanel extends HTMLElement {
       this.formattedState(state)
     );
   }
+  modelLabel(state) {
+    const label = this.display(state);
+    if (state?.attributes?.presentation_source !== "manufacturer") return label;
+    // Format only known duplicated OEM wording; preserve the entity value.
+    return label
+      .replace(/\bTFSI e (\d{2}) TFSI e\b/g, "$1 TFSI e")
+      .replace(/\b(\d+)\((\d+)\) kW\(PS\)(?=\s|$)/g, "$1 kW ($2 PS)");
+  }
   temperatureUnit(attributes) {
     return (
       attributes.temperature_unit ||
@@ -1065,14 +1073,20 @@ class AudiVehiclePanel extends HTMLElement {
       "</div>"
     );
   }
-  domainRows(label, rows, controls = false) {
-    return rows.length
-      ? '<section class="status-card domain-section"><h2>' +
-          esc(this.tr(label)) +
-          "</h2>" +
-          rows.map((row) => this.domainRow(row, controls)).join("") +
-          "</section>"
-      : "";
+  domainRows(label, rows, controls = false, compact = false) {
+    if (!rows.length) return "";
+    const content = rows.map((row) => this.domainRow(row, controls));
+    return (
+      '<section class="status-card domain-section"><h2>' +
+      esc(this.tr(label)) +
+      "</h2>" +
+      (compact
+        ? '<div class="trip-summary">' +
+          content.map((row) => "<div>" + row + "</div>").join("") +
+          "</div>"
+        : content.join("")) +
+      "</section>"
+    );
   }
   journeyGroups(rows, used) {
     return (JOURNEY_GROUPS[this.tab] || [])
@@ -1082,7 +1096,8 @@ class AudiVehiclePanel extends HTMLElement {
           ? this.ordered(remaining, selection)
           : remaining.filter((row) => selection.test(row.key));
         for (const row of members) used.add(row.entity_id);
-        return this.domainRows(label, members, true);
+        const compact = this.tab === "Trips & Consumption";
+        return this.domainRows(label, members, !compact, compact);
       })
       .join("");
   }
@@ -1717,7 +1732,7 @@ class AudiVehiclePanel extends HTMLElement {
     const details = [
       [
         this.entityLabel(row),
-        this.display(state),
+        this.modelLabel(state),
         [
           this.identityLabel(state),
           a.presentation_source === "manufacturer"
@@ -2598,29 +2613,6 @@ class AudiVehiclePanel extends HTMLElement {
       "</div>"
     );
   }
-  nativeTripDetails(rows, used) {
-    // Reuse the native metric entities and their HA detail dialogs. The
-    // archive remains separate and owns the selected-period totals.
-    return (JOURNEY_GROUPS["Trips & Consumption"] || [])
-      .map(([label, selection]) => {
-        const members = Array.isArray(selection)
-          ? this.ordered(rows, selection)
-          : rows.filter((row) => selection.test(row.key));
-        const remaining = members.filter((row) => !used.has(row.entity_id));
-        if (!remaining.length) return "";
-        for (const row of remaining) used.add(row.entity_id);
-        return (
-          '<section class="status-card"><h2>' +
-          esc(this.tr(label)) +
-          '</h2><div class="trip-summary">' +
-          remaining
-            .map((row) => "<div>" + this.domainRow(row) + "</div>")
-            .join("") +
-          "</div></section>"
-        );
-      })
-      .join("");
-  }
   archiveTotals(data) {
     if (!data.metrics || !data.total) return "";
     const rows = [
@@ -2854,7 +2846,7 @@ class AudiVehiclePanel extends HTMLElement {
       const status = [movingLabel, lockLabel].filter(Boolean).join(" · ");
       body =
         '<section class="hero"><div class="hero-head"><div><h1>' +
-        esc(available(modelState) ? this.display(modelState) : vehicle.name) +
+        esc(available(modelState) ? this.modelLabel(modelState) : vehicle.name) +
         "</h1><p>" +
         esc(
           [attrs.model_year, attrs.vehicle_type && title(attrs.vehicle_type)]
@@ -3017,7 +3009,7 @@ class AudiVehiclePanel extends HTMLElement {
         const expanded = this.expanded.has(this.tab);
         const tripDetails =
           expanded && this.tab === "Trips & Consumption"
-            ? this.nativeTripDetails(remaining, used)
+            ? this.journeyGroups(remaining, used)
             : "";
         const otherDetails = remaining.filter(
           (row) => !used.has(row.entity_id),
