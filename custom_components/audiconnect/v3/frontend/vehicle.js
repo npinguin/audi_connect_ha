@@ -2613,7 +2613,9 @@ class AudiVehiclePanel extends HTMLElement {
           '<section class="status-card"><h2>' +
           esc(this.tr(label)) +
           '</h2><div class="trip-summary">' +
-          remaining.map((row) => "<div>" + this.domainRow(row) + "</div>").join("") +
+          remaining
+            .map((row) => "<div>" + this.domainRow(row) + "</div>")
+            .join("") +
           "</div></section>"
         );
       })
@@ -3017,7 +3019,9 @@ class AudiVehiclePanel extends HTMLElement {
           expanded && this.tab === "Trips & Consumption"
             ? this.nativeTripDetails(remaining, used)
             : "";
-        const otherDetails = remaining.filter((row) => !used.has(row.entity_id));
+        const otherDetails = remaining.filter(
+          (row) => !used.has(row.entity_id),
+        );
         additional =
           '<section><button class="disclosure" data-expand aria-expanded="' +
           expanded +
@@ -3025,7 +3029,8 @@ class AudiVehiclePanel extends HTMLElement {
           esc(this.tr(expanded ? "Hide details" : "More details")) +
           "</button>" +
           (expanded
-            ? tripDetails + this.domainRows("Additional information", otherDetails, true)
+            ? tripDetails +
+              this.domainRows("Additional information", otherDetails, true)
             : "") +
           "</section>";
       }

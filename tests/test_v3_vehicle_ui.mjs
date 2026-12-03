@@ -1066,7 +1066,6 @@ test("read-only rows remain details even with HA control permission", () => {
   assert.equal(calls.length, 0);
 });
 
-
 test("German OEM tokens use local fallback without overriding native translations", () => {
   const { panel } = fixture();
   panel._hass.language = "de";
@@ -1082,7 +1081,10 @@ test("German OEM tokens use local fallback without overriding native translation
     "Native Übersetzung",
   );
   panel._hass.formatEntityState = (state) => state.state;
-  assert.equal(panel.display({ state: "Q5 TFSI e", attributes: {} }), "Q5 TFSI e");
+  assert.equal(
+    panel.display({ state: "Q5 TFSI e", attributes: {} }),
+    "Q5 TFSI e",
+  );
 });
 
 test("expanded native trip metrics are compact and remain read only", () => {

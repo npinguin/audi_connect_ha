@@ -48,9 +48,10 @@ def semantic_value_issue(
         return "boolean_oil_level_use_binary"
     if value is None:
         return None
-    numeric = (
-        contract.get("unit") is not None
-        or contract.get("state_class") in ("measurement", "total", "total_increasing")
+    numeric = contract.get("unit") is not None or contract.get("state_class") in (
+        "measurement",
+        "total",
+        "total_increasing",
     )
     if numeric and (
         type(value) not in (int, float)

@@ -762,8 +762,16 @@
   "gasoline": ["Benzine", "Essence", "Benzin"],
   "electric": ["Elektrisch", "Électrique", "Elektrisch"],
   "none": ["Geen", "Aucun", "Keine"],
-  "Not configured": ["Niet geconfigureerd", "Non configuré", "Nicht konfiguriert"],
-  "notReadyForCharging": ["Niet klaar om te laden", "Pas prêt à charger", "Nicht ladebereit"],
+  "Not configured": [
+    "Niet geconfigureerd",
+    "Non configuré",
+    "Nicht konfiguriert"
+  ],
+  "notReadyForCharging": [
+    "Niet klaar om te laden",
+    "Pas prêt à charger",
+    "Nicht ladebereit"
+  ],
   "readyForCharging": ["Klaar om te laden", "Prêt à charger", "Ladebereit"],
   "charging": ["Laden", "Recharge en cours", "Lädt"],
   "completed": ["Voltooid", "Terminé", "Abgeschlossen"]
