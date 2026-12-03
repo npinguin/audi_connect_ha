@@ -1049,7 +1049,13 @@ async def test_charging_stop_recovery_requires_exact_timeout_and_fresh_native_st
     ],
 )
 async def test_second_stop_reports_failure_or_unconfirmed_once(
-    monkeypatch, native_notification_translations, outcome, readback, current, superseded, notice
+    monkeypatch,
+    native_notification_translations,
+    outcome,
+    readback,
+    current,
+    superseded,
+    notice,
 ):
     from unittest.mock import AsyncMock, Mock
 
@@ -1302,7 +1308,9 @@ def test_linked_stop_timeout_is_evidence_not_retry_authority():
 
 
 @pytest.mark.asyncio
-async def test_skipped_stop_recovery_notifies_without_second_write(monkeypatch, native_notification_translations):
+async def test_skipped_stop_recovery_notifies_without_second_write(
+    monkeypatch, native_notification_translations
+):
     from unittest.mock import Mock
 
     from homeassistant.components import persistent_notification
