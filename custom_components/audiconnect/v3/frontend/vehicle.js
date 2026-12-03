@@ -3021,9 +3021,7 @@ class AudiVehiclePanel extends HTMLElement {
         body += this.timersHTML();
       if (this.tab === "Service & Health")
         body +=
-          this.healthHTML() +
-          this.serviceHTML() +
-          this.officialDocuments(true);
+          this.healthHTML() + this.serviceHTML() + this.officialDocuments(true);
       if (this.tab === "Vehicle & Documents") body += this.ownershipHTML();
       const remaining = rows.filter((row) => !used.has(row.entity_id));
       let additional = "";
