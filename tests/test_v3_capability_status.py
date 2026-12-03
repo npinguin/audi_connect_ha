@@ -591,7 +591,6 @@ def test_range_diagnostics_keep_alternative_values_and_units():
     )
 
 
-
 def test_timer_conflict_diagnostics_are_allowlisted_and_not_restored_values():
     from custom_components.audiconnect.v3.capability_status import diagnostic_telemetry
 

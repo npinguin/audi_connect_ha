@@ -1226,7 +1226,9 @@ def test_timer_order_does_not_conflict_but_changed_schedule_does():
     )
     assert vehicle.readings["charging_timer_enabled_count"]["status"] == "invalid_value"
     from custom_components.audiconnect.v3.attribute_runtime import status_snapshot
-    from custom_components.audiconnect.v3.capability_status import diagnostic_timer_conflicts
+    from custom_components.audiconnect.v3.capability_status import (
+        diagnostic_timer_conflicts,
+    )
 
     assert diagnostic_timer_conflicts(vehicle) == [
         {
@@ -1235,7 +1237,9 @@ def test_timer_order_does_not_conflict_but_changed_schedule_does():
             "changed_fields": ["enabled", "items"],
         }
     ]
-    assert "timer_conflict_fields" not in status_snapshot(
-        vehicle.readings, family_readings=vehicle.family_readings, now=now
-    )["charging_timers_detail"]
-
+    assert (
+        "timer_conflict_fields"
+        not in status_snapshot(
+            vehicle.readings, family_readings=vehicle.family_readings, now=now
+        )["charging_timers_detail"]
+    )

@@ -1639,7 +1639,8 @@ def diagnostic_timer_conflicts(vehicle):
             continue
         fields = row.get("timer_conflict_fields")
         valid = isinstance(fields, list) and all(
-            isinstance(field, str) and field in TIMER_CONFLICT_FIELDS for field in fields
+            isinstance(field, str) and field in TIMER_CONFLICT_FIELDS
+            for field in fields
         )
         captured = _capture_in_utc(row.get("captured"))
         conflicts.append(

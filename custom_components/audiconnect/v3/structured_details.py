@@ -47,7 +47,9 @@ _TIMER_ENVELOPE_FIELDS = (
     "all_items_recognized",
     "vehicle_time",
 )
-TIMER_CONFLICT_FIELDS = frozenset((*_TIMER_ITEM_FIELDS, *_TIMER_ENVELOPE_FIELDS, "items"))
+TIMER_CONFLICT_FIELDS = frozenset(
+    (*_TIMER_ITEM_FIELDS, *_TIMER_ENVELOPE_FIELDS, "items")
+)
 
 
 def timer_conflict_fields(previous, incoming):
@@ -71,9 +73,7 @@ def timer_conflict_fields(previous, incoming):
     ):
         return None
     changed = [
-        field
-        for field in _TIMER_ENVELOPE_FIELDS
-        if left.get(field) != right.get(field)
+        field for field in _TIMER_ENVELOPE_FIELDS if left.get(field) != right.get(field)
     ]
     if old != new:
         changed.append("items")
@@ -425,7 +425,10 @@ def observe_structured(
             )
 
     for key, path, field, normalizer, limit in (
-        *((key, path, "timers", _timer, 30) for key, path in TIMER_DETAIL_PATHS.items()),
+        *(
+            (key, path, "timers", _timer, 30)
+            for key, path in TIMER_DETAIL_PATHS.items()
+        ),
         ("door_detail", "access.accessStatus.value", "doors", _component, 30),
         ("window_detail", "access.accessStatus.value", "windows", _component, 30),
         ("light_detail", "vehicleLights.lightsStatus.value", "lights", _component, 30),
