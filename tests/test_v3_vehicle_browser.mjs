@@ -345,7 +345,10 @@ function browserJourney() {
     );
     tab("Service & Health");
     assert(root.textContent.includes("Test city"), "Local service contact");
-    assert(root.querySelector("a[href$='Hybrid_EN.pdf']"), "Service rescue PDF");
+    assert(
+      root.querySelector("a[href$='Hybrid_EN.pdf']"),
+      "Service rescue PDF",
+    );
     assert(
       [...root.querySelectorAll("h2")].filter(
         (heading) => heading.textContent === "Service contact",
