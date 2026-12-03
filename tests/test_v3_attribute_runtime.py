@@ -716,7 +716,11 @@ def test_undated_charge_mode_option_order_is_not_a_source_conflict():
     assert reading["value"] == ["manual", "timer"]
     assert reading["status"] == "readable_but_stale"
     assert reading["captured"] is None
-    assert charge_mode_evidence(vehicle, None)["writable_modes"] == []
+    evidence = charge_mode_evidence(vehicle, None)
+    # Native enum choices are capability evidence, not physical route proof.
+    assert evidence["writable_modes"] == ["manual", "timer"]
+    assert evidence["locally_verified_modes"] == []
+    assert evidence["empty_list_fallback"] is False
 
 
 def test_inactive_charging_projection_has_explicit_not_applicable_reason():

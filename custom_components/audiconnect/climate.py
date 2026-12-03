@@ -198,7 +198,8 @@ class AudiClimate(AudiEntity, ClimateEntity, RestoreEntity):
     async def async_set_temperature(self, **kwargs: Any) -> None:
         if (temperature := kwargs.get(ATTR_TEMPERATURE)) is None:
             return
-        self._pending_target = self._attr_native_target_temperature = float(temperature)
+        self._attr_native_target_temperature = float(temperature)
+        self._pending_target = self._attr_native_target_temperature
         self.async_write_ha_state()
         # Re-send only if it is already running, so setting a temperature while
         # off does not start the car climatising.
