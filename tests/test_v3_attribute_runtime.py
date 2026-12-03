@@ -1114,3 +1114,64 @@ def test_app_schema_fields_are_passive_typed_and_keep_own_capture():
         observe_read_only(vehicle, profile, sample, now)
         assert "safelockActive" not in profile.attribute_routes
         assert "chargePowerLimitationReason" not in profile.attribute_routes
+
+
+def test_q5_disabled_parent_timer_keeps_nested_preferred_window_separate():
+    vehicle, profile, now = car(), Profile(), datetime.now(UTC)
+    captured = now - timedelta(days=219)
+    payload = {
+        "chargingTimers": {
+            "chargingTimersStatus": {
+                "value": {
+                    "carCapturedTimestamp": captured.isoformat(),
+                    "timeInCar": "",
+                    "timers": [
+                        {
+                            "id": 1,
+                            "enabled": False,
+                            "preferredChargingTimes": [
+                                {
+                                    "enabled": True,
+                                    "startTimeLocal": "10:26",
+                                    "endTimeLocal": "15:16",
+                                }
+                            ],
+                        },
+                        {"id": 2, "enabled": False},
+                    ],
+                }
+            }
+        }
+    }
+    observe_read_only(vehicle, profile, payload, now)
+    count = vehicle.readings["charging_timer_enabled_count"]
+    assert count["value"] == 0
+    assert count["status"] == "readable_but_stale"
+    assert count["captured"] == captured.isoformat()
+    detail = vehicle.readings["charging_timers_detail"]["value"]
+    assert detail["items"][0]["enabled"] is False
+    assert detail["items"][0]["preferred_charging_times"]["items"][0]["enabled"]
+    assert detail["vehicle_time"] is None
+
+
+def test_native_charging_duration_rejects_large_sentinel_without_eta():
+    vehicle, profile, now = car(), Profile(), datetime.now(UTC)
+    observe_read_only(
+        vehicle,
+        profile,
+        {
+            "charging": {
+                "chargingStatus": {
+                    "value": {
+                        "remainingChargingTimeToComplete_min": 65535,
+                        "carCapturedTimestamp": now.isoformat(),
+                    }
+                }
+            }
+        },
+        now,
+    )
+    reading = vehicle.readings["remainingChargingTime"]
+    assert reading["value"] is None
+    assert reading["reason"] == "duration_out_of_range"
+    assert vehicle.readings["charging_complete_time"]["value"] is None

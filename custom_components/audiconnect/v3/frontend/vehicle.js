@@ -516,17 +516,36 @@ class AudiVehiclePanel extends HTMLElement {
           : "Manufacturer information when reported",
     );
   }
-  display(state) {
-    if (!available(state)) return this.tr(valueText(state));
-    const value =
-      this._hass?.formatEntityState?.(state) ||
+  formattedState(state) {
+    const native = this._hass?.formatEntityState?.(state);
+    const raw = String(state.state);
+    // Keep native localized formatting. Use our existing dictionary only
+    // when HA has left a known OEM token untranslated.
+    if (
+      Object.hasOwn(this.labels, raw) &&
+      (!native || native.toLowerCase() === title(raw).toLowerCase())
+    )
+      return this.tr(raw);
+    return (
+      native ||
       valueText({
         ...state,
         attributes: { ...state.attributes, state_is_optimistic: false },
-      });
+      })
+    );
+  }
+  display(state) {
+    if (!available(state)) return this.tr(valueText(state));
     return (
       (state.attributes?.state_is_optimistic ? this.tr("Requested: ") : "") +
-      value
+      this.formattedState(state)
+    );
+  }
+  temperatureUnit(attributes) {
+    return (
+      attributes.temperature_unit ||
+      this._hass?.config?.unit_system?.temperature ||
+      "°C"
     );
   }
   entityLabel(row) {
@@ -1426,7 +1445,11 @@ class AudiVehiclePanel extends HTMLElement {
       Number.isFinite(attrs.max_temp)
     ) {
       field =
-        '<input type="number" aria-label="' +
+        '<span class="label">' +
+        esc(this.tr("Target temperature")) +
+        " (" +
+        esc(this.temperatureUnit(attrs)) +
+        ')</span><input type="number" aria-label="' +
         esc(this.tr("Target temperature")) +
         '" data-edit-entity="' +
         id +
@@ -1462,10 +1485,7 @@ class AudiVehiclePanel extends HTMLElement {
               '" ' +
               (o === value ? "selected" : "") +
               ">" +
-              esc(
-                this._hass?.formatEntityState?.({ ...s, state: o }) ||
-                  this.tr(title(o)),
-              ) +
+              esc(this.formattedState({ ...s, state: o })) +
               "</option>",
           )
           .join("") +
@@ -1913,10 +1933,7 @@ class AudiVehiclePanel extends HTMLElement {
       typeof a.temperature === "number" && Number.isFinite(a.temperature)
         ? a.temperature
         : null;
-    const unit =
-      a.temperature_unit ||
-      this._hass?.config?.unit_system?.temperature ||
-      "°C";
+    const unit = this.temperatureUnit(a);
     const targetSource =
       a.target_temperature_source === "local_pending"
         ? "Local preference · applied on next start"
@@ -2581,6 +2598,27 @@ class AudiVehiclePanel extends HTMLElement {
       "</div>"
     );
   }
+  nativeTripDetails(rows, used) {
+    // Reuse the native metric entities and their HA detail dialogs. The
+    // archive remains separate and owns the selected-period totals.
+    return (JOURNEY_GROUPS["Trips & Consumption"] || [])
+      .map(([label, selection]) => {
+        const members = Array.isArray(selection)
+          ? this.ordered(rows, selection)
+          : rows.filter((row) => selection.test(row.key));
+        const remaining = members.filter((row) => !used.has(row.entity_id));
+        if (!remaining.length) return "";
+        for (const row of remaining) used.add(row.entity_id);
+        return (
+          '<section class="status-card"><h2>' +
+          esc(this.tr(label)) +
+          '</h2><div class="trip-summary">' +
+          remaining.map((row) => "<div>" + this.domainRow(row) + "</div>").join("") +
+          "</div></section>"
+        );
+      })
+      .join("");
+  }
   archiveTotals(data) {
     if (!data.metrics || !data.total) return "";
     const rows = [
@@ -2975,6 +3013,11 @@ class AudiVehiclePanel extends HTMLElement {
       let additional = "";
       if (remaining.length) {
         const expanded = this.expanded.has(this.tab);
+        const tripDetails =
+          expanded && this.tab === "Trips & Consumption"
+            ? this.nativeTripDetails(remaining, used)
+            : "";
+        const otherDetails = remaining.filter((row) => !used.has(row.entity_id));
         additional =
           '<section><button class="disclosure" data-expand aria-expanded="' +
           expanded +
@@ -2982,7 +3025,7 @@ class AudiVehiclePanel extends HTMLElement {
           esc(this.tr(expanded ? "Hide details" : "More details")) +
           "</button>" +
           (expanded
-            ? this.domainRows("Additional information", remaining, true)
+            ? tripDetails + this.domainRows("Additional information", otherDetails, true)
             : "") +
           "</section>";
       }

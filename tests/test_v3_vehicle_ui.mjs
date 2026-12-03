@@ -178,7 +178,7 @@ test("climate has direct supported actions and native temperature configuration"
   };
   panel.click({ target: { closest: () => ({ dataset: { tab: "Climate" } }) } });
   assert.match(panel.shadowRoot.innerHTML, /Start climate/);
-  assert.match(panel.shadowRoot.innerHTML, /Target temperature/);
+  assert.match(panel.shadowRoot.innerHTML, /Target temperature \(°C\)/);
   panel.drafts.set(climate.entity_id, "21");
   await panel.save(climate);
   assert.equal(calls[0][0], "climate");
@@ -1063,5 +1063,46 @@ test("read-only rows remain details even with HA control permission", () => {
   assert.match(html, /class="status-row"/);
   assert.doesNotMatch(html, /Control \/ edit|data-save/);
   assert.match(panel.domainRow(target, true), /Control \/ edit/);
+  assert.equal(calls.length, 0);
+});
+
+
+test("German OEM tokens use local fallback without overriding native translations", () => {
+  const { panel } = fixture();
+  panel._hass.language = "de";
+  panel._hass.formatEntityState = (state) => state.state;
+  assert.equal(panel.display({ state: "manual", attributes: {} }), "Manuell");
+  assert.equal(
+    panel.display({ state: "notReadyForCharging", attributes: {} }),
+    "Nicht ladebereit",
+  );
+  panel._hass.formatEntityState = () => "Native Übersetzung";
+  assert.equal(
+    panel.display({ state: "manual", attributes: {} }),
+    "Native Übersetzung",
+  );
+  panel._hass.formatEntityState = (state) => state.state;
+  assert.equal(panel.display({ state: "Q5 TFSI e", attributes: {} }), "Q5 TFSI e");
+});
+
+test("expanded native trip metrics are compact and remain read only", () => {
+  const { panel, calls } = fixture();
+  const row = {
+    key: "sensor.shortterm_trip_distance",
+    entity_id: "sensor.trip_distance",
+    name: "Distance",
+    control: true,
+  };
+  panel._hass.states[row.entity_id] = {
+    state: "23",
+    attributes: { unit_of_measurement: "km" },
+  };
+  const used = new Set();
+  const html = panel.nativeTripDetails([row], used);
+  assert.match(html, /trip-summary/);
+  assert.match(html, /23 km/);
+  assert.match(html, /data-details/);
+  assert.doesNotMatch(html, /data-save|Control \/ edit/);
+  assert.equal(used.has(row.entity_id), true);
   assert.equal(calls.length, 0);
 });
