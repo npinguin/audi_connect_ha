@@ -1,14 +1,13 @@
-# Audi Connect 3.0.0b65 — reliability and maintainability
+# Audi Connect 3.0.0b66 — native HA details and evidence reliability
 
-Experimental HACS TEST. V2 remains the default and fallback; V3 and optional sources remain opt-in.
+Experimental HACS TEST. V2 remains the default and independent fallback; V3 and optional sources remain opt-in.
 
-- Preserve half-degree climate settings and staged edits; compare charging-mode options independently of order and duplicate entries.
-- Normalize remaining charging time to minutes and reject explicit invalid or out-of-range values. Keep genuine conflicting or undated vehicle evidence uncertain.
-- Improve dashboard read-only details, temperature units, localized state labels, model presentation and compact trip statistics.
-- Collect completed trips across known response wrappers without changing entity identity, archive ownership or native current/reset/last semantics.
-- Extend optional read-only EU Data Act mappings for ambient temperature, battery-care threshold and climate preferences. Expose a battery-health job in explicit read-only engineering scans; no inferred battery-health value or new periodic requests.
-- Reuse existing renderers, data contracts and source arbitration; retain native command authorization, independent V2 fallback and existing HA identities.
+- Click native entity values, manufacturer model and year, overview status, battery, range and charging details to open Home Assistant's standard more-info popup. No custom inspector or clipboard UI.
+- Preserve independent model/year provenance and actual native response observation times. Duplicate VIN records cannot replace previously accepted identity. Reviewed year-only evidence does not refresh the retained model.
+- Normalize complete uniquely identified timer lists and preferred charging windows independently of response order. Genuine same-capture conflicts and old or undated vehicle evidence remain uncertain.
+- Localize final charging STOP notifications using Home Assistant's standard translation service (English, German, Dutch and French, with native English fallback). Preserve existing command context, eligibility, verification and retry limits.
+- Reuse existing owners and native HA components. No new runtime state, dependency, polling request, control path or backend.
 
 ## Live test
 
-Back up Home Assistant, install through HACS and restart. Verify setup, reauthentication, existing entity identities and history, V2/V3 rollback, capture times, climate settings and actual charging power. Check charging-mode options, timers and ETA with fresh native observations. A backend-accepted START or STOP is not physical execution proof; STOP remains unconfirmed on the reported Q5 and no new retry behavior is enabled. Avoid repeated identical failed commands. Verify archive continuity and optional Data Act freshness and disconnect; battery-health availability depends on actual OEM responses. Manufacturer dossier, myAudi authorization and physical command acceptance remain open. This is not a stable release or upstream merge acceptance.
+Back up Home Assistant and upgrade via HACS. Confirm native more-info dialogs, existing entity IDs, settings, recorder history and V2/V3 rollback. Verify model/year source and observation timestamps, charging modes, actual timer schedules and physical charging START/STOP using independent charger power. Confirm notification language and that no automatic retry occurs outside the existing explicit opt-in and safety gates. Actual Q5 STOP behavior, genuine timer conflicts, intermittent GraphQL availability, battery-health values and authorized manufacturer dossier access still require real provider or vehicle evidence. Do not repeatedly send failed commands. This is not stable promotion or upstream merge acceptance.
