@@ -229,7 +229,8 @@ function browserJourney() {
     select.value = "number.target";
     select.dispatchEvent(new Event("change", { bubbles: true }));
     assert(
-      JSON.parse(root.querySelector("#inspect-json").value).attributes.max === 100,
+      JSON.parse(root.querySelector("#inspect-json").value).attributes.max ===
+        100,
       "Native entity selector includes controls without dispatch",
     );
     const copyText = root.querySelector("#inspect-json");
@@ -242,8 +243,14 @@ function browserJourney() {
         "sensor.battery": read("77", { unit_of_measurement: "%" }),
       },
     };
-    assert(root.activeElement?.id === "inspect-json", "Inspector focus survives update");
-    assert(root.activeElement.selectionEnd === 12, "JSON selection survives update");
+    assert(
+      root.activeElement?.id === "inspect-json",
+      "Inspector focus survives update",
+    );
+    assert(
+      root.activeElement.selectionEnd === 12,
+      "JSON selection survives update",
+    );
     root.querySelector("[data-close-inspector]").click();
     assert(!root.querySelector("#entity-inspector"), "Inspector closes");
     assert(calls.length === start, "Inspection must not dispatch");

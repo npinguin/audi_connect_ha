@@ -1139,7 +1139,6 @@ test("manufacturer wording is cleaned only for presentation", () => {
   assert.equal(panel.modelLabel({ state: raw, attributes: {} }), raw);
 });
 
-
 test("entity inspector copies raw native state, nested attributes and timestamps", async () => {
   const { panel, calls } = fixture();
   clipboard = [];
@@ -1174,7 +1173,9 @@ test("entity inspector copies raw native state, nested attributes and timestamps
   assert.match(panel.shadowRoot.innerHTML, /Copied/);
   assert.equal(calls.length, 0);
   panel.click({
-    target: { closest: () => ({ dataset: { details: "", entity: model.entity_id } }) },
+    target: {
+      closest: () => ({ dataset: { details: "", entity: model.entity_id } }),
+    },
   });
   assert.equal(panel.event.type, "hass-more-info");
   assert.equal(panel.event.detail.entityId, model.entity_id);
@@ -1204,7 +1205,11 @@ test("entity inspection is limited to the currently permitted vehicle", async ()
 test("read-only details open inspector and clipboard denial retains selectable text", async () => {
   const { panel, calls } = fixture();
   panel.click({
-    target: { closest: () => ({ dataset: { details: "", inspect: "", entity: model.entity_id } }) },
+    target: {
+      closest: () => ({
+        dataset: { details: "", inspect: "", entity: model.entity_id },
+      }),
+    },
   });
   assert.equal(panel.inspectedEntity, model.entity_id);
   clipboardDenied = true;

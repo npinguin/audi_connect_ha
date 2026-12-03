@@ -953,8 +953,8 @@ class AudiVehiclePanel extends HTMLElement {
   inspectorHTML() {
     const row = this.inspectedRow();
     if (!row) return "";
-    const options = this.current().entities
-      .map(
+    const options = this.current()
+      .entities.map(
         (item) =>
           '<option value="' +
           esc(item.entity_id) +
@@ -992,7 +992,11 @@ class AudiVehiclePanel extends HTMLElement {
       ) +
       button("Close", "data-close-inspector") +
       '</div><p class="muted">' +
-      esc(this.tr("Local entity data may contain private information. Review before sharing.")) +
+      esc(
+        this.tr(
+          "Local entity data may contain private information. Review before sharing.",
+        ),
+      ) +
       "</p>" +
       (this.state(row)
         ? ""
@@ -1010,7 +1014,10 @@ class AudiVehiclePanel extends HTMLElement {
     if (!button || button.disabled) return;
     const data = button.dataset;
     if (data.inspectList !== undefined) {
-      const row = this.inspectedRow() || this.row("sensor.model") || this.current()?.entities[0];
+      const row =
+        this.inspectedRow() ||
+        this.row("sensor.model") ||
+        this.current()?.entities[0];
       if (row) this.inspectEntity(row);
       return;
     }
@@ -3259,7 +3266,7 @@ class AudiVehiclePanel extends HTMLElement {
         esc(this.tr("My garage")) +
         "</div></div>") +
       (vehicle
-        ? '<button data-inspect-list>' +
+        ? "<button data-inspect-list>" +
           esc(this.tr("Entities")) +
           '</button><button class="settings-button" data-tab="Settings" aria-label="' +
           esc(this.tr("Settings")) +
