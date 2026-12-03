@@ -2135,10 +2135,7 @@ class AudiVehiclePanel extends HTMLElement {
             "entity-value total-range",
           )
         : "") +
-      [
-        ...fields,
-        ...details.map((row) => [this.entityLabel(row), row]),
-      ]
+      [...fields, ...details.map((row) => [this.entityLabel(row), row])]
         .map(([label, row]) => {
           const state = this.state(row);
           return this.detailButton(
