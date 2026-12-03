@@ -269,8 +269,8 @@ async def test_manual_family_checks_only_selected_vehicle_without_native_poll():
     ("status", "expected"),
     [
         (200, "entry_response_received"),
-        (202, "entry_requires_verification"),
-        (302, "redirect_requires_browser"),
+        (202, "entry_accepted"),
+        (302, "redirect_received"),
         (403, "access_denied"),
         (429, "rate_limited"),
     ],

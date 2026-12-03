@@ -666,13 +666,13 @@ class V3Transport:
                 else "other"
             )
             if status in (301, 302, 303, 307, 308):
-                outcome = "redirect_requires_browser"
+                outcome = "redirect_received"
             elif status in (401, 403):
                 outcome = "access_denied"
             elif status == 429:
                 outcome = "rate_limited"
             elif status == 202:
-                outcome = "entry_requires_verification"
+                outcome = "entry_accepted"
             elif status == 200:
                 outcome = "entry_response_received"
             else:
