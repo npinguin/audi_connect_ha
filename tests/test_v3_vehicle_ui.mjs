@@ -9,6 +9,8 @@ const panelLabels = JSON.parse(
   ),
 );
 let Panel;
+let clipboard = [];
+let clipboardDenied = false;
 class FakeElement {
   attachShadow() {
     this.shadowRoot = { addEventListener() {}, innerHTML: "" };
@@ -26,6 +28,14 @@ vm.runInNewContext(
   {
     HTMLElement: FakeElement,
     URL,
+    navigator: {
+      clipboard: {
+        writeText: async (value) => {
+          if (clipboardDenied) throw Error("denied");
+          clipboard.push(value);
+        },
+      },
+    },
     window: { confirm: () => true },
     CustomEvent: class {
       constructor(name, options) {
@@ -1127,4 +1137,85 @@ test("manufacturer wording is cleaned only for presentation", () => {
   );
   assert.equal(state.state, raw);
   assert.equal(panel.modelLabel({ state: raw, attributes: {} }), raw);
+});
+
+
+test("entity inspector copies raw native state, nested attributes and timestamps", async () => {
+  const { panel, calls } = fixture();
+  clipboard = [];
+  const state = panel._hass.states[model.entity_id];
+  Object.assign(state, {
+    state: "Q8 <test>",
+    last_changed: "2026-11-30T14:19:57Z",
+    last_updated: "2026-12-03T11:26:22Z",
+    attributes: {
+      identity_operation: "graphql.inventory.vehicleList",
+      identity_restored: true,
+      connected_services: { items: [{ id: "access", enabled: false }] },
+      note: "</textarea><script>alert(1)</script>",
+    },
+  });
+  panel.click({
+    target: { closest: () => ({ dataset: { inspectList: "" } }) },
+  });
+  assert.equal(panel.inspectedEntity, model.entity_id);
+  const html = panel.shadowRoot.innerHTML;
+  assert.match(html, /id="inspect-json" readonly/);
+  assert.match(html, /graphql.inventory.vehicleList/);
+  assert.match(html, /&lt;\/textarea&gt;&lt;script&gt;/);
+  assert.doesNotMatch(html, /<script>alert/);
+  await panel.copyEntity("id");
+  await panel.copyEntity("json");
+  assert.equal(clipboard[0], model.entity_id);
+  assert.deepEqual(JSON.parse(clipboard[1]), {
+    entity_id: model.entity_id,
+    ...state,
+  });
+  assert.match(panel.shadowRoot.innerHTML, /Copied/);
+  assert.equal(calls.length, 0);
+  panel.click({
+    target: { closest: () => ({ dataset: { details: "", entity: model.entity_id } }) },
+  });
+  assert.equal(panel.event.type, "hass-more-info");
+  assert.equal(panel.event.detail.entityId, model.entity_id);
+});
+
+test("entity inspection is limited to the currently permitted vehicle", async () => {
+  const { panel, calls } = fixture();
+  clipboard = [];
+  panel.inspectEntity({ entity_id: "sensor.other" });
+  assert.equal(panel.inspectedEntity, null);
+  panel.inspectEntity(model);
+  panel.revalidating = true;
+  panel.scopeVersion++;
+  panel.render();
+  assert.equal(panel.inspectedEntity, null);
+  assert.doesNotMatch(panel.shadowRoot.innerHTML, /id="inspect-json"/);
+  await panel.copyEntity("json");
+  assert.equal(clipboard.length, 0);
+  panel.revalidating = false;
+  panel.inspectEntity(model);
+  panel.current().entities = [target];
+  panel.render();
+  assert.equal(panel.inspectedEntity, null);
+  assert.equal(calls.length, 0);
+});
+
+test("read-only details open inspector and clipboard denial retains selectable text", async () => {
+  const { panel, calls } = fixture();
+  panel.click({
+    target: { closest: () => ({ dataset: { details: "", inspect: "", entity: model.entity_id } }) },
+  });
+  assert.equal(panel.inspectedEntity, model.entity_id);
+  clipboardDenied = true;
+  try {
+    await panel.copyEntity("json");
+    assert.match(panel.shadowRoot.innerHTML, /Clipboard unavailable/);
+    assert.match(panel.shadowRoot.innerHTML, /id="inspect-json" readonly/);
+  } finally {
+    clipboardDenied = false;
+  }
+  panel.resetVehicleView();
+  assert.equal(panel.inspectedEntity, null);
+  assert.equal(calls.length, 0);
 });

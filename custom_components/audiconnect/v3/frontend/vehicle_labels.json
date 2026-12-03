@@ -774,5 +774,60 @@
   ],
   "readyForCharging": ["Klaar om te laden", "Prêt à charger", "Ladebereit"],
   "charging": ["Laden", "Recharge en cours", "Lädt"],
-  "completed": ["Voltooid", "Terminé", "Abgeschlossen"]
+  "completed": ["Voltooid", "Terminé", "Abgeschlossen"],
+  "Entities": [
+    "Entiteiten",
+    "Entités",
+    "Entitäten"
+  ],
+  "Entity inspector": [
+    "Entiteit inspecteren",
+    "Inspecteur d’entités",
+    "Entitätsdetails"
+  ],
+  "Entity ID": [
+    "Entiteit-ID",
+    "Identifiant d’entité",
+    "Entitäts-ID"
+  ],
+  "HA state and attributes (JSON)": [
+    "HA-status en attributen (JSON)",
+    "État et attributs HA (JSON)",
+    "HA-Zustand und Attribute (JSON)"
+  ],
+  "Copy entity ID": [
+    "Kopieer entiteit-ID",
+    "Copier l’identifiant",
+    "Entitäts-ID kopieren"
+  ],
+  "Copy state and attributes": [
+    "Kopieer status en attributen",
+    "Copier l’état et les attributs",
+    "Zustand und Attribute kopieren"
+  ],
+  "Open HA entity": [
+    "Open HA-entiteit",
+    "Ouvrir l’entité HA",
+    "HA-Entität öffnen"
+  ],
+  "Local entity data may contain private information. Review before sharing.": [
+    "Lokale entiteitsgegevens kunnen privégegevens bevatten. Controleer ze voor je ze deelt.",
+    "Les données locales peuvent contenir des informations privées. Vérifiez-les avant de les partager.",
+    "Lokale Entitätsdaten können private Informationen enthalten. Vor dem Teilen prüfen."
+  ],
+  "No HA state currently available.": [
+    "Momenteel geen HA-status beschikbaar.",
+    "Aucun état HA disponible actuellement.",
+    "Derzeit kein HA-Zustand verfügbar."
+  ],
+  "Copied": [
+    "Gekopieerd",
+    "Copié",
+    "Kopiert"
+  ],
+  "Clipboard unavailable. Select and copy the text manually.": [
+    "Klembord niet beschikbaar. Selecteer en kopieer de tekst handmatig.",
+    "Presse-papiers indisponible. Sélectionnez et copiez le texte manuellement.",
+    "Zwischenablage nicht verfügbar. Text manuell auswählen und kopieren."
+  ]
 }

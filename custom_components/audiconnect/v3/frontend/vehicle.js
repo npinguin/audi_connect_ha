@@ -272,6 +272,7 @@ nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--p
 .domain-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--divider-color)}.domain-row:last-child{border:0}.domain-row>div:first-child{flex:1 1 170px;min-width:0}.domain-row p{margin:4px 0;color:var(--secondary-text-color);overflow-wrap:anywhere}.domain-row .actions{margin:0;min-width:0;max-width:100%}.domain-row .editor{max-width:100%}.domain-row .command-feedback{flex-basis:100%;margin:0}.domain-row>button{margin-left:auto}
 .domain-section h2{margin-bottom:4px}.status-card details summary{cursor:pointer;padding:10px 0;font-weight:600}
 .attention{font-weight:600;color:var(--warning-color,var(--primary-text-color))}
+.entity-inspector{scroll-margin-top:12px}.entity-inspector select,.entity-inspector input,.entity-inspector textarea{width:100%;min-width:0;max-width:100%;margin:4px 0 10px}.entity-inspector textarea{display:block;min-height:180px;height:clamp(220px,42vh,520px);resize:vertical;overflow:auto;white-space:pre;font: .85rem/1.5 monospace;padding:12px;border:1px solid var(--divider-color);border-radius:10px;background:var(--primary-background-color);color:var(--primary-text-color)}.entity-inspector label{display:block;font-weight:600}.entity-inspector .actions{flex-wrap:wrap}
 @media(min-width:900px){.overview-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hero:has(.vehicle-picture){grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:center}.hero:has(.vehicle-picture) .hero-head{flex-direction:column}.hero:has(.vehicle-picture) .hero-head select{max-width:100%}.hero-footer{grid-column:1/-1}}
 @media(max-width:600px){.status-row .action{max-width:100%}.editor{flex-wrap:wrap}.editor button{width:100%}}
 `;
@@ -296,6 +297,8 @@ class AudiVehiclePanel extends HTMLElement {
     this.tripLimit = 25;
     this.archiveLoading = false;
     this.expanded = new Set();
+    this.inspectedEntity = null;
+    this.inspectionMessage = "";
     this.serviceDraft = null;
     this.serviceOriginal = null;
     this.serviceBusy = false;
@@ -326,6 +329,13 @@ class AudiVehiclePanel extends HTMLElement {
           void this.trips(0, false, false, true);
         }
       }
+      if (event.target.id === "inspect-entity") {
+        const row = this.current()?.entities.find(
+          (item) => item.entity_id === event.target.value,
+        );
+        if (row) this.inspectEntity(row);
+        return;
+      }
       if (event.target.id === "vehicle-select") {
         this.selected = event.target.value;
         this.resetVehicleView();
@@ -347,6 +357,8 @@ class AudiVehiclePanel extends HTMLElement {
     this.tripPeriod = {};
     this.tripLimit = 25;
     this.expanded.clear();
+    this.inspectedEntity = null;
+    this.inspectionMessage = "";
     this.serviceDraft = null;
     this.serviceOriginal = null;
     this.mapCard = null;
@@ -879,10 +891,140 @@ class AudiVehiclePanel extends HTMLElement {
         void this.trips();
     }
   }
+  inspectEntity(row) {
+    if (
+      this._hass?.connected === false ||
+      !this.current()?.entities.some((item) => item.entity_id === row.entity_id)
+    )
+      return;
+    this.inspectedEntity = row.entity_id;
+    this.inspectionMessage = "";
+    this.render();
+    this.shadowRoot.querySelector?.("#entity-inspector")?.scrollIntoView?.({
+      block: "start",
+    });
+  }
+  inspectedRow() {
+    return this.current()?.entities.find(
+      (row) => row.entity_id === this.inspectedEntity,
+    );
+  }
+  entitySnapshot(row) {
+    const state = this.state(row);
+    return {
+      entity_id: row.entity_id,
+      state: state?.state ?? null,
+      last_changed: state?.last_changed ?? null,
+      last_updated: state?.last_updated ?? null,
+      attributes: state?.attributes ?? {},
+    };
+  }
+  async copyEntity(field) {
+    const row = this.inspectedRow();
+    if (!row || this._hass?.connected === false) return;
+    const scope = this.scopeVersion;
+    const text =
+      field === "id"
+        ? row.entity_id
+        : JSON.stringify(this.entitySnapshot(row), null, 2);
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      // The visible read-only fields are also usable without clipboard access.
+    }
+    if (
+      this.scopeVersion !== scope ||
+      this.inspectedRow()?.entity_id !== row.entity_id
+    )
+      return;
+    this.inspectionMessage = copied
+      ? "Copied"
+      : "Clipboard unavailable. Select and copy the text manually.";
+    this.render();
+    if (!copied) {
+      const fieldId = field === "id" ? "#inspect-id" : "#inspect-json";
+      const input = this.shadowRoot.querySelector?.(fieldId);
+      input?.focus();
+      input?.select();
+    }
+  }
+  inspectorHTML() {
+    const row = this.inspectedRow();
+    if (!row) return "";
+    const options = this.current().entities
+      .map(
+        (item) =>
+          '<option value="' +
+          esc(item.entity_id) +
+          '"' +
+          (item.entity_id === row.entity_id ? " selected" : "") +
+          ">" +
+          esc(this.entityLabel(item) + " · " + item.entity_id) +
+          "</option>",
+      )
+      .join("");
+    const button = (label, action) =>
+      "<button " + action + ">" + esc(this.tr(label)) + "</button>";
+    return (
+      '<section class="status-card entity-inspector" id="entity-inspector" aria-labelledby="inspector-heading">' +
+      '<h2 id="inspector-heading">' +
+      esc(this.tr("Entity inspector")) +
+      '</h2><label for="inspect-entity">' +
+      esc(this.tr("Entities")) +
+      '</label><select id="inspect-entity">' +
+      options +
+      '</select><label for="inspect-id">' +
+      esc(this.tr("Entity ID")) +
+      '</label><input id="inspect-id" readonly value="' +
+      esc(row.entity_id) +
+      '"><label for="inspect-json">' +
+      esc(this.tr("HA state and attributes (JSON)")) +
+      '</label><textarea id="inspect-json" readonly spellcheck="false">' +
+      esc(JSON.stringify(this.entitySnapshot(row), null, 2)) +
+      '</textarea><div class="actions">' +
+      button("Copy entity ID", 'data-copy-entity="id"') +
+      button("Copy state and attributes", 'data-copy-entity="json"') +
+      button(
+        "Open HA entity",
+        'data-details data-entity="' + esc(row.entity_id) + '"',
+      ) +
+      button("Close", "data-close-inspector") +
+      '</div><p class="muted">' +
+      esc(this.tr("Local entity data may contain private information. Review before sharing.")) +
+      "</p>" +
+      (this.state(row)
+        ? ""
+        : '<p class="muted">' +
+          esc(this.tr("No HA state currently available.")) +
+          "</p>") +
+      (this.inspectionMessage
+        ? '<p role="status">' + esc(this.tr(this.inspectionMessage)) + "</p>"
+        : "") +
+      "</section>"
+    );
+  }
   click(event) {
     const button = event.target.closest?.("button");
     if (!button || button.disabled) return;
     const data = button.dataset;
+    if (data.inspectList !== undefined) {
+      const row = this.inspectedRow() || this.row("sensor.model") || this.current()?.entities[0];
+      if (row) this.inspectEntity(row);
+      return;
+    }
+    if (data.closeInspector !== undefined) {
+      this.inspectedEntity = null;
+      this.inspectionMessage = "";
+      this.render();
+      this.shadowRoot.querySelector?.("[data-inspect-list]")?.focus();
+      return;
+    }
+    if (data.copyEntity !== undefined) {
+      void this.copyEntity(data.copyEntity);
+      return;
+    }
     if (data.expand !== undefined) {
       if (this.expanded.has(this.tab)) this.expanded.delete(this.tab);
       else this.expanded.add(this.tab);
@@ -960,6 +1102,10 @@ class AudiVehiclePanel extends HTMLElement {
       (r) => r.entity_id === data.entity,
     );
     if (!row) return;
+    if (data.inspect !== undefined) {
+      this.inspectEntity(row);
+      return;
+    }
     if (data.service) {
       void this.run(row, data.service);
       return;
@@ -1042,7 +1188,7 @@ class AudiVehiclePanel extends HTMLElement {
       return (
         '<button class="status-row" data-entity="' +
         id +
-        '" data-details><span>' +
+        '" data-details data-inspect><span>' +
         esc(this.entityLabel(row)) +
         '</span><span class="status-value">' +
         esc(value) +
@@ -1066,7 +1212,9 @@ class AudiVehiclePanel extends HTMLElement {
         : "") +
       '<button data-entity="' +
       id +
-      '" data-details>' +
+      '" data-details' +
+      (hasControls ? "" : " data-inspect") +
+      ">" +
       esc(this.tr(hasControls ? "Control / edit" : "Details")) +
       "</button>" +
       feedback +
@@ -1765,7 +1913,7 @@ class AudiVehiclePanel extends HTMLElement {
         .join("") +
       '<button data-entity="' +
       esc(row.entity_id) +
-      '" data-details>' +
+      '" data-details data-inspect>' +
       esc(this.tr("More details")) +
       "</button></section>"
     );
@@ -2785,6 +2933,10 @@ class AudiVehiclePanel extends HTMLElement {
     if (!this.shadowRoot) return;
     const vehicle = this.current();
     const all = vehicle?.entities || [];
+    if (!this.inspectedRow()) {
+      this.inspectedEntity = null;
+      this.inspectionMessage = "";
+    }
     const model = this.row("sensor.model");
     const modelState = model && this.state(model);
     const attrs = modelState?.attributes || {};
@@ -3107,7 +3259,9 @@ class AudiVehiclePanel extends HTMLElement {
         esc(this.tr("My garage")) +
         "</div></div>") +
       (vehicle
-        ? '<button class="settings-button" data-tab="Settings" aria-label="' +
+        ? '<button data-inspect-list>' +
+          esc(this.tr("Entities")) +
+          '</button><button class="settings-button" data-tab="Settings" aria-label="' +
           esc(this.tr("Settings")) +
           '" title="' +
           esc(this.tr("Settings")) +
@@ -3121,6 +3275,7 @@ class AudiVehiclePanel extends HTMLElement {
           esc(this.tr(this.message)) +
           "</p>"
         : "") +
+      this.inspectorHTML() +
       body +
       "</main>";
     this.updateView(html);
@@ -3139,6 +3294,11 @@ class AudiVehiclePanel extends HTMLElement {
           ? null
           : [active.selectionStart, active.selectionEnd];
       const navScroll = root.querySelector?.("nav")?.scrollLeft || 0;
+      const inspectScroll =
+        this._renderedInspector === this.inspectedEntity
+          ? root.querySelector?.("#inspect-json")?.scrollTop || 0
+          : 0;
+      this._renderedInspector = this.inspectedEntity;
       const context = this.current() ? this.selected + ":" + this.tab : "";
       const disclosures = new Map(
         this._disclosureContext === context
@@ -3155,6 +3315,8 @@ class AudiVehiclePanel extends HTMLElement {
       this._disclosureContext = context;
       this._renderedTripArchive = this.archive;
       root.innerHTML = html;
+      const inspectText = root.querySelector?.("#inspect-json");
+      if (inspectText) inspectText.scrollTop = inspectScroll;
       const tripList = root.querySelector?.(".trip-scroll");
       if (tripList) tripList.scrollTop = tripScroll;
       for (const detail of root.querySelectorAll?.(
@@ -3167,7 +3329,7 @@ class AudiVehiclePanel extends HTMLElement {
       if (nav) nav.scrollLeft = navScroll;
       if (key) {
         const next = [
-          ...(root.querySelectorAll?.("button,input,select,a") || []),
+          ...(root.querySelectorAll?.("button,input,select,textarea,a") || []),
         ].find(
           (el) =>
             el.tagName === key[0] &&
