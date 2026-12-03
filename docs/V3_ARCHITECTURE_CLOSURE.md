@@ -18,7 +18,7 @@ Audi Connect is a standalone Home Assistant integration. Mobility and Energy may
 | --------------- | ----------------------------------------------------------------------------------------- |
 | Simplification  | Remove duplicate state, paths or decisions; explain any unavoidable added complexity.     |
 | Ownership       | One existing owner per responsibility and authoritative contract; no parallel writer.     |
-| Maintainability | Declarative mappings, bounded state, native HA mechanisms, focused tests and rollback.    |
+| Maintainability | Human-readable names and direct control flow, cohesive ownership, declarative mappings where clearer, bounded state, native HA mechanisms, behavior-based tests and rollback.    |
 | Extendability   | Add reviewed variants through existing catalog and contracts; no parallel resolver or UI. |
 | User experience | Ordinary use needs no Workbench, duplicate integration, API knowledge or entity rename.   |
 
