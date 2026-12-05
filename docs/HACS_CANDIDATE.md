@@ -1,16 +1,17 @@
-# Audi Connect 3.0.0b69 — Owner's Manual discovery
+# Audi Connect 3.0.0b70 — RC1 TEST candidate
 
 Experimental HACS TEST. V2 remains the default and independent fallback; V3 and EU Data Act remain opt-in.
 
-- Add an Owner's Manual API family to the existing optional administrator Engineering Workbench.
-- Test the official VIN-selected public entry with a single explicit GET using an isolated session. Report actual HTTP status and a bounded result without following redirects, retaining cookies or inspecting response bodies. No native Audi credentials or request allowance are used.
-- Keep this experiment outside normal vehicle polling, command handling, identity mapping and runtime health. Entry success does not prove access to protected vehicle metadata or images.
-- Preserve the existing native vehicle picture, official manual link, public model references, entities, settings, trips and recorder history.
+- Engineering Workbench now uses four task areas: Overview, Discovery, API Log and Qualification. Existing mapping, identity and control editors remain available.
+- Test one reviewed read, all applicable reads for a capability, or remaining reviewed reads across the vehicle. Scans are bounded, read-only and resumable; continuation stays within its original scope. No automatic mapping activation or vehicle commands.
+- Correct the signed remaining distance and time for the four reviewed EU Data Act oil-change and inspection fields. Preserve zero, overdue maintenance and genuine source disagreement.
+- Allow explicit adoption of a validated native Audi vehicle render for the selected vehicle without replacing independent model or year provenance. Shared evidence does not expose the image URL or private vehicle identifiers.
+- Reduce repeated evidence lookups and avoid rendering hidden Workbench views. Preserve existing entities, configuration, recorder history, trips and V2 rollback.
 
 ## Live test
 
-Back up Home Assistant, upgrade via HACS and restart. In the administrator Engineering Workbench select the vehicle, choose Owner's Manual and open read-only discovery. Use Test public entry once and inspect the resulting HTTP status in API Log. A redirect or accepted response is not proof of an authorized manual API session. If access is denied or rate limited, stop; use the existing browser handoff. Do not share browser credentials, cookies, raw responses or private identifiers.
+Back up Home Assistant, select this prerelease in HACS and restart. Check the ordinary dashboard, native login, existing entities, optional Data Act, V2/V3 switching and rollback. In the administrator Engineering Workbench, test applicable reads for a capability, inspect API Log and verify maintenance signs against myAudi. Read Battery Health once and report only sanitized evidence; usable capacity is not assigned an inferred unit. Confirm native image adoption only if actual Audi evidence is available.
 
-Check ordinary vehicle dashboard, native login, existing entities, optional EU Data Act and rollback. Previously known live gaps remain, including protected manual metadata/image access, battery health, source semantics and independent physical STOP verification for the reported Q5.
+Compare actual timer captures and measure Workbench responsiveness with representative vehicle data. Confirm physical charging STOP on the affected Q5 using independent charger-power evidence and explicit intent; an HTTP success is not proof of execution. Do not retry uncertain actions. Protected Owner's Manual access remains an individual public-entry test only; independent myAudi authorization and complete OEM dossier remain unproven.
 
-This is not stable promotion or upstream merge acceptance.
+This is not stable promotion or upstream merge acceptance. Actual battery health/capacity, native image, timer semantics, physical commands and installed HA lifecycle remain live qualification objectives.
