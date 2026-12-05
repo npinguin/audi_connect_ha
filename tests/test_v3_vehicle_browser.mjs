@@ -196,6 +196,17 @@ function browserJourney() {
       root.querySelector("nav button[data-tab='" + key + "']").click();
       assert(overflow(), key + " overflow");
     };
+    const menu = root.querySelector("header button[data-ha-menu]");
+    let menuEvent;
+    document.addEventListener("hass-toggle-menu", (event) => {
+      menuEvent = event;
+    });
+    const beforeMenu = calls.length;
+    menu.click();
+    assert(menuEvent?.bubbles && menuEvent?.composed, "Native HA menu event");
+    assert(calls.length === beforeMenu, "Menu must not invoke Audi");
+    assert(menu.getBoundingClientRect().width >= 44, "Menu touch target");
+    assert(overflow(), "Header fits viewport");
     assert(root.querySelector(".hero"), "Vehicle hero");
     assert(
       root.querySelectorAll(".energy-grid .energy").length === 2,

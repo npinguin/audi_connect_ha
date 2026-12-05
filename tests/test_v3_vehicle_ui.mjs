@@ -1277,3 +1277,13 @@ test("public model reference is scoped, localized and separate from live data", 
   assert.equal(panel.publicReferenceHTML(), "");
   assert.equal(calls.length, 0);
 });
+
+test("HA menu works independently of vehicle data and emits no API call", () => {
+  const { panel, calls } = fixture();
+  panel.vehicles = [];
+  panel.render();
+  assert.match(panel.shadowRoot.innerHTML, /data-ha-menu/);
+  panel.click({ target: { closest: () => ({ dataset: { haMenu: "" } }) } });
+  assert.equal(panel.event.type, "hass-toggle-menu");
+  assert.equal(calls.length, 0);
+});
