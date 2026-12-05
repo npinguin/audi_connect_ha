@@ -997,7 +997,13 @@ class AudiConnectV3Panel extends HTMLElement {
               : action === "discovery-capability"
                 ? { capability: this.category, rescan_after: "" }
                 : {};
-        if (!scope) throw new Error("No discovery scan to continue");
+        if (
+          !scope ||
+          (action === "discovery-continue" &&
+            scope.capability &&
+            scope.capability !== this.category)
+        )
+          throw new Error("No discovery scan to continue for this capability");
         this.lastResult = await this.api("test_family_reads", {
           ...this.selection,
           family: "all",
@@ -1881,9 +1887,12 @@ class AudiConnectV3Panel extends HTMLElement {
     );
     const allowed = readable.filter((o) => o.discovery_testable);
     const result = this.lastResult;
+    const scope = result?.discovery_scope;
+    const matchingScope =
+      scope && (!scope.capability || scope.capability === capability);
     const canContinue =
-      result?.discovery_scope &&
-      !result.discovery_scope.operation &&
+      matchingScope &&
+      !scope.operation &&
       result.stopped === "batch_limit" &&
       result.remaining_routes?.length;
     return `<section class="card compact">
@@ -1893,7 +1902,7 @@ class AudiConnectV3Panel extends HTMLElement {
         <button data-action="discovery-unresolved" ${this.loading ? "disabled" : ""}>Discover all unresolved reads</button>
         ${canContinue ? `<button data-action="discovery-continue" ${this.loading ? "disabled" : ""}>Continue · ${result.remaining_routes.length} remaining</button>` : ""}
       </div>
-      ${result?.discovery_scope ? `<p class="helper">${escapeHTML(result.request_count ?? 0)} requests · ${escapeHTML(result.stopped || "Completed")}</p>` : ""}
+      ${matchingScope ? `<p class="helper">${escapeHTML(result.request_count ?? 0)} requests · ${escapeHTML(result.stopped || "Completed")}</p>` : ""}
       ${
         readable
           .map(
@@ -2368,7 +2377,7 @@ class AudiConnectV3Panel extends HTMLElement {
                   ${(o.graphql_errors || []).map((err) => `<div class="warn">${escapeHTML(err.code)} · ${escapeHTML(err.field)} ${escapeHTML(err.reason || "")}</div>`).join("")}
                   ${o.auth_context ? `<div class="subline">${escapeHTML(o.auth_context.provider)} · ${escapeHTML(o.auth_context.role)} · ${escapeHTML(o.auth_context.audience)} · ${escapeHTML(o.auth_context.age_minutes ?? "?")} min · Issuer: ${escapeHTML(friendly(o.auth_context.issuer || "unknown"))} · Client: ${o.auth_context.configured_client_match === true ? "matches configuration" : o.auth_context.configured_client_match === false ? "different" : "unknown"} · Expiry: ${escapeHTML(friendly(o.auth_context.expiry || "unknown"))} · Claims unverified</div>` : ""}
                   ${o.discovery_testable ? `<button data-action="discovery-read" data-operation="${escapeHTML(o.operation)}" ${this.loading ? "disabled" : ""}>Run reviewed read</button>` : ""}
-                  ${o.read_only && !o.reference_only && (o.capabilities || []).includes("vehicle_identity") ? `<button data-action="identity-test" data-operation="${escapeHTML(o.operation)}">Test read-only</button>` : ""}<div class="subline">${o.active ? "ACTIVE" : "Inactive"} · ${escapeHTML(o.applicability || "unknown")}</div>
+                  ${o.read_only && !o.reference_only && (o.capabilities || []).includes("vehicle_identity") ? `<button data-action="identity-test" data-operation="${escapeHTML(o.operation)}">Open identity editor</button>` : ""}<div class="subline">${o.active ? "ACTIVE" : "Inactive"} · ${escapeHTML(o.applicability || "unknown")}</div>
                   ${(o.fields || []).length ? `<details><summary>${o.fields.length} response fields · ${o.fields_truncated === true ? "truncated" : o.fields_truncated === false ? "within sample limits" : "coverage unknown"}</summary>${o.fields.map((f) => `<div class="subline"><code>${escapeHTML(f.path)}</code> · ${escapeHTML(f.type)} · ${escapeHTML(f.quality)} · ${escapeHTML(f.mapping)} ${escapeHTML((f.attributes || []).join(", "))}</div>`).join("")}</details>` : ""}</td>
                 <td>Physical: ${escapeHTML(o.physical || "not verified")}${o.discovery_review ? `<div class="subline">Verified on vehicle · HTTP ${escapeHTML(o.discovery_review.http_status ?? "—")} · ${escapeHTML(this.localTime(o.discovery_review.closed_at * 1000))}</div>` : ""}<div class="subline">${o.last_command_state ? "Last command: " : ""}${escapeHTML(o.last_command_state || "")} ${escapeHTML(o.backend_result || "")}</div>
                   <div class="subline">${escapeHTML((o.attention || []).join(" · "))}</div></td>

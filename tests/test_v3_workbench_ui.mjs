@@ -2197,3 +2197,20 @@ test("Capability discovery exposes a direct reviewed battery read without buildi
   assert.equal(calls[0].family, "all");
   assert.equal(calls[0].operation, "cariad.status.batteryHealthState");
 });
+
+test("Discovery continuation stays with its original capability or vehicle-wide scope", () => {
+  const p = new Panel();
+  p.lastResult = {
+    discovery_scope: { capability: "charging", rescan_after: "route.one" },
+    stopped: "batch_limit",
+    remaining_routes: ["route.two"],
+    request_count: 12,
+  };
+  assert.match(p.discoveryOperations([], "charging"), /discovery-continue/);
+  assert.doesNotMatch(
+    p.discoveryOperations([], "climate"),
+    /discovery-continue|12 requests/,
+  );
+  p.lastResult.discovery_scope = {};
+  assert.match(p.discoveryOperations([], "climate"), /discovery-continue/);
+});
