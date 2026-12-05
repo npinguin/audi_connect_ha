@@ -786,6 +786,17 @@ def _cockpit(vehicle, profile, rows, controls, *, fast_bindings=None):
     testable = {ident for ident, _ in plan}
     if MANUAL_ENTRY_OPERATION in catalog:
         testable.add(MANUAL_ENTRY_OPERATION)
+    matching_rows = {}
+    for row in rows:
+        if not row.get("entity_key"):
+            matching_rows.setdefault(row["operation"], []).append(row)
+    active_operations = {item.get("operation") for item in fast.values()}
+    active_operations.update(row["operation"] for row in attributes if row["selected"])
+    schema_fields = {}
+    for evidence in profile.job_schema.values():
+        schema_fields.setdefault(evidence.get("source"), {}).update(
+            {(field["path"], field["type"]): field for field in evidence.get("fields", [])}
+        )
     operations = []
     for ident in sorted(
         set(catalog)
@@ -806,19 +817,14 @@ def _cockpit(vehicle, profile, rows, controls, *, fast_bindings=None):
         op = catalog.get(ident) or (declared[0][1] if declared else {})
         record = records.get(ident, {})
         ref = references.get(ident, {})
-        matching = [
-            row
-            for row in rows
-            if row["operation"] == ident and not row.get("entity_key")
-        ]
+        matching = matching_rows.get(ident, [])
         read = profile.read_results.get(ident, {})
         physical = profile.control_results.get(ident, "not_tested")
         command = journal.get(ident)
         method = op.get("method") or record.get("method") or ref.get("method")
         active = (
             any(row["selected"] for row in matching)
-            or any(item.get("operation") == ident for item in fast.values())
-            or any(row["selected"] and row["operation"] == ident for row in attributes)
+            or ident in active_operations
         )
         applicable = [
             row["context_applicable"]
@@ -943,14 +949,7 @@ def _cockpit(vehicle, profile, rows, controls, *, fast_bindings=None):
         }
         fields = []
         raw_fields = {(f["path"], f["type"]): f for f in record.get("fields", [])}
-        for schema_evidence in profile.job_schema.values():
-            if schema_evidence.get("source") == ident:
-                raw_fields.update(
-                    {
-                        (f["path"], f["type"]): f
-                        for f in schema_evidence.get("fields", [])
-                    }
-                )
+        raw_fields.update(schema_fields.get(ident, {}))
         for field in raw_fields.values():
             path = field["path"]
             matches = sorted(mapped_paths.get(path, set()))
@@ -1957,8 +1956,8 @@ def diagnostic_capability_summary(vehicle, profile, base_registry, auth):
             value = values.get(field)
             if (
                 type(value) in (int, float)
-                and math.isfinite(value)
                 and 0 <= value <= (100 if field == "ubeIndicator_pct" else 1000000)
+                and math.isfinite(value)
             ):
                 battery_fields[field] = {
                     "value": value,

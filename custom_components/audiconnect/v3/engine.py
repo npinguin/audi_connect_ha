@@ -185,8 +185,19 @@ class V3Engine:
             candidate is None
             or candidate.vin.lower() != car.vin.lower()
             or candidate.country != car.country
-            or not (candidate.model or candidate.model_year)
         ):
+            return False
+        if operation == "graphql.inventory.images":
+            from .identity_cache import validated_image
+
+            image = validated_image(candidate.image_url, car.vin)
+            if not image or not capture_identity(car, retain_model=True).get("model"):
+                return False
+            car.image_url = image
+            car.image_status = "observed"
+            profile.manufacturer_identity = capture_identity(car, retain_model=True)
+            return True
+        if not (candidate.model or candidate.model_year):
             return False
         if not candidate.model and not fill_missing:
             # A reviewed native year-only reply must not refresh or replace
@@ -506,6 +517,16 @@ class V3Engine:
             if len(rows) == 1
             else None
         )
+        if candidate is not None and operation == "graphql.inventory.images":
+            from .vehicle import select_vehicle_image
+
+            matching = [
+                row for row in identity_rows(response.data)
+                if isinstance(row, dict)
+                and str(row.get("vin", "")).lower() == car.vin.lower()
+            ]
+            if len(matching) == 1:
+                candidate.image_url = select_vehicle_image(matching[0].get("vehicle"), car.vin)
         return selected, candidate
 
     def _operation_request(
@@ -840,6 +861,15 @@ class V3Engine:
                 )
             )
         )
+        if operation == "graphql.inventory.images":
+            from .identity_cache import capture_identity
+
+            can_activate = bool(
+                200 <= response.status < 300
+                and candidate
+                and candidate.image_url
+                and capture_identity(car, retain_model=True).get("model")
+            )
         activated = False
         if activate:
             async with self.commands.exclusive():
@@ -872,11 +902,14 @@ class V3Engine:
         self._notify_discovery_change()
         from .vehicle import select_vehicle_image
 
-        image_present = any(
-            select_vehicle_image(row.get("vehicle"), car.vin) is not None
-            for row in identity_rows(response.data)
+        matching_images = [
+            row for row in identity_rows(response.data)
             if isinstance(row, dict)
             and str(row.get("vin", "")).lower() == car.vin.lower()
+        ]
+        image_present = bool(
+            len(matching_images) == 1
+            and select_vehicle_image(matching_images[0].get("vehicle"), car.vin)
         )
         return {
             "operation": operation,
