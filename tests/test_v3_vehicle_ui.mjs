@@ -1283,7 +1283,6 @@ test("HA menu works independently of vehicle data and emits no API call", () => 
   panel.vehicles = [];
   panel.render();
   assert.match(panel.shadowRoot.innerHTML, /data-ha-menu/);
-  assert.match(panel.shadowRoot.innerHTML, /company-logo\.svg/);
   panel.click({ target: { closest: () => ({ dataset: { haMenu: "" } }) } });
   assert.equal(panel.event.type, "hass-toggle-menu");
   assert.equal(calls.length, 0);

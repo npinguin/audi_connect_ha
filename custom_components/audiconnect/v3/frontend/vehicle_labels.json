@@ -1,5 +1,9 @@
 {
-  "Home Assistant menu": ["Home Assistant-menu", "Menu Home Assistant", "Home Assistant-Menü"],
+  "Home Assistant menu": [
+    "Home Assistant-menu",
+    "Menu Home Assistant",
+    "Home Assistant-Menü"
+  ],
   "Overview": ["Overzicht", "Vue d’ensemble", "Übersicht"],
   "Charging": ["Laden", "Recharge", "Laden"],
   "Climate": ["Klimaat", "Climatisation", "Klima"],
