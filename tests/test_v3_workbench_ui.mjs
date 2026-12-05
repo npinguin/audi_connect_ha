@@ -2119,3 +2119,36 @@ test("Trip archive download uses one scoped read and never triggers polling", as
   assert.equal(panel.loading, false);
   assert.equal(panel.error, "");
 });
+
+test("Capability discovery exposes a direct reviewed battery read without building hidden editors", async () => {
+  const p = new Panel();
+  p.step = 2;
+  p.category = "charging";
+  p.selected = "entry";
+  p.vin = "VIN1";
+  p.entries = [{ entry_id: "entry", vehicles: [{ vin: "VIN1", api_family: "cariad" }] }];
+  p.capabilityStatus = {
+    rows: [{ capability: "charging", aspect: "status", attribute: "battery", entity_key: "battery", status: "not_tested" }],
+    operations: [{ operation: "cariad.status.batteryHealthState", family: "cariad", method: "GET", capabilities: ["charging"], discovery_testable: true }],
+  };
+  p.render();
+  assert.match(p.shadowRoot.innerHTML, /Test all applicable reads/);
+  assert.match(p.shadowRoot.innerHTML, /batteryHealthState/);
+  assert.doesNotMatch(p.shadowRoot.innerHTML, /Send one test command/);
+  assert.doesNotMatch(p.shadowRoot.innerHTML, /API operations · validation matrix/);
+  const calls = [];
+  p.api = async (name, data) => {
+    if (name === "test_family_reads") {
+      calls.push(data);
+      return { family: "all", request_count: 1, results: [] };
+    }
+    if (name === "status") return p.capabilityStatus;
+    if (name === "api_results") return { records: [] };
+    if (name === "list") return { integrations: p.entries };
+    throw Error(name);
+  };
+  await p._click({ target: { closest: () => ({ dataset: { action: "discovery-read", operation: "cariad.status.batteryHealthState" } }) } });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].family, "all");
+  assert.equal(calls[0].operation, "cariad.status.batteryHealthState");
+});

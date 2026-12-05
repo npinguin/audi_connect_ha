@@ -780,6 +780,12 @@ def _cockpit(vehicle, profile, rows, controls, *, fast_bindings=None):
             variants.setdefault(variant["evidence_operation"], []).append(
                 (row, variant)
             )
+    from .read_discovery import capability_read_plan
+
+    plan, _ = capability_read_plan(profile, vehicle.context)
+    testable = {ident for ident, _ in plan}
+    if MANUAL_ENTRY_OPERATION in catalog:
+        testable.add(MANUAL_ENTRY_OPERATION)
     operations = []
     for ident in sorted(
         set(catalog)
@@ -854,6 +860,7 @@ def _cockpit(vehicle, profile, rows, controls, *, fast_bindings=None):
             | ({command.capability} if command else set())
         )
         if ident == MANUAL_ENTRY_OPERATION:
+            caps = ["vehicle_identity"]
             applicable = [True]
             physical = "not_applicable"
         if ident in IDENTITY_OPERATIONS:
@@ -929,6 +936,7 @@ def _cockpit(vehicle, profile, rows, controls, *, fast_bindings=None):
             "last_test": record.get("at"),
             "attention": reasons,
             "catalog": ident in catalog,
+            "discovery_testable": ident in testable,
             "reference_only": ident in references
             or ident
             in ("cariad.selectivestatus.targeted", "cariad.selectivestatus.batch"),
@@ -1899,6 +1907,7 @@ def diagnostic_capability_summary(vehicle, profile, base_registry, auth):
                 "active",
                 "job_evidence",
                 "fields_truncated",
+                "discovery_testable",
             )
         }
         for item in report["operations"]
@@ -1935,8 +1944,35 @@ def diagnostic_capability_summary(vehicle, profile, base_registry, auth):
                     "review_required": record.requires_review,
                 }
             )
+    battery = profile.api_observations.get("cariad.status.batteryHealthState", {})
+    preview = battery.get("preview")
+    health = preview.get("batteryHealthState") if isinstance(preview, dict) else None
+    state = health.get("stateOfHealth") if isinstance(health, dict) else None
+    values = state.get("value") if isinstance(state, dict) else None
+    battery_fields = {}
+    if isinstance(values, dict) and 200 <= (battery.get("http_status") or 0) < 300:
+        import math
+
+        for field in ("ubeIndicator_pct", "usableBatteryCapacity"):
+            value = values.get(field)
+            if (
+                type(value) in (int, float)
+                and math.isfinite(value)
+                and 0 <= value <= (100 if field == "ubeIndicator_pct" else 1000000)
+            ):
+                battery_fields[field] = {
+                    "value": value,
+                    "unit": "%" if field == "ubeIndicator_pct" else None,
+                }
     return {
         "technical_telemetry": diagnostic_telemetry(vehicle, base_registry),
+        "battery_health_discovery": {
+            "tested": bool(battery),
+            "http_status": battery.get("http_status"),
+            "received_at": battery.get("at"),
+            "fields": battery_fields,
+            "scope": "reviewed_read_evidence_not_canonical_vehicle_state",
+        },
         "charging_command_history": [
             {
                 **item,
