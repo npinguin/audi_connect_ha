@@ -261,6 +261,7 @@ const PANEL_STYLE = `
 main{max-width:1240px;margin:auto;padding:clamp(12px,3vw,32px)}
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 header strong{font-size:1.35rem}
+.header-title{flex:1;min-width:0}.ha-menu-button{flex:0 0 44px;width:44px;height:44px;padding:0;border:0;background:transparent;display:grid;place-items:center}.ha-menu-button ha-icon{--mdc-icon-size:28px}
 button,select,a,input{font:inherit;min-height:42px;border:1px solid var(--divider-color);border-radius:10px;padding:9px 13px;color:var(--primary-text-color);background:var(--card-background-color)}
 button,select,a{cursor:pointer}a{display:inline-flex;align-items:center;text-decoration:none}
  button:disabled{opacity:.5;cursor:default}
@@ -917,6 +918,16 @@ class AudiVehiclePanel extends HTMLElement {
     const button = event.target.closest?.("button");
     if (!button || button.disabled) return;
     const data = button.dataset;
+    if (data.haMenu !== undefined) {
+      this.dispatchEvent(
+        new CustomEvent("hass-toggle-menu", {
+          detail: {},
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      return;
+    }
     if (data.expand !== undefined) {
       if (this.expanded.has(this.tab)) this.expanded.delete(this.tab);
       else this.expanded.add(this.tab);
@@ -3134,7 +3145,11 @@ class AudiVehiclePanel extends HTMLElement {
     const html =
       "<style>" +
       PANEL_STYLE +
-      ('</style><main><header><div style="flex:1"><strong>Audi Connect</strong><div class="muted">' +
+      ('</style><main><header><button class="ha-menu-button" data-ha-menu aria-label="' +
+        esc(this.tr("Home Assistant menu")) +
+        '" title="' +
+        esc(this.tr("Home Assistant menu")) +
+        '"><ha-icon icon="mdi:chevron-left"></ha-icon></button><div class="header-title"><strong>Audi Connect</strong><div class="muted">' +
         esc(this.tr("My garage")) +
         "</div></div>") +
       (vehicle
