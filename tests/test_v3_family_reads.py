@@ -324,7 +324,16 @@ async def test_capability_discovery_and_individual_battery_read():
             calls.append((family, method, path))
             return V3Response(
                 207,
-                {"batteryHealthState": {"stateOfHealth": {"value": {"ubeIndicator_pct": 96, "usableBatteryCapacity": 21}}}},
+                {
+                    "batteryHealthState": {
+                        "stateOfHealth": {
+                            "value": {
+                                "ubeIndicator_pct": 96,
+                                "usableBatteryCapacity": 21,
+                            }
+                        }
+                    }
+                },
                 datetime.now(UTC),
             )
 
@@ -349,14 +358,25 @@ async def test_capability_discovery_and_individual_battery_read():
         assert result["request_count"] == 1
         assert result["results"][0]["operation"] == operation
     assert len(calls) == 2
-    assert all(family == "cariad" and method == "GET" and path.endswith("jobs=batteryHealthState") for family, method, path in calls)
+    assert all(
+        family == "cariad"
+        and method == "GET"
+        and path.endswith("jobs=batteryHealthState")
+        for family, method, path in calls
+    )
     assert not car.readings
     assert profile.api_observations[operation]["http_status"] == 207
-    for invalid in ("cariad.charging.stop", "graphql.inventory.webOrdered", "https://example.com"):
+    for invalid in (
+        "cariad.charging.stop",
+        "graphql.inventory.webOrdered",
+        "https://example.com",
+    ):
         with pytest.raises(ValueError):
             await engine.test_family_reads(car.vin, "all", operation=invalid)
     assert len(calls) == 2
-    result = await engine.test_family_reads(car.vin, "all", capability="charging", rescan_after="")
+    result = await engine.test_family_reads(
+        car.vin, "all", capability="charging", rescan_after=""
+    )
     assert 0 < result["request_count"] <= 12
     assert all(method == "GET" for _, method, _ in calls)
     assert all("climatisation" not in path for _, _, path in calls)

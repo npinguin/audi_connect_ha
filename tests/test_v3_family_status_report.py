@@ -73,6 +73,8 @@ def test_discovery_eligibility_matches_reviewed_read_plan():
         "ownersmanual.session.entry",
     ):
         assert operations[ident]["discovery_testable"]
-    assert operations["ownersmanual.session.entry"]["capabilities"] == ["vehicle_identity"]
+    assert operations["ownersmanual.session.entry"]["capabilities"] == [
+        "vehicle_identity"
+    ]
     assert not operations["graphql.inventory.webOrdered"]["discovery_testable"]
     assert not operations["cariad.charging.stop"]["discovery_testable"]

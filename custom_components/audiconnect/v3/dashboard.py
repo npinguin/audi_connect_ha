@@ -688,7 +688,9 @@ async def ws_engineering_response(hass, connection, msg):
         vol.Required("type"): "audiconnect/v3/test_family_reads",
         vol.Required("entry_id"): str,
         vol.Required("vin"): str,
-        vol.Required("family"): vol.In(("all", "cariad", "mbb", "graphql", "ownersmanual")),
+        vol.Required("family"): vol.In(
+            ("all", "cariad", "mbb", "graphql", "ownersmanual")
+        ),
         vol.Optional("full", default=False): bool,
         vol.Optional("rescan_after"): str,
         vol.Optional("capability"): str,

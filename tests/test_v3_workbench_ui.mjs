@@ -156,9 +156,13 @@ test("Workbench keeps engineering views and V2 backlog separate from verified at
   assert.match(panel.shadowRoot.innerHTML, /Overview/);
   assert.match(panel.shadowRoot.innerHTML, /Capabilities/);
   assert.match(panel.shadowRoot.innerHTML, /Configure & test/);
+  assert.match(panel.shadowRoot.innerHTML, /1 fresh/);
+  assert.doesNotMatch(panel.shadowRoot.innerHTML, /API operations · validation matrix/);
+  await panel._click({
+    target: { closest: () => ({ dataset: { action: "step-4" } }) },
+  });
   assert.match(panel.shadowRoot.innerHTML, /109/);
   assert.match(panel.shadowRoot.innerHTML, /21/);
-  assert.match(panel.shadowRoot.innerHTML, /1 fresh/);
   await panel._click({
     target: { closest: () => ({ dataset: { action: "step-2" } }) },
   });
@@ -617,6 +621,10 @@ test("cockpit separates tested operations, active bindings and physical evidence
   };
   p.render();
   assert.match(p.shadowRoot.innerHTML, /Enabled controls/);
+  assert.doesNotMatch(p.shadowRoot.innerHTML, /oil.level/);
+  await p._click({
+    target: { closest: () => ({ dataset: { action: "step-4" } }) },
+  });
   assert.match(p.shadowRoot.innerHTML, /oil.level/);
   assert.match(p.shadowRoot.innerHTML, /test.pending/);
   await p._change({ target: { id: "operation-filter", value: "attention" } });
@@ -1727,6 +1735,10 @@ test("Overview prioritizes current actions without deleting historical findings"
   assert.match(overview, /Manufacturer identity missing/);
   assert.match(overview, /3 identity fields/);
   assert.doesNotMatch(overview, /Oil level is a warning/);
+  assert.doesNotMatch(p.shadowRoot.innerHTML, /Oil level is a warning/);
+  await p._click({
+    target: { closest: () => ({ dataset: { action: "step-4" } }) },
+  });
   assert.match(p.shadowRoot.innerHTML, /Oil level is a warning/);
   await p._click({
     target: {
@@ -2126,16 +2138,37 @@ test("Capability discovery exposes a direct reviewed battery read without buildi
   p.category = "charging";
   p.selected = "entry";
   p.vin = "VIN1";
-  p.entries = [{ entry_id: "entry", vehicles: [{ vin: "VIN1", api_family: "cariad" }] }];
+  p.entries = [
+    { entry_id: "entry", vehicles: [{ vin: "VIN1", api_family: "cariad" }] },
+  ];
   p.capabilityStatus = {
-    rows: [{ capability: "charging", aspect: "status", attribute: "battery", entity_key: "battery", status: "not_tested" }],
-    operations: [{ operation: "cariad.status.batteryHealthState", family: "cariad", method: "GET", capabilities: ["charging"], discovery_testable: true }],
+    rows: [
+      {
+        capability: "charging",
+        aspect: "status",
+        attribute: "battery",
+        entity_key: "battery",
+        status: "not_tested",
+      },
+    ],
+    operations: [
+      {
+        operation: "cariad.status.batteryHealthState",
+        family: "cariad",
+        method: "GET",
+        capabilities: ["charging"],
+        discovery_testable: true,
+      },
+    ],
   };
   p.render();
   assert.match(p.shadowRoot.innerHTML, /Test all applicable reads/);
   assert.match(p.shadowRoot.innerHTML, /batteryHealthState/);
   assert.doesNotMatch(p.shadowRoot.innerHTML, /Send one test command/);
-  assert.doesNotMatch(p.shadowRoot.innerHTML, /API operations · validation matrix/);
+  assert.doesNotMatch(
+    p.shadowRoot.innerHTML,
+    /API operations · validation matrix/,
+  );
   const calls = [];
   p.api = async (name, data) => {
     if (name === "test_family_reads") {
@@ -2147,7 +2180,16 @@ test("Capability discovery exposes a direct reviewed battery read without buildi
     if (name === "list") return { integrations: p.entries };
     throw Error(name);
   };
-  await p._click({ target: { closest: () => ({ dataset: { action: "discovery-read", operation: "cariad.status.batteryHealthState" } }) } });
+  await p._click({
+    target: {
+      closest: () => ({
+        dataset: {
+          action: "discovery-read",
+          operation: "cariad.status.batteryHealthState",
+        },
+      }),
+    },
+  });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].family, "all");
   assert.equal(calls[0].operation, "cariad.status.batteryHealthState");

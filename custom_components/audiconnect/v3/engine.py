@@ -912,7 +912,9 @@ class V3Engine:
         """
         vehicle = self.require_vehicle(vin)
         if family == "all" or capability is not None or operation is not None:
-            if operation is not None and (capability is not None or rescan_after is not None):
+            if operation is not None and (
+                capability is not None or rescan_after is not None
+            ):
                 raise ValueError("Select one read operation or a discovery scope")
             if operation == MANUAL_ENTRY_OPERATION and family in ("all", MANUAL_FAMILY):
                 return await self.test_family_reads(vin, MANUAL_FAMILY)
@@ -1118,7 +1120,11 @@ class V3Engine:
                 except (TimeoutError, OSError, RuntimeError, ValueError):
                     self._api_record(profile, ident, "graphql", "POST", None, car.vin)
                     results.append(
-                        {"operation": ident, "http_status": None, "result": "transport_uncertain"}
+                        {
+                            "operation": ident,
+                            "http_status": None,
+                            "result": "transport_uncertain",
+                        }
                     )
                     stopped = "transport_uncertain"
                     break
