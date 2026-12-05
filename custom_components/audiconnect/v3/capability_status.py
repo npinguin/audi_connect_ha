@@ -795,7 +795,10 @@ def _cockpit(vehicle, profile, rows, controls, *, fast_bindings=None):
     schema_fields = {}
     for evidence in profile.job_schema.values():
         schema_fields.setdefault(evidence.get("source"), {}).update(
-            {(field["path"], field["type"]): field for field in evidence.get("fields", [])}
+            {
+                (field["path"], field["type"]): field
+                for field in evidence.get("fields", [])
+            }
         )
     operations = []
     for ident in sorted(
@@ -822,10 +825,7 @@ def _cockpit(vehicle, profile, rows, controls, *, fast_bindings=None):
         physical = profile.control_results.get(ident, "not_tested")
         command = journal.get(ident)
         method = op.get("method") or record.get("method") or ref.get("method")
-        active = (
-            any(row["selected"] for row in matching)
-            or ident in active_operations
-        )
+        active = any(row["selected"] for row in matching) or ident in active_operations
         applicable = [
             row["context_applicable"]
             for row in matching

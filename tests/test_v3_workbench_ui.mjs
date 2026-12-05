@@ -157,7 +157,10 @@ test("Workbench keeps engineering views and V2 backlog separate from verified at
   assert.match(panel.shadowRoot.innerHTML, /Capabilities/);
   assert.match(panel.shadowRoot.innerHTML, /Configure & test/);
   assert.match(panel.shadowRoot.innerHTML, /1 fresh/);
-  assert.doesNotMatch(panel.shadowRoot.innerHTML, /API operations · validation matrix/);
+  assert.doesNotMatch(
+    panel.shadowRoot.innerHTML,
+    /API operations · validation matrix/,
+  );
   await panel._click({
     target: { closest: () => ({ dataset: { action: "step-4" } }) },
   });

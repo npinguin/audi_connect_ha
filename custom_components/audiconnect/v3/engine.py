@@ -521,12 +521,15 @@ class V3Engine:
             from .vehicle import select_vehicle_image
 
             matching = [
-                row for row in identity_rows(response.data)
+                row
+                for row in identity_rows(response.data)
                 if isinstance(row, dict)
                 and str(row.get("vin", "")).lower() == car.vin.lower()
             ]
             if len(matching) == 1:
-                candidate.image_url = select_vehicle_image(matching[0].get("vehicle"), car.vin)
+                candidate.image_url = select_vehicle_image(
+                    matching[0].get("vehicle"), car.vin
+                )
         return selected, candidate
 
     def _operation_request(
@@ -903,7 +906,8 @@ class V3Engine:
         from .vehicle import select_vehicle_image
 
         matching_images = [
-            row for row in identity_rows(response.data)
+            row
+            for row in identity_rows(response.data)
             if isinstance(row, dict)
             and str(row.get("vin", "")).lower() == car.vin.lower()
         ]

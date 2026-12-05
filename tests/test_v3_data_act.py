@@ -2218,18 +2218,30 @@ def test_all_four_service_intervals_convert_signed_remaining_amount(raw):
     registry = CapabilityRegistry.from_json_file(catalog_path())
     now = datetime.now(UTC)
     mappings = registry.families["eu_data_act"]["observations"]
-    fields = {key: mapping for key, mapping in mappings.items() if mapping["field"] in (
-        "maintenance_interval_distance_until_inspection",
-        "maintenance_interval_distance_until_oil_change",
-        "maintenance_interval__time_until_inspection",
-        "maintenance_interval__time_until_oil_change",
-    )}
+    fields = {
+        key: mapping
+        for key, mapping in mappings.items()
+        if mapping["field"]
+        in (
+            "maintenance_interval_distance_until_inspection",
+            "maintenance_interval_distance_until_oil_change",
+            "maintenance_interval__time_until_inspection",
+            "maintenance_interval__time_until_oil_change",
+        )
+    }
     assert len(fields) == 4
-    payload = {"vin": VIN, "Data": [
-        {"key": key, "dataFieldName": mapping["field"], "value": raw,
-         "timestampUtc": now.isoformat()}
-        for key, mapping in fields.items()
-    ]}
+    payload = {
+        "vin": VIN,
+        "Data": [
+            {
+                "key": key,
+                "dataFieldName": mapping["field"],
+                "value": raw,
+                "timestampUtc": now.isoformat(),
+            }
+            for key, mapping in fields.items()
+        ],
+    }
     observations = data_act_observations(payload, now, registry)
     assert set(observations) == {mapping["attribute"] for mapping in fields.values()}
     assert all(sample["value"] == -raw for sample in observations.values())
