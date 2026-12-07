@@ -620,8 +620,9 @@ class V3Engine:
             )
         detail = None
         request = None
-        spin, known = redaction_context(self.entry, self.auth)
+        spin, known = None, ()
         if response is not None:
+            spin, known = redaction_context(self.entry, self.auth)
             try:
                 detail = engineering_response(
                     response.data, vehicle_vin=vin, spin=spin, secrets=known
@@ -635,8 +636,6 @@ class V3Engine:
                     "payload": "[RESPONSE INSPECTION UNAVAILABLE]",
                     "truncated": True,
                 }
-        from .transport import GARAGE_OPERATION
-
         record = record_for(
             family=family,
             method=method,
@@ -708,7 +707,7 @@ class V3Engine:
             identity_rows,
             validate_identity_query,
         )
-        from .response_preview import engineering_response, safe_schema_inventory
+        from .response_preview import safe_schema_inventory
 
         if operation not in IDENTITY_QUERIES:
             raise ValueError("Choose a GraphQL identity template")
@@ -1215,10 +1214,7 @@ class V3Engine:
             raise ValueError("Execution evidence is no longer retained")
         if not isinstance(comment, str) or len(comment) > 500:
             raise ValueError("Comment must be at most 500 characters")
-        spin, secrets = redaction_context(self.entry, self.auth)
-        masked = engineering_response(
-            comment, vehicle_vin=car.vin, spin=spin, secrets=secrets
-        )["payload"]
+        masked = self.redact_evidence(comment, car.vin)["payload"]
         save_execution_review(
             profile,
             {"operation": operation, "at": at, "outcome": outcome, "comment": masked},
