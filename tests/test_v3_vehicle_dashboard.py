@@ -251,25 +251,17 @@ def test_profile_names_keep_native_instance_identity(native):
 
 
 async def test_consumer_websocket_dispatch_with_native_ha_registry_and_permissions(
-    tmp_path,
+    ha_contract,
 ):
     """Real HA dispatcher, schema, registry and user; no OEM or HTTP socket."""
-    import json
     from types import MappingProxyType
 
     from homeassistant.components import websocket_api
-    from homeassistant.components.websocket_api.connection import ActiveConnection
     from custom_components.audiconnect import AudiRuntimeData, _async_update_listener
-    from homeassistant.config_entries import ConfigEntries, ConfigEntry
-    from homeassistant.core import HomeAssistant
+    from homeassistant.config_entries import ConfigEntry
     from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-    hass = HomeAssistant(str(tmp_path))
-    hass.config_entries = ConfigEntries(hass, {})
-    await hass.config_entries.async_initialize()
-    dr.async_setup(hass)
-    await dr.async_load(hass, load_empty=True)
-    await er.async_load(hass, load_empty=True)
+    hass, connect = ha_contract
     entry = ConfigEntry(
         domain="audiconnect",
         title="Audi",
@@ -387,95 +379,63 @@ async def test_consumer_websocket_dispatch_with_native_ha_registry_and_permissio
         panel.ws_service_details,
     ):
         websocket_api.async_register_command(hass, handler)
-    messages = []
-    connection = ActiveConnection(Mock(), hass, messages.append, user, None, None)
+    connection, request = connect(user)
 
-    async def request(msg):
-        connection.async_handle(msg)
-        await hass.async_block_till_done(wait_background_tasks=True)
-        result = messages.pop(0)
-        return json.loads(result) if isinstance(result, (bytes, str)) else result
-
-    try:
-        response = await request({"id": 1, "type": "audiconnect/vehicle/list"})
-        assert response["success"]
-        assert [
-            item["entity_id"] for item in response["result"]["vehicles"][0]["entities"]
-        ] == [model.entity_id]
-        assert "configuration_entry" not in response["result"]["vehicles"][0]
-        assert vin not in str(response)
-        denied = await request(
-            {"id": 2, "type": "audiconnect/vehicle/trips", "entity_id": trips.entity_id}
-        )
-        assert not denied["success"] and denied["error"]["code"] == "unauthorized"
-        denied = await request(
-            {
-                "id": 3,
-                "type": "audiconnect/vehicle/service_details",
-                "entity_id": dealer.entity_id,
-                "updates": {"dealer_name": "Not allowed"},
-            }
-        )
-        assert not denied["success"] and denied["error"]["code"] == "unauthorized"
-        assert "local_dealers" not in entry.options
-        malformed = await request(
-            {
-                "id": 4,
-                "type": "audiconnect/vehicle/trips",
-                "entity_id": trips.entity_id,
-                "limit": 10001,
-            }
-        )
-        assert (
-            not malformed["success"] and malformed["error"]["code"] == "invalid_format"
-        )
-        # The real dispatcher now receives the administrator's authenticated user
-        # context. Both accounts exist, but the write is scoped by native entity ID.
-        connection.user = User(
-            name="Owner", perm_lookup=lookup, is_active=True, is_owner=True
-        )
-        saved = await request(
-            {
-                "id": 5,
-                "type": "audiconnect/vehicle/service_details",
-                "entity_id": dealer.entity_id,
-                "updates": {"dealer_name": "New dealer"},
-            }
-        )
-        assert saved["success"]
-        assert entry.options["local_dealers"][vin]["dealer_name"] == "New dealer"
-        assert "local_dealers" not in other.options
-        coordinator.async_update_listeners.assert_called_once_with()
-        readback = await request(
-            {
-                "id": 6,
-                "type": "audiconnect/vehicle/service_details",
-                "entity_id": dealer.entity_id,
-            }
-        )
-        assert readback["result"]["settings"] == {"dealer_name": "New dealer"}
-        second = await request(
-            {
-                "id": 7,
-                "type": "audiconnect/vehicle/service_details",
-                "entity_id": other_dealer.entity_id,
-            }
-        )
-        assert second["result"]["settings"] == {}
-        archive = await request(
-            {
-                "id": 8,
-                "type": "audiconnect/vehicle/trips",
-                "entity_id": trips.entity_id,
-                "start_date": "2026-11-01",
-                "end_date": "2026-12-01",
-            }
-        )
-        assert archive["success"] and archive["result"]["total"] == 0
-    finally:
-        connection.async_handle_close()
-        await hass.async_block_till_done(wait_background_tasks=True)
-        hass.import_executor.shutdown(wait=True)
+    response = await request("audiconnect/vehicle/list")
+    assert response["success"]
+    assert [
+        item["entity_id"] for item in response["result"]["vehicles"][0]["entities"]
+    ] == [model.entity_id]
+    assert "configuration_entry" not in response["result"]["vehicles"][0]
+    assert vin not in str(response)
+    denied = await request("audiconnect/vehicle/trips", entity_id=trips.entity_id)
+    assert not denied["success"] and denied["error"]["code"] == "unauthorized"
+    denied = await request(
+        "audiconnect/vehicle/service_details",
+        entity_id=dealer.entity_id,
+        updates={"dealer_name": "Not allowed"},
+    )
+    assert not denied["success"] and denied["error"]["code"] == "unauthorized"
+    assert "local_dealers" not in entry.options
+    malformed = await request(
+        "audiconnect/vehicle/trips",
+        entity_id=trips.entity_id,
+        limit=10001,
+    )
+    assert (
+        not malformed["success"] and malformed["error"]["code"] == "invalid_format"
+    )
+    # The real dispatcher now receives the administrator's authenticated user
+    # context. Both accounts exist, but the write is scoped by native entity ID.
+    connection.user = User(
+        name="Owner", perm_lookup=lookup, is_active=True, is_owner=True
+    )
+    saved = await request(
+        "audiconnect/vehicle/service_details",
+        entity_id=dealer.entity_id,
+        updates={"dealer_name": "New dealer"},
+    )
+    assert saved["success"]
+    assert entry.options["local_dealers"][vin]["dealer_name"] == "New dealer"
+    assert "local_dealers" not in other.options
+    coordinator.async_update_listeners.assert_called_once_with()
+    readback = await request(
+        "audiconnect/vehicle/service_details",
+        entity_id=dealer.entity_id,
+    )
+    assert readback["result"]["settings"] == {"dealer_name": "New dealer"}
+    second = await request(
+        "audiconnect/vehicle/service_details",
+        entity_id=other_dealer.entity_id,
+    )
+    assert second["result"]["settings"] == {}
+    archive = await request(
+        "audiconnect/vehicle/trips",
+        entity_id=trips.entity_id,
+        start_date="2026-11-01",
+        end_date="2026-12-01",
+    )
+    assert archive["success"] and archive["result"]["total"] == 0
 
 
 def test_trip_period_uses_existing_native_permissions(native):
