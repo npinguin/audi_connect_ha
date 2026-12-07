@@ -489,13 +489,7 @@ class AudiConnectV3Panel extends HTMLElement {
     this.render();
   }
   unresolvedCommands() {
-    const normal = this.capabilityStatus.normal_command;
-    return (
-      this.capabilityStatus.unresolved_commands ||
-      (normal && ["pending", "uncertain"].includes(normal.state)
-        ? [normal]
-        : [])
-    );
+    return this.capabilityStatus.unresolved_commands || [];
   }
   capabilityBlocked(capability) {
     return this.unresolvedCommands().some(
@@ -503,13 +497,7 @@ class AudiConnectV3Panel extends HTMLElement {
     );
   }
   reviewRequired(row) {
-    return (
-      row.review_required ??
-      (row.state === "pending" ||
-        row.capability === "access" ||
-        (row.capability === "remote" &&
-          ["engine_start", "engine_stop"].includes(row.action)))
-    );
+    return row.review_required !== false;
   }
   executionRows(operations, records, family, selectedEntity) {
     const key = (row) => row.template || row.operation;
