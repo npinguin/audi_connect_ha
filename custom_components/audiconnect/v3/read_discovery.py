@@ -451,6 +451,88 @@ def record_standalone_read(profile, operation, status, payload=None):
             profile.standalone_discovery[operation] = status
 
 
+def record_response_schema(
+    profile, operation, method, response, record, vin, *, secrets, catalog_operations
+):
+    """Record read assessment and bounded structural evidence in the Status owner."""
+    if method == "GET":
+        record_standalone_read(
+            profile,
+            operation,
+            record["http_status"],
+            response.data if response else None,
+        )
+    # Share structural evidence per reviewed job, not private response values.
+    if (
+        response is not None
+        and 200 <= response.status < 300
+        and isinstance(response.data, (dict, list))
+    ):
+        from .response_preview import safe_schema_inventory, merge_schema_evidence
+
+        # Structural walker redacts key names and never exports values.
+        # Use original decoded types; an admin-preview cap is not a schema cap.
+        payload = response.data
+        groups = (
+            {job: {job: payload[job]} for job in V2_JOBS if job in payload}
+            if method == "GET" and isinstance(payload, dict)
+            else {}
+        )
+        from .transport import IDENTITY_OPERATIONS
+
+        if operation in IDENTITY_OPERATIONS:
+            groups = {
+                "inventory"
+                if operation == INVENTORY_OPERATION
+                else operation: payload
+            }
+        elif method == "GET" and operation in STANDALONE_READS:
+            groups[operation] = (
+                payload if isinstance(payload, dict) else {"response": payload}
+            )
+        for job, data in groups.items():
+            fields, truncated = safe_schema_inventory(
+                data,
+                vehicle_vin=vin,
+                all_items=True,
+                field_limit=512,
+                char_limit=64000,
+                secrets=secrets,
+            )
+            if not fields:
+                continue
+            archived = merge_schema_evidence(
+                {"fields": profile.historical_job_schema.get(job, [])},
+                fields,
+                truncated,
+                status=record["http_status"],
+                at=record["at"],
+                source="historical",
+            )
+            profile.historical_job_schema[job] = archived["fields"]
+            profile.job_schema[job] = merge_schema_evidence(
+                profile.job_schema.get(job),
+                fields,
+                truncated,
+                status=record["http_status"],
+                at=record["at"],
+                source=operation
+                if operation in catalog_operations
+                or operation in STANDALONE_READS
+                or operation in IDENTITY_OPERATIONS
+                else "reviewed_read",
+            )
+            if operation in IDENTITY_OPERATIONS:
+                profile.job_schema[job]["latest_identity_fields"] = fields
+                profile.job_schema[job]["graphql_errors"] = payload.get(
+                    "errors", []
+                )
+                if response.request and response.request.get("auth_context"):
+                    profile.job_schema[job]["auth_context"] = response.request[
+                        "auth_context"
+                    ]
+
+
 ENROLLMENT_BACKOFF_SECONDS = 6 * 3600
 
 
