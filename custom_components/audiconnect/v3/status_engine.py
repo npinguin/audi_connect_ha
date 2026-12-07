@@ -23,7 +23,7 @@ from .attribute_runtime import (
 )
 from .custom_attributes import attributes_for
 from .registry import extract_first, selective_status_path
-from .attribute_routes import get_read_variant
+from .attribute_routes import get_read_variant, read_family_matches
 from .historical_catalog import ATTRIBUTES, capture_time, read_path
 from .legacy_read_mappings import FIELDS as MBB_FIELDS
 from .read_discovery import (
@@ -1209,10 +1209,7 @@ class StatusEngine:
             routes = list(unique.items())
             start = ((self._poll_cycles - 1) * 4) % len(routes) if routes else 0
             for (family, path), selected in (routes[start:] + routes[:start])[:4]:
-                if not (
-                    family == ("mbb" if car.context.auth == "legacy" else "cariad")
-                    or (family == "cariad" and car.legacy_cariad)
-                ):
+                if not read_family_matches(family, car.context.auth, car.legacy_cariad):
                     continue
                 if family == "cariad" and enrollment_deferred(profile):
                     continue
@@ -1358,9 +1355,7 @@ class StatusEngine:
         """Isolated engineering GET; never publish a test reading to HA."""
         profile = self.profiles[car.vin.lower()]
         family, path, mappings = self.attribute_request(car, profile, attribute, route)
-        if family != ("mbb" if car.context.auth == "legacy" else "cariad") and not (
-            family == "cariad" and car.legacy_cariad
-        ):
+        if not read_family_matches(family, car.context.auth, car.legacy_cariad):
             raise ValueError("Read route is not applicable to this vehicle API family")
         response = await self.transport.request(family, "GET", path)
         variant = get_read_variant(
