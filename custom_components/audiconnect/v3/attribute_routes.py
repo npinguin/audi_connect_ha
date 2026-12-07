@@ -69,6 +69,29 @@ def validate_custom_read_route(
     return dict(value)
 
 
+def read_family_matches(family: str, auth: str, legacy_cariad: bool) -> bool:
+    """Match the reviewed read route to the current vehicle context."""
+    return family == ("mbb" if auth == "legacy" else "cariad") or (
+        family == "cariad" and legacy_cariad
+    )
+
+
+def read_activation_block_reason(
+    route: Mapping[str, Any], outcome: str | None, auth: str, legacy_cariad: bool
+) -> str | None:
+    """Return the same eligibility decision for display and actual activation."""
+    if not read_family_matches(route["family"], auth, legacy_cariad):
+        return "Route does not match the vehicle API family"
+    if outcome == "verified" or (
+        (route["family"] == "mbb" or route.get("allow_last_known"))
+        and outcome == "readable_but_stale"
+    ):
+        return None
+    if route["family"] == "mbb":
+        return "Test an MBB GET response before enabling legacy polling"
+    return "Test the route and verify fresh vehicle data before activation"
+
+
 def read_variants(
     attribute: str, custom: Mapping[str, dict[str, Any]], attributes=ATTRIBUTES
 ) -> list[dict[str, Any]]:
