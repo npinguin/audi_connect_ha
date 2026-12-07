@@ -69,11 +69,16 @@ def validate_custom_read_route(
     return dict(value)
 
 
+def native_read_families(auth: str, legacy_cariad: bool) -> tuple[str, ...]:
+    """Ordered native read families for the current vehicle context."""
+    if auth != "legacy":
+        return ("cariad",)
+    return ("cariad", "mbb") if legacy_cariad else ("mbb",)
+
+
 def read_family_matches(family: str, auth: str, legacy_cariad: bool) -> bool:
     """Match the reviewed read route to the current vehicle context."""
-    return family == ("mbb" if auth == "legacy" else "cariad") or (
-        family == "cariad" and legacy_cariad
-    )
+    return family in native_read_families(auth, legacy_cariad)
 
 
 def read_activation_block_reason(
