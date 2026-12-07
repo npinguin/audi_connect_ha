@@ -56,13 +56,13 @@ async def test_read_mapping_lifecycle_and_permissions(tmp_path, monkeypatch):
     }
     request_id = 0
 
-    async def request(action, **fields):
+    async def request(command, **fields):
         nonlocal request_id
         request_id += 1
         connection.async_handle(
             {
                 "id": request_id,
-                "type": "audiconnect/v3/" + action,
+                "type": "audiconnect/v3/" + command,
                 "entry_id": "account",
                 "vin": VIN,
                 **fields,
