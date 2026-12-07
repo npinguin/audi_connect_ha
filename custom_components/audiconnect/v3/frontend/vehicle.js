@@ -1176,11 +1176,17 @@ class AudiVehiclePanel extends HTMLElement {
       ([name, evidence]) =>
         line(
           name,
-          evidence.result +
+          (evidence.reference_only ? "historical reference" : evidence.result) +
             (evidence.http_status == null
               ? ""
               : " · HTTP " + evidence.http_status),
         ),
+    );
+    const jobs = Object.entries(attrs.jobs || {}).map(([name, evidence]) =>
+      line(
+        name,
+        evidence.status + " · " + (evidence.schema_inventory || "not_captured"),
+      ),
     );
     return (
       '<details class="status-card feature-coverage" data-disclosure="feature-coverage"><summary>' +
@@ -1198,6 +1204,10 @@ class AudiVehiclePanel extends HTMLElement {
       esc(this.tr("Control evidence")) +
       "</summary>" +
       controls.join("") +
+      '</details><details data-disclosure="feature-jobs"><summary>' +
+      esc(this.tr("Read job evidence")) +
+      "</summary>" +
+      jobs.join("") +
       '</details><details data-disclosure="feature-reads"><summary>' +
       esc(this.tr("Read operation evidence")) +
       "</summary>" +

@@ -37,7 +37,11 @@ function browserJourney() {
     ["sensor.vehicle_data_freshness", "sensor.freshness", "Freshness"],
     ["sensor.discovery_coverage", "sensor.coverage", "Discovery coverage"],
     ["sensor.custom_attribute", "sensor.local_voltage", "Local voltage"],
-    ["binary_sensor.custom_attribute", "binary_sensor.local_flag", "Local flag"],
+    [
+      "binary_sensor.custom_attribute",
+      "binary_sensor.local_flag",
+      "Local flag",
+    ],
   ].map(([key, entity_id, name, control = false]) => ({
     key,
     entity_id,
@@ -159,6 +163,12 @@ function browserJourney() {
               result: "not_tested",
               http_status: null,
             },
+          },
+        },
+        jobs: {
+          batterySupport: {
+            status: "inconclusive",
+            schema_inventory: "error_only",
           },
         },
         controls: [
@@ -308,7 +318,9 @@ function browserJourney() {
     assert(
       coverage.textContent.includes("batteryHealth") &&
         coverage.textContent.includes("ownersmanual.session.entry") &&
-        coverage.textContent.includes("No eligible route"),
+        coverage.textContent.includes("No eligible route") &&
+        coverage.textContent.includes("batterySupport") &&
+        coverage.textContent.includes("error only"),
       "Missing reads and blocked controls remain discoverable",
     );
     const other = root.querySelector(".other-vehicle-entities");

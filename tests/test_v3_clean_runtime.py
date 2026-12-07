@@ -516,7 +516,11 @@ async def test_native_discovery_exposes_complete_reviewed_feature_inventory():
     assert coverage["read_operations"]["ownersmanual.session.entry"] == {
         "http_status": None,
         "result": "not_tested",
+        "reference_only": False,
     }
+    assert coverage["read_operations"]["graphql.inventory.afterGarage"][
+        "reference_only"
+    ]
     assert {(row["capability"], row["action"]) for row in attrs["controls"]} == {
         (capability, action)
         for capability, definition in engine.registry.capabilities.items()

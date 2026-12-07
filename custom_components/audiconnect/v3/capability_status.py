@@ -208,6 +208,7 @@ def feature_coverage(vehicle, profile, registry):
         operations[ident] = {
             "http_status": record.get("http_status"),
             "result": record.get("result", "not_tested"),
+            "reference_only": ident == POST_GARAGE_OPERATION,
         }
     return {"attributes": attributes, "read_operations": operations}
 
