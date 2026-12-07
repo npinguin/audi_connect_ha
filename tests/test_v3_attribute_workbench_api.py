@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, Mock
 from homeassistant.auth.models import User
 from homeassistant.auth.permissions import PermissionLookup
 from homeassistant.components.websocket_api.connection import ActiveConnection
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntries, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
@@ -20,6 +20,9 @@ async def test_read_mapping_lifecycle_and_permissions(tmp_path, monkeypatch):
     engine, transport, _ = engine_for(status(), status(value="heating"))
     await engine.poll()
     hass = HomeAssistant(str(tmp_path))
+    hass.config_entries = ConfigEntries(hass, {})
+    await hass.config_entries.async_initialize()
+    dr.async_setup(hass)
     await dr.async_load(hass, load_empty=True)
     await er.async_load(hass, load_empty=True)
     entry = NS(
@@ -106,6 +109,16 @@ async def test_read_mapping_lifecycle_and_permissions(tmp_path, monkeypatch):
 
         connection.user = owner
         initial = await read_routes()
+        control = {"capability": "climate", "action": "start"}
+        assert (await request("control_routes", **control))["success"]
+        denied = await request(
+            "control_test", **control, operation="cariad.climate.start.stored"
+        )
+        assert not denied["success"] and denied["error"]["code"] == "invalid_format"
+        disabled = await request("control_disable", **control)
+        assert disabled["success"] and disabled["result"]["disabled"]
+        enabled = await request("control_disable", **control, disabled=False)
+        assert enabled["success"] and not enabled["result"]["disabled"]
         for state, enabled, runtime in (
             (ConfigEntryState.NOT_LOADED, True, "v3_climate"),
             (ConfigEntryState.LOADED, False, "v3_climate"),
@@ -121,7 +134,9 @@ async def test_read_mapping_lifecycle_and_permissions(tmp_path, monkeypatch):
         entry.options.update(
             runtime_version="v3_climate", v3_development_workbench=True
         )
-        unsafe = await request("attribute_add", definition={**definition, "method": "POST"})
+        unsafe = await request(
+            "attribute_add", definition={**definition, "method": "POST"}
+        )
         assert not unsafe["success"]
         added = await request("attribute_add", definition=definition)
         assert added["success"] and added["result"]["activated"] is False
