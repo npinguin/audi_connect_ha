@@ -100,12 +100,8 @@ async def test_read_mapping_lifecycle_and_permissions(ha_contract, monkeypatch):
             **approval,
         )
         assert not denied["success"] and denied["error"]["code"] == expected_error
-    obsolete = await request(
-        "test", **control, operation="cariad.climate.start.stored"
-    )
-    assert (
-        not obsolete["success"] and obsolete["error"]["code"] == "unknown_command"
-    )
+    obsolete = await request("test", **control, operation="cariad.climate.start.stored")
+    assert not obsolete["success"] and obsolete["error"]["code"] == "unknown_command"
     assert len(transport.calls) == before
     disabled = await request("control_disable", **control)
     assert disabled["success"] and disabled["result"]["disabled"]
@@ -117,18 +113,12 @@ async def test_read_mapping_lifecycle_and_permissions(ha_contract, monkeypatch):
         (ConfigEntryState.LOADED, True, "v2"),
     ):
         entry.state = state
-        entry.options.update(
-            runtime_version=runtime, v3_development_workbench=enabled
-        )
+        entry.options.update(runtime_version=runtime, v3_development_workbench=enabled)
         denied = await change("attribute_routes")
         assert not denied["success"]
     entry.state = ConfigEntryState.LOADED
-    entry.options.update(
-        runtime_version="v3_climate", v3_development_workbench=True
-    )
-    unsafe = await request(
-        "attribute_add", definition={**definition, "method": "POST"}
-    )
+    entry.options.update(runtime_version="v3_climate", v3_development_workbench=True)
+    unsafe = await request("attribute_add", definition={**definition, "method": "POST"})
     assert not unsafe["success"]
     added = await request("attribute_add", definition=definition)
     assert added["success"] and added["result"]["activated"] is False
