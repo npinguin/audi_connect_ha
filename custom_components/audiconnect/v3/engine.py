@@ -12,12 +12,10 @@ from collections import Counter
 from datetime import UTC, datetime
 from typing import Any
 
-from .auth import V3Auth, configured_spin, redaction_context
-from .action_discovery import validate_approval
+from .auth import V3Auth, redaction_context
 from .command_engine import CommandEngine
-from .command_parameters import runtime_ready
 from .status_engine import StatusEngine, native_status_families
-from .development_profiles import DevelopmentProfile, DevelopmentProfileError
+from .development_profiles import DevelopmentProfile
 from .profile_store import V3ProfileStorage
 from .trip_archive import V3TripArchive
 from .response_preview import (
@@ -1282,38 +1280,15 @@ class V3Engine:
         expert: bool = False,
     ) -> dict[str, Any]:
         """Public discovery boundary: one explicitly approved semantic action."""
-        vehicle = self.require_vehicle(vin)
-        profile = self.profiles[vehicle.vin.lower()]
-        op = profile.registry.operations.get(operation)
-        if op is None:
-            raise ValueError("Unknown discovery operation")
-        if (
-            operation
-            not in profile.registry.resolve(capability, aspect, vehicle.context)[
-                "available_operations"
-            ]
-        ):
-            raise ValueError("Control not applicable to this car")
-        validate_approval(
-            capability,
+        return await self.commands.test_action(
+            vin,
             aspect,
-            op,
-            approval,
-            has_spin=bool(configured_spin(self.auth)),
-        )
-        if guided:
-            return await self.commands.test_action(
-                vin,
-                aspect,
-                operation,
-                params=params,
-                capability=capability,
-                guided=True,
-                expert=expert,
-                approval=approval,
-            )
-        return await self.test_action(
-            vin, aspect, operation, params=params, capability=capability
+            operation,
+            params=params,
+            capability=capability,
+            guided=guided,
+            expert=expert,
+            approval=approval,
         )
 
     async def test_action(
@@ -1359,17 +1334,7 @@ class V3Engine:
         self, vin: str, aspect: str, operation: str, capability: str = "climate"
     ) -> None:
         """Admin activates a verified control; reads use attribute activation."""
-        async with self.commands.exclusive():
-            if aspect == "status":
-                raise ValueError("Use attribute mapping activation for read routes")
-            car = self.require_vehicle(vin)
-            p = self.profiles[car.vin.lower()]
-            if not runtime_ready(p.custom.get(operation, {})):
-                raise DevelopmentProfileError(
-                    "Dynamic parameters without semantic bindings remain test-only"
-                )
-            p.choose_working(capability, aspect, operation)
-            await self.storage.async_save(self.profiles)
+        await self.commands.select_working(vin, aspect, operation, capability)
 
     def _refresh_event(self, vin: str, record) -> None:
         """Retain historical event IDs, never report an unconfirmed refresh as complete."""

@@ -96,10 +96,24 @@ async def test_read_mapping_lifecycle_and_permissions(ha_contract, monkeypatch):
     connection.user = owner
     initial = await read_routes()
     control = {"capability": "climate", "action": "start"}
-    assert (await request("control_routes", **control))["success"]
+    control_operation = "cariad.climate.start.stored"
+
+    async def control_route():
+        result = await request("control_routes", **control)
+        assert result["success"]
+        return next(r for r in result["result"]["routes"] if r["id"] == control_operation)
+
+    async def select_control():
+        return await request(
+            "select", capability="climate", aspect="start", operation=control_operation
+        )
+
+    assert not (await control_route())["activation_allowed"]
+    assert not (await select_control())["success"]
     for approval, expected_error in (
         ({}, "invalid_format"),
         ({"approval": "spin"}, "v3_control_test_failed"),
+        ({"approval": ""}, "v3_control_test_failed"),
     ):
         denied = await request(
             "control_test",
@@ -108,7 +122,17 @@ async def test_read_mapping_lifecycle_and_permissions(ha_contract, monkeypatch):
             **approval,
         )
         assert not denied["success"] and denied["error"]["code"] == expected_error
-    obsolete = await request("test", **control, operation="cariad.climate.start.stored")
+    # The protected group is independently checked, not inferred from the UI.
+    for approval in ("non_spin", "spin"):
+        denied = await request(
+            "control_test",
+            capability="access",
+            action="unlock",
+            operation="cariad.access.unlock",
+            approval=approval,
+        )
+        assert not denied["success"]
+    obsolete = await request("test", **control, operation=control_operation)
     assert not obsolete["success"] and obsolete["error"]["code"] == "unknown_command"
     assert len(transport.calls) == before
     disabled = await request("control_disable", **control)
@@ -164,10 +188,20 @@ async def test_read_mapping_lifecycle_and_permissions(ha_contract, monkeypatch):
 
     # A real runtime command with an uncertain synthetic OEM response.
     # Establish the route through its supported discovery/review lifecycle.
-    attempt = await engine.approved_control_discovery(
-        VIN, "start", "cariad.climate.start.stored", approval="non_spin"
+    tested_control = await request(
+        "control_test", **control, operation=control_operation, approval="non_spin"
     )
-    await engine.review_action(VIN, attempt["sequence"], "worked")
+    assert tested_control["success"]
+    assert not (await control_route())["activation_allowed"]
+    assert not (await select_control())["success"]
+    reviewed = await request(
+        "review", sequence=tested_control["result"]["sequence"], result="worked"
+    )
+    assert reviewed["success"]
+    assert (await control_route())["activation_allowed"]
+    before_selection = len(transport.calls)
+    assert (await select_control())["success"]
+    assert len(transport.calls) == before_selection
     with pytest.raises(RuntimeError, match="uncertain"):
         await engine.send_control(VIN, "start")
     report = await request("status")

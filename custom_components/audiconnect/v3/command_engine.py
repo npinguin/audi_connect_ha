@@ -15,7 +15,8 @@ from typing import Any
 from aiohttp import ClientError
 
 from .quota import optional_budget_available
-from .action_discovery import approval_group
+from .action_discovery import approval_group, validate_approval
+from .development_profiles import DevelopmentProfileError
 from .auth import configured_spin
 from .command_journal import (
     CommandRecord,
@@ -51,6 +52,7 @@ from .vehicle import V3Vehicle
 
 
 _LOGGER = logging.getLogger(__name__)
+_INTERNAL_TEST = object()
 
 
 class CommandEngine:
@@ -239,6 +241,10 @@ class CommandEngine:
                     "status": profile.control_results.get(op, "not_tested"),
                     "active": active == op,
                     "runtime_ready": runtime_ready(custom),
+                    "activation_allowed": self.activation_block_reason(
+                        profile, capability, action, op
+                    )
+                    is None,
                     "parameter_bindings": custom.get("parameter_bindings", {}),
                     "request_mode": operation.get("request_mode"),
                     # Definition only; no resolved credentials.
@@ -260,6 +266,25 @@ class CommandEngine:
             "requires": "Explicit per-action consent and physical verification",
             "spin_configured": bool(configured_spin(self.auth)),
         }
+
+    @staticmethod
+    def activation_block_reason(profile, capability, action, operation):
+        if action == "status":
+            return "Use attribute mapping activation for read routes"
+        if not runtime_ready(profile.custom.get(operation, {})):
+            return "Dynamic parameters without semantic bindings remain test-only"
+        return profile.selection_block_reason(capability, action, operation)
+
+    async def select_working(self, vin, aspect, operation, capability):
+        """Activate a verified route without sending a command."""
+        async with self._actions:
+            car = self.require_vehicle(vin)
+            profile = self.profiles[car.vin.lower()]
+            blocked = self.activation_block_reason(profile, capability, aspect, operation)
+            if blocked:
+                raise DevelopmentProfileError(blocked)
+            profile.choose_working(capability, aspect, operation)
+            await self.storage.async_save(self.profiles)
 
     async def disable_control(
         self, vin: str, capability: str, action: str, *, disabled=True
@@ -403,7 +428,7 @@ class CommandEngine:
         capability: str = "climate",
         guided: bool = False,
         expert: bool = False,
-        approval: str | None = None,
+        approval: object = _INTERNAL_TEST,
     ) -> dict[str, Any]:
         """One action consent; at most one reviewed equivalent after definite rejection."""
         async with self._actions:
@@ -509,6 +534,19 @@ class CommandEngine:
         """Shared single physical dispatch; caller holds the command lock."""
         vehicle = self.require_vehicle(vin)
         profile = self.profiles[vin.lower()]
+        # Public approval must match the current operation after acquiring the
+        # command lock, including any explicitly authorized alternative.
+        if approval is not _INTERNAL_TEST:
+            op = profile.registry.operations.get(operation)
+            if op is None:
+                raise ValueError("Unknown discovery operation")
+            validate_approval(
+                capability,
+                aspect,
+                op,
+                approval,
+                has_spin=bool(configured_spin(self.auth)),
+            )
         if guided:
             from .read_discovery import user_test_candidates
 
