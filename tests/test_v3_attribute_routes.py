@@ -63,6 +63,7 @@ def test_safe_new_mapping_can_be_added_without_updating_python_implementation():
     assert len(choices) == 4
     assert choices[-1]["response_paths"] == [data["response_path"]]
 
+
 @pytest.mark.parametrize(
     ("family", "auth", "legacy_cariad", "outcome", "last_known", "allowed"),
     [
