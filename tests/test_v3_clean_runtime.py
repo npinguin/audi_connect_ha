@@ -324,18 +324,28 @@ async def test_historical_sensors_recovered_and_targeted_selection_affects_real_
 
 @pytest.mark.asyncio
 async def test_manual_batch_probe_includes_requested_job_even_if_unobserved():
-    engine, transport, _ = engine_for(status())
+    now = datetime.now(UTC)
+    battery = {
+        "charging": {
+            "batteryStatus": {
+                "value": {"currentSOC_pct": 61, "carCapturedTimestamp": now.isoformat()}
+            }
+        }
+    }
+    engine, transport, _ = engine_for(status(), V3Response(200, battery, now))
     await engine.poll()
-    car = engine.require_vehicle(VIN)
-    profile = engine.profiles[VIN.lower()]
-    profile.attribute_routes.pop("stateOfCharge", None)
-    profile.attribute_evidence.pop("stateOfCharge", None)
-    family, path, mappings = engine.status.attribute_request(
-        car, profile, "stateOfCharge", "cariad.selectivestatus.batch"
+    before = len(transport.calls)
+    assert "stateOfCharge" not in engine.require_vehicle(VIN).readings
+    result = await engine.test_attribute_route(
+        VIN, "stateOfCharge", "cariad.selectivestatus.batch"
     )
-    assert family == "cariad"
+    assert result["result"] == "verified"
+    assert result["value"] == 61
+    assert "stateOfCharge" not in engine.require_vehicle(VIN).readings
+    assert len(transport.calls) == before + 1
+    family, method, path, _ = transport.calls[-1]
+    assert (family, method) == ("cariad", "GET")
     assert "charging" in path.split("jobs=")[-1].split(",")
-    assert any("currentSOC_pct" in name for name in mappings)
 
 
 @pytest.mark.asyncio
