@@ -566,6 +566,7 @@ function workbenchJourney() {
           action: "stop",
           api_family: "cariad",
           enabled: true,
+          candidate_count: 1,
           physical_evidence: "not_verified",
         },
       ],
@@ -573,6 +574,8 @@ function workbenchJourney() {
     const operation = "cariad.selectivestatus.targeted";
     let tested = false;
     let active = "";
+    const controlRoute = "cariad.charging.stop";
+    let controlAllowed = false;
     const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     panel.hass = {
       user: { is_admin: true },
@@ -590,6 +593,28 @@ function workbenchJourney() {
           case "audiconnect/v3/review_normal_command":
             coverage.unresolved_commands = [];
             return { reviewed: true };
+          case "audiconnect/v3/control_routes":
+            return {
+              routes: [
+                {
+                  id: controlRoute,
+                  family: "cariad",
+                  method: "POST",
+                  path: "/vehicle/v1/vehicles/{VIN}/charging/stop",
+                  approval_group: "non_spin",
+                  status: "worked",
+                  runtime_ready: true,
+                  activation_allowed: controlAllowed,
+                  activation_reason: controlAllowed
+                    ? null
+                    : "Route is not applicable",
+                },
+              ],
+              binding: { status: "local_verified" },
+              active: "",
+            };
+          case "audiconnect/v3/select":
+            return { active: controlRoute };
           case "audiconnect/v3/attribute_routes":
             return {
               routes: [
@@ -628,6 +653,15 @@ function workbenchJourney() {
       return main.scrollWidth <= main.clientWidth + 1;
     };
     assert(overflow(), "Workbench overview overflow");
+    assert(
+      root.querySelector("#entry").labels.length === 1 &&
+        root.querySelector("#vehicle").labels.length === 1,
+      "Vehicle selection has accessible labels",
+    );
+    assert(
+      root.querySelector("main").getAttribute("aria-busy") === "false",
+      "Loaded state is announced",
+    );
     const metrics = root.querySelector(".metrics");
     assert(metrics, "Workbench metrics");
     assert(
@@ -739,6 +773,52 @@ function workbenchJourney() {
       !calls.some((msg) => msg.type === "audiconnect/v3/control_test"),
       "Acknowledgment does not dispatch a vehicle command",
     );
+    root.querySelector("nav button[data-action='step-2']").click();
+    root
+      .querySelector("button[data-action='select-control'][data-control='stop']")
+      .click();
+    await tick();
+    const select = () =>
+      root.querySelector("button[data-action='control-select']");
+    assert(select()?.disabled, "Backend blocks even previously verified route");
+    assert(
+      root.textContent.includes("Route is not applicable"),
+      "Backend activation reason is visible",
+    );
+    select().click();
+    assert(
+      !calls.some((msg) => msg.type === "audiconnect/v3/select"),
+      "Disabled route does not activate",
+    );
+    const testButton = root.querySelector("button[data-action='control-test']");
+    assert(testButton.getBoundingClientRect().height >= 44, "Touch target");
+    testButton.click();
+    await tick();
+    assert(
+      root
+        .querySelector('[role="alert"]')
+        ?.textContent.includes("Approve this exact vehicle control"),
+      "Missing approval is announced",
+    );
+    controlAllowed = true;
+    root.querySelector("button[data-action='refresh']").click();
+    await tick();
+    assert(!select()?.disabled, "Eligible route can activate");
+    select().click();
+    await tick();
+    const selection = calls.filter((msg) => msg.type === "audiconnect/v3/select");
+    assert(
+      selection.length === 1 &&
+        selection[0].capability === "charging" &&
+        selection[0].aspect === "stop" &&
+        selection[0].operation === controlRoute,
+      "Activation targets the chosen control",
+    );
+    assert(
+      !calls.some((msg) => msg.type === "audiconnect/v3/control_test"),
+      "Route selection and invalid approval never send a command",
+    );
+    assert(overflow(), "Control editor fits panel");
     document.body.dataset.result = "PASS";
   }
   verify().catch((error) => {

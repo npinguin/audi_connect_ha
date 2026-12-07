@@ -1,8 +1,6 @@
 """Explicit approval for protected and non-protected discovery."""
 
 from types import SimpleNamespace as NS
-from unittest.mock import AsyncMock
-import asyncio
 import pytest
 from custom_components.audiconnect.v3.action_discovery import (
     approval_group,
@@ -47,79 +45,97 @@ def test_approval_scope_is_server_derived(cap, action, ident, group):
     assert validate_approval(cap, action, op, group, has_spin=True) == group
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize("expert", [False, True])
 @pytest.mark.parametrize(
-    "action,route",
+    "action,route,method,temp_field,optional_key",
     [
-        ("start_with_settings", "cariad.climate.start.vehicle_settings"),
-        ("set_settings", "cariad.climate.settings"),
+        (
+            "start_with_settings",
+            "cariad.climate.start.vehicle_settings",
+            "POST",
+            "targetTemperature",
+            "glass_heating",
+        ),
+        (
+            "set_settings",
+            "cariad.climate.settings",
+            "PUT",
+            "targetTemperature_C",
+            "windowHeatingEnabled",
+        ),
     ],
 )
-def test_climate_discovery_requires_typed_temperature_before_dispatch(
-    expert, action, route
+@pytest.mark.parametrize("optional", [False, True])
+async def test_climate_discovery_validates_and_preserves_settings(
+    expert, action, route, method, temp_field, optional_key, optional
 ):
-    from custom_components.audiconnect.v3.command_engine import CommandEngine
-    from custom_components.audiconnect.v3.read_discovery import user_test_candidates
-    from custom_components.audiconnect.v3.command_parameters import (
-        parameter_schema,
-    )
+    from datetime import UTC, datetime
 
-    registry = CapabilityRegistry.from_json_file(catalog_path())
-    car = V3Vehicle(VIN, "Audi", "", "", "DE", auth_family="auth0")
-    car.advertised_capabilities.add("climatisation")
-    profile = DevelopmentProfile(registry, car.context)
-    prepare = AsyncMock(side_effect=RuntimeError("prepared"))
-    obj = NS(
-        require_vehicle=lambda vin: car,
-        profiles={VIN.lower(): profile},
-        auth=NS(uses_auth0=True, service=NS(_spin="")),
-        _prepare_command=prepare,
+    from custom_components.audiconnect.v3.attribute_runtime import observe_read_only
+    from custom_components.audiconnect.v3.read_discovery import user_test_candidates
+    from custom_components.audiconnect.v3.transport import V3Response
+    from test_v3_clean_runtime import VIN, engine_for
+
+    now = datetime.now(UTC)
+    settings = {"targetTemperature_C": 20, "carCapturedTimestamp": now.isoformat()}
+    if optional:
+        settings["windowHeatingEnabled"] = False
+    payload = {"climatisation": {"climatisationSettings": {"value": settings}}}
+    engine, transport, _ = engine_for(
+        V3Response(200, payload, now),
+        V3Response(202, {}, now),
+        catalog=catalog_path(),
     )
-    candidate = user_test_candidates(obj, car, profile, include_verified=expert)[
+    await engine.discover()
+    car = engine.require_vehicle(VIN)
+    car.advertised_capabilities.add("climatisation")
+    profile = engine.profiles[VIN.lower()]
+    observe_read_only(car, profile, payload, now)
+    candidate = user_test_candidates(engine, car, profile, include_verified=expert)[
         f"climate.{action}"
     ]
     assert candidate["operation"] == route
-    assert candidate["parameter_schema"] == parameter_schema(
-        registry.operations[route], {}, discovery_parameters=["temp_c"]
-    )
-    assert candidate["parameter_schema"] == {
-        "temp_c": {
-            "type": "number",
-            "minimum": 15,
-            "maximum": 30,
-            "label": "Target temperature (°C)",
-            "required": True,
+    if optional:
+        assert optional_key in candidate["parameter_schema"]
+    else:
+        assert candidate["parameter_schema"] == {
+            "temp_c": {
+                "type": "number",
+                "minimum": 15,
+                "maximum": 30,
+                "label": "Target temperature (°C)",
+                "required": True,
+            }
         }
-    }
 
-    def execute(params):
-        return asyncio.run(
-            CommandEngine._test_action_once(
-                obj,
-                VIN,
-                action,
-                route,
-                params=params,
-                capability="climate",
-                guided=True,
-                expert=expert,
-                approval="non_spin",
-            )
+    async def execute(params):
+        return await engine.approved_control_discovery(
+            VIN,
+            action,
+            route,
+            params=params,
+            capability="climate",
+            guided=True,
+            expert=expert,
+            approval="non_spin",
         )
 
-    for invalid in (
-        {},
-        {"temp_c": True},
-        {"temp_c": 31},
-        {"temp_c": 22, "spin": "1234"},
-    ):
+    for invalid in ({}, {"temp_c": True}, {"temp_c": 31}, {"temp_c": 22, "spin": "1234"}):
         with pytest.raises(ValueError):
-            execute(invalid)
-    prepare.assert_not_awaited()
+            await execute(invalid)
+    assert transport.request_count == 0
     assert profile.discovery.active_attempt is None
-    with pytest.raises(RuntimeError, match="prepared"):
-        execute({"temp_c": 22})
-    prepare.assert_awaited_once_with(car, route, {"temp_c": 22})
+    result = await execute({optional_key: True} if optional else {"temp_c": 22})
+    assert result["transport"] == "accepted_unconfirmed"
+    assert result["physical_result"] == "requires_user_confirmation"
+    assert transport.request_count == 2
+    assert transport.calls[-2][1] == "GET"
+    assert transport.calls[-1][1] == method
+    body = transport.calls[-1][3]["body"]
+    assert body[temp_field] == (20 if optional else 22)
+    if optional:
+        assert body["windowHeatingEnabled"] is True
 
 
 def test_discovery_can_extend_existing_command_by_catalog_metadata_only():
@@ -203,80 +219,3 @@ def test_optional_climate_combination_proof_does_not_replace_base_route():
     recovered.confirm(pending.sequence, worked=True, inspected_vehicle=True, now=131)
     assert recovered.control_results[route] == "worked"
     assert recovered.verified_climate_variants[route] == {good: revision}
-
-
-@pytest.mark.parametrize(
-    "action,route,params",
-    [
-        (
-            "start_with_settings",
-            "cariad.climate.start.vehicle_settings",
-            {"glass_heating": True},
-        ),
-        (
-            "set_settings",
-            "cariad.climate.settings",
-            {"windowHeatingEnabled": True},
-        ),
-    ],
-)
-def test_selective_climate_discovery_does_not_require_unrelated_temperature(
-    action, route, params
-):
-    from datetime import UTC, datetime
-    from custom_components.audiconnect.v3.attribute_runtime import observe_read_only
-    from custom_components.audiconnect.v3.command_engine import CommandEngine
-
-    registry = CapabilityRegistry.from_json_file(catalog_path())
-    car = V3Vehicle(VIN, "Audi", "", "", "DE", auth_family="auth0")
-    car.advertised_capabilities.add("climatisation")
-    profile = DevelopmentProfile(registry, car.context)
-    now = datetime.now(UTC)
-    observe_read_only(
-        car,
-        profile,
-        {
-            "climatisation": {
-                "climatisationSettings": {
-                    "value": {
-                        "targetTemperature_C": 20,
-                        "windowHeatingEnabled": False,
-                        "carCapturedTimestamp": now.isoformat(),
-                    }
-                }
-            }
-        },
-        now,
-    )
-    prepare = AsyncMock(side_effect=RuntimeError("prepared"))
-    obj = NS(
-        require_vehicle=lambda vin: car,
-        profiles={VIN.lower(): profile},
-        auth=NS(uses_auth0=True, service=NS(_spin="")),
-        _prepare_command=prepare,
-    )
-
-    def execute(values, expert):
-        return asyncio.run(
-            CommandEngine._test_action_once(
-                obj,
-                VIN,
-                action,
-                route,
-                params=values,
-                capability="climate",
-                guided=True,
-                expert=expert,
-                approval="non_spin",
-            )
-        )
-
-    for expert in (False, True):
-        with pytest.raises(ValueError, match="Choose at least one"):
-            execute({}, expert)
-        prepare.assert_not_awaited()
-        with pytest.raises(RuntimeError, match="prepared"):
-            execute(params, expert)
-        prepare.assert_awaited_once_with(car, route, params)
-        prepare.reset_mock()
-        assert profile.discovery.active_attempt is None
