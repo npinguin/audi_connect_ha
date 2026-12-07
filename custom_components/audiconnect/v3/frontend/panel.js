@@ -1938,11 +1938,10 @@ class AudiConnectV3Panel extends HTMLElement {
         (!this.capabilityFilter ||
           (o.capabilities || []).includes(this.capabilityFilter)),
     );
+    const search = this.searchText.toLowerCase();
     const matchesSearch = (value) =>
-      !this.searchText ||
-      JSON.stringify(value)
-        .toLowerCase()
-        .includes(this.searchText.toLowerCase());
+      !search || JSON.stringify(value).toLowerCase().includes(search);
+    const operationsById = new Map(operations.map((op) => [op.operation, op]));
     const matchingOperations = operations.filter(
       (o) =>
         (!o.retired_experiment ||
@@ -2684,10 +2683,10 @@ class AudiConnectV3Panel extends HTMLElement {
                       (
                         { record: r, detail },
                         index,
-                      ) => `<details class="record" open>
+                      ) => `<details class="record">
               <summary>${escapeHTML(r.operation)} · HTTP ${escapeHTML(r.http_status ?? "-")} · <time datetime="${escapeHTML(r.at || "")}">${escapeHTML(this.localTime(r.at))}</time></summary>
               <div><b>${escapeHTML(r.family.toUpperCase())} · ${escapeHTML(r.method)}</b></div>
-              ${(operations.find((o) => o.operation === (r.template || r.operation))?.mappings || []).map((m) => `<div class="subline"><button data-action="${m.capability === "vehicle_identity" ? "open-identity" : "open-capability"}" data-capability="${escapeHTML(m.capability)}">${escapeHTML(m.capability)}</button> · ${this.entityLinks(m.entity_ids) || escapeHTML(m.entity_key || "No published entity")} · <code>${escapeHTML(m.field || "")}</code></div>`).join("")}
+              ${(operationsById.get(r.template || r.operation)?.mappings || []).map((m) => `<div class="subline"><button data-action="${m.capability === "vehicle_identity" ? "open-identity" : "open-capability"}" data-capability="${escapeHTML(m.capability)}">${escapeHTML(m.capability)}</button> · ${this.entityLinks(m.entity_ids) || escapeHTML(m.entity_key || "No published entity")} · <code>${escapeHTML(m.field || "")}</code></div>`).join("")}
               ${detail ? this.responseInspector(r.operation, detail) : `<div data-copy-evidence><h3>Restricted historical response</h3>${this.evidenceCopyButton("response", "Copy response")}<pre data-evidence="response">${escapeHTML(JSON.stringify(r.preview, null, 2))}</pre><p>Actual request and full response were not retained.</p></div>`}
               ${this.executionReviewFields(r, index)}
             </details>`,

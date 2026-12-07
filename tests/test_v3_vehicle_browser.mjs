@@ -589,7 +589,18 @@ function workbenchJourney() {
           case "audiconnect/v3/status":
             return coverage;
           case "audiconnect/v3/api_results":
-            return { records: [] };
+            return {
+              records: [
+                {
+                  operation,
+                  family: "cariad",
+                  method: "GET",
+                  http_status: 200,
+                  at: "2026-11-27T10:00:00Z",
+                  preview: { value: 61 },
+                },
+              ],
+            };
           case "audiconnect/v3/review_normal_command":
             coverage.unresolved_commands = [];
             return { reviewed: true };
@@ -704,6 +715,17 @@ function workbenchJourney() {
       next.focus();
       next.click();
       assert(overflow(), "Workbench step " + step + " overflow");
+      if (step === 4) {
+        const record = root.querySelector("details.record");
+        assert(record && !record.open, "API log details initially folded");
+        record.querySelector("summary").click();
+        assert(record.open, "Full evidence available on demand");
+        assert(
+          record.querySelector("pre").textContent.includes("61"),
+          "Evidence retained",
+        );
+        record.querySelector("summary").click();
+      }
       assert(
         root.querySelector("nav [aria-current='page']")?.dataset.action ===
           "step-" + step,

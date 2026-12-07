@@ -184,7 +184,9 @@ def save_engineering_execution(profile, execution, *, latest=False):
     del profile.engineering_history[:-MAX_ENGINEERING_HISTORY]
 
 
-def record_response(profile, operation, family, method, response, vin, *, spin, secrets):
+def record_response(
+    profile, operation, family, method, response, vin, *, spin, secrets
+):
     """One bounded private evidence path for every received or absent response."""
     from .transport import GARAGE_OPERATION
 

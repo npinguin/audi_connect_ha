@@ -1187,29 +1187,68 @@ async def test_schema_evidence_excludes_echoed_spin_in_field_names():
 
 @pytest.mark.asyncio
 async def test_execution_review_is_private_persistent_and_non_authorizing():
-    engine, transport, store = engine_for()
+    engine, transport, store = engine_for(status(), status(value="heating"))
     engine.entry.data = {"password": "private-password-value"}
-    await engine.discover()
+    await engine.poll()
     profile = engine.profiles[VIN.lower()]
-    now = datetime.now(UTC)
-    engine._api_record(
-        profile, "test.read", "cariad", "GET", V3Response(200, {"value": 7}, now), VIN
+    result = await engine.test_attribute_route(
+        VIN, "climatisationState", "cariad.selectivestatus.targeted"
     )
-    at = profile.api_observations["test.read"]["at"]
+    operation = result["operation"]
+    at = engine.engineering_response_for(VIN, operation)["at"]
     before = dict(profile.active)
     await engine.review_execution(
-        VIN, "test.read", at, "worked", "checked private-password-value"
+        VIN, operation, at, "worked", "checked private-password-value"
     )
     assert profile.active == before and profile.control_results == {}
-    assert len(transport.calls) == 1
-    assert profile.execution_reviews[0]["comment"] == "checked {SECRET}"
-    restored = restore_profile(
-        engine.registry, profile.discovery.context, profile.snapshot()
+    assert transport.request_count == 2
+    restored = await store.async_load(
+        engine.registry, {VIN.lower(): profile.discovery.context}
     )
-    assert restored.execution_reviews == profile.execution_reviews
-    assert "private-password-value" not in json.dumps(profile.snapshot())
+    assert restored[VIN.lower()].execution_reviews[0]["comment"] == "checked {SECRET}"
+    assert "private-password-value" not in json.dumps(store.records[VIN.lower()])
     with pytest.raises(ValueError, match="no longer retained"):
         await engine.review_execution(VIN, "unknown", at, "worked", "not evidence")
+
+
+@pytest.mark.asyncio
+async def test_read_evidence_history_deduplicates_and_retains_only_recent_details():
+    from datetime import timedelta
+
+    now = datetime.now(UTC)
+    responses = [
+        V3Response(
+            200,
+            {
+                "climatisation": {
+                    "climatisationStatus": {
+                        "value": {
+                            "climatisationState": "off",
+                            "carCapturedTimestamp": now.isoformat(),
+                        }
+                    }
+                },
+                "sequence": index,
+            },
+            now + timedelta(milliseconds=index),
+        )
+        for index in range(26)
+    ]
+    engine, transport, store = engine_for(*responses, responses[-1])
+    await engine.discover()
+    route = "cariad.selectivestatus.targeted"
+    for _ in range(27):
+        result = await engine.test_attribute_route(VIN, "climatisationState", route)
+        assert result["result"] == "verified"
+    operation = result["operation"]
+    history = engine.engineering_history_for(VIN, "cariad")
+    assert len(history) == 24
+    assert [row["payload"]["sequence"] for row in history] == list(range(25, 1, -1))
+    assert engine.engineering_history_for(VIN, "mbb") == []
+    assert engine.engineering_response_for(VIN, operation)["payload"]["sequence"] == 25
+    assert "engineering_history" not in store.records[VIN.lower()]
+    assert "engineering_responses" not in store.records[VIN.lower()]
+    assert transport.request_count == 27
 
 
 @pytest.mark.asyncio
