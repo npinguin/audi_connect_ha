@@ -482,9 +482,7 @@ def record_response_schema(
 
         if operation in IDENTITY_OPERATIONS:
             groups = {
-                "inventory"
-                if operation == INVENTORY_OPERATION
-                else operation: payload
+                "inventory" if operation == INVENTORY_OPERATION else operation: payload
             }
         elif method == "GET" and operation in STANDALONE_READS:
             groups[operation] = (
