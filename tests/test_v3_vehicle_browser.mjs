@@ -722,8 +722,9 @@ for (const workspace of ["consumer", "workbench"])
             assert.equal(
               body?.[1],
               "PASS",
-              result.stdout.match(/<pre id="browser-failure">[\s\S]*?<\/pre>/)?.[0] ||
-                "Browser result unavailable",
+              result.stdout.match(
+                /<pre id="browser-failure">[\s\S]*?<\/pre>/,
+              )?.[0] || "Browser result unavailable",
             );
           } finally {
             fs.rmSync(directory, { recursive: true, force: true });
