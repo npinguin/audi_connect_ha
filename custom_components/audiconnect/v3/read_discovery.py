@@ -577,7 +577,13 @@ def physical_control_evidence(profile, candidates):
 
 
 def user_progress(
-    car, profile, auth, *, base_registry=None, parking_allowed=None, include_features=False
+    car,
+    profile,
+    auth,
+    *,
+    base_registry=None,
+    parking_allowed=None,
+    include_features=False,
 ):
     """Read coverage and control evidence are independent, never proof of support."""
     from .historical_catalog import INVENTORY, CANONICAL_ATTRIBUTES
