@@ -831,5 +831,35 @@
     "Bratislava, Slowakije",
     "Bratislava, Slovaquie",
     "Bratislava, Slowakei"
+  ],
+  "Feature coverage": [
+    "Functiedekking",
+    "Couverture des fonctions",
+    "Funktionsabdeckung"
+  ],
+  "Catalog evidence is not vehicle support or permission to operate.": [
+    "Catalogusgegevens bewijzen geen voertuigondersteuning of bedieningsrecht.",
+    "Les données du catalogue ne prouvent ni la compatibilité ni le droit de commande.",
+    "Katalogdaten belegen weder Fahrzeugunterstützung noch Bedienberechtigung."
+  ],
+  "Control evidence": [
+    "Bedieningsbewijs",
+    "Preuves de commande",
+    "Steuerungsnachweise"
+  ],
+  "Read operation evidence": [
+    "Leesbewijs",
+    "Preuves de lecture",
+    "Lesenachweise"
+  ],
+  "Other vehicle entities": [
+    "Overige voertuigentiteiten",
+    "Autres entités du véhicule",
+    "Weitere Fahrzeugentitäten"
+  ],
+  "Read job evidence": [
+    "Leesgroepbewijs",
+    "Preuves des groupes de lecture",
+    "Nachweise der Lesegruppen"
   ]
 }

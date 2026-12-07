@@ -7,10 +7,9 @@ from .auth import configured_spin
 from .registry import read_json_path, selective_status_path
 from .command_parameters import (
     SOC,
-    PROFILE_CURRENT,
     DURATION,
     TEMPERATURE,
-    CLIMATE_INPUTS,
+    MODE_PARAMETER_SCHEMAS,
     CLIMATE_SETTINGS_INPUTS,
     validate_inputs,
     validate_parameter,
@@ -28,7 +27,6 @@ CHARGE_FIELDS = frozenset(
     }
 )
 CLIMATE_FIELDS = frozenset(CLIMATE_SETTINGS_INPUTS) - TEMPERATURE.keys()
-OVERRIDES = CLIMATE_START_OVERRIDES
 PASSTHROUGH = CLIMATE_FIELDS - {
     "targetTemperature",
     "targetTemperature_C",
@@ -74,10 +72,7 @@ _SETTINGS_PATCHES = {
 
 async def patch_settings(transport, vin, mode, params):
     job, path, allowed, strict = _SETTINGS_PATCHES[mode]
-    if strict:
-        validate_inputs(params, {"value": SOC})
-    else:
-        validate_inputs(params, CLIMATE_SETTINGS_INPUTS)
+    validate_inputs(params, MODE_PARAMETER_SCHEMAS[mode])
     updates = {"targetSOC_pct": params["value"]} if strict else dict(params)
     if not updates:
         raise ValueError("Unknown climatisation setting")
@@ -118,6 +113,14 @@ async def patch_settings(transport, vin, mode, params):
     }
 
 
+# Only operations needing OEM-derived bodies enter this adapter. Standard
+# fixed and typed templates continue to use the existing registry renderer.
+PREPARED_MODES = frozenset(MODE_PARAMETER_SCHEMAS) - {"mbb_climate_start"} | {
+    "flash",
+    "engine_start",
+}
+
+
 async def build(engine: Any, car: Any, mode: str, params: dict) -> Any:
     vin, transport = car.vin, engine.transport
     if mode in _SETTINGS_PATCHES:
@@ -128,13 +131,7 @@ async def build(engine: Any, car: Any, mode: str, params: dict) -> Any:
         current_mode = mode == "charging_profile_current_update"
         # None is the existing native active-location number's optional ID.
         params = {k: v for k, v in params.items() if k != "profile_id" or v is not None}
-        validate_inputs(
-            params,
-            {
-                "value": PROFILE_CURRENT if current_mode else SOC,
-                "profile_id": {"type": "integer"},
-            },
-        )
+        validate_inputs(params, MODE_PARAMETER_SCHEMAS[mode])
         value = params["value"]
         current = await settings(
             transport,
@@ -158,7 +155,7 @@ async def build(engine: Any, car: Any, mode: str, params: dict) -> Any:
             raise ValueError("Location AC current is not reported by this vehicle")
         return {"profile": {**profile, field: value}}
     if mode == "climate_start_settings":
-        validate_inputs(params, CLIMATE_INPUTS)
+        validate_inputs(params, MODE_PARAMETER_SCHEMAS[mode])
         current = await settings(
             transport, vin, "climatisation", "climatisation.climatisationSettings.value"
         )
@@ -180,7 +177,7 @@ async def build(engine: Any, car: Any, mode: str, params: dict) -> Any:
         body["climatisationMode"] = (
             reported_mode if reported_mode in ("comfort", "economy") else "comfort"
         )
-        for name, field in OVERRIDES.items():
+        for name, field in CLIMATE_START_OVERRIDES.items():
             if name in params:
                 if type(current.get(field)) is not bool:
                     raise ValueError("Climate setting not supported")
@@ -233,7 +230,7 @@ async def build(engine: Any, car: Any, mode: str, params: dict) -> Any:
             )
         return {"securedActivationData": proof, "spin": spin}
     if mode == "auxiliary_start":
-        validate_inputs(params, {"duration": DURATION})
+        validate_inputs(params, MODE_PARAMETER_SCHEMAS[mode])
         spin = configured_spin(engine.auth)
         if not spin:
             raise ValueError("Auxiliary heating needs S-PIN")

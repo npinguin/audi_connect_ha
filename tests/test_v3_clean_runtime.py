@@ -53,7 +53,10 @@ class FakeTransport:
     async def request(self, family, method, path, **kwargs):
         self.calls.append((family, method, path, kwargs))
         self.request_count += 1
-        return self._responses.pop(0)
+        response = self._responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
 
 
 class FakeStore:
@@ -79,8 +82,8 @@ class FakeStore:
         self.records.update(snapshot)
 
 
-def engine_for(*response_list):
-    registry = CapabilityRegistry(json.loads(CATALOG.read_text()))
+def engine_for(*response_list, catalog=CATALOG):
+    registry = CapabilityRegistry(json.loads(catalog.read_text()))
     transport = FakeTransport(response_list)
     storage = FakeStore()
     engine = V3Engine(
@@ -324,150 +327,229 @@ async def test_historical_sensors_recovered_and_targeted_selection_affects_real_
 
 @pytest.mark.asyncio
 async def test_manual_batch_probe_includes_requested_job_even_if_unobserved():
-    engine, transport, _ = engine_for(status())
+    now = datetime.now(UTC)
+    battery = {
+        "charging": {
+            "batteryStatus": {
+                "value": {"currentSOC_pct": 61, "carCapturedTimestamp": now.isoformat()}
+            }
+        }
+    }
+    engine, transport, _ = engine_for(status(), V3Response(200, battery, now))
     await engine.poll()
-    car = engine.require_vehicle(VIN)
-    profile = engine.profiles[VIN.lower()]
-    profile.attribute_routes.pop("stateOfCharge", None)
-    profile.attribute_evidence.pop("stateOfCharge", None)
-    family, path, mappings = engine.status.attribute_request(
-        car, profile, "stateOfCharge", "cariad.selectivestatus.batch"
+    before = len(transport.calls)
+    assert "stateOfCharge" not in engine.require_vehicle(VIN).readings
+    result = await engine.test_attribute_route(
+        VIN, "stateOfCharge", "cariad.selectivestatus.batch"
     )
-    assert family == "cariad"
+    assert result["result"] == "verified"
+    assert result["value"] == 61
+    assert "stateOfCharge" not in engine.require_vehicle(VIN).readings
+    assert len(transport.calls) == before + 1
+    family, method, path, _ = transport.calls[-1]
+    assert (family, method) == ("cariad", "GET")
     assert "charging" in path.split("jobs=")[-1].split(",")
-    assert any("currentSOC_pct" in name for name in mappings)
 
 
 @pytest.mark.asyncio
-async def test_failed_http_probe_does_not_mutate_attribute_state_or_ability():
+@pytest.mark.parametrize(
+    ("http", "captured", "outcome"),
+    [
+        (403, True, "api_error"),
+        (429, True, "api_error"),
+        (200, False, "readable_but_stale"),
+    ],
+)
+async def test_unqualified_probe_does_not_publish_or_enable_polling(
+    http, captured, outcome
+):
+    battery = {"currentSOC_pct": 88}
+    if captured:
+        battery["carCapturedTimestamp"] = datetime.now(UTC).isoformat()
     engine, transport, _ = engine_for(
         status(),
         V3Response(
-            403,
-            {
-                "charging": {
-                    "batteryStatus": {
-                        "value": {
-                            "currentSOC_pct": 88,
-                            "carCapturedTimestamp": datetime.now(UTC).isoformat(),
-                        }
-                    }
-                }
-            },
+            http,
+            {"charging": {"batteryStatus": {"value": battery}}},
             datetime.now(UTC),
         ),
     )
     await engine.poll()
-    result = await engine.test_attribute_route(
-        VIN, "stateOfCharge", "cariad.selectivestatus.targeted"
-    )
-    assert result["result"] == "api_error"
-    assert "stateOfCharge" not in engine.require_vehicle(VIN).readings
+    attribute = "stateOfCharge"
+    route = "cariad.selectivestatus.targeted"
+    before = len(transport.calls)
+    result = await engine.test_attribute_route(VIN, attribute, route)
+    assert result["result"] == outcome
+    assert attribute not in engine.require_vehicle(VIN).readings
+    choices = engine.attribute_routes_for(VIN, attribute)
+    assert not next(r for r in choices["routes"] if r["id"] == route)[
+        "activation_allowed"
+    ]
     with pytest.raises(ValueError, match="verify fresh"):
-        await engine.activate_attribute_route(
-            VIN, "stateOfCharge", "cariad.selectivestatus.targeted"
-        )
+        await engine.activate_attribute_route(VIN, attribute, route)
+    assert engine.attribute_routes_for(VIN, attribute)["active"] == choices["active"]
+    assert len(transport.calls) == before + 1
+    assert transport.calls[-1][1] == "GET"
 
 
 @pytest.mark.asyncio
-async def test_local_response_detail_isolated_from_storage_diagnostics_and_vehicle_scope():
-    engine, transport, store = engine_for()
-    await engine.discover()
-    profile = engine.profiles[VIN.lower()]
-    payload = {
-        "status": "accepted",
-        "securityToken": "secret-value",
-        "settings": {"targetTemperature_C": 15.5},
-        "vin": VIN,
-    }
-    response = V3Response(202, payload, datetime.now(UTC))
-    engine._api_record(profile, "test.command", "cariad", "POST", response, VIN)
-    detail = engine.engineering_response_for(VIN, "test.command")
+async def test_unavailable_read_family_cannot_probe_or_activate():
+    engine, transport, _ = engine_for(status())
+    await engine.poll()
+    attribute = "stateOfCharge"
+    route = "mbb.charger.readonly"
+    before = len(transport.calls)
+    initial = engine.attribute_routes_for(VIN, attribute)
+    assert route not in {r["id"] for r in initial["routes"]}
+    with pytest.raises(ValueError, match="API family"):
+        await engine.test_attribute_route(VIN, attribute, route)
+    with pytest.raises(ValueError, match="API family"):
+        await engine.activate_attribute_route(VIN, attribute, route)
+    assert engine.attribute_routes_for(VIN, attribute) == initial
+    assert len(transport.calls) == before
+
+
+@pytest.mark.asyncio
+async def test_command_evidence_is_redacted_bounded_and_kept_out_of_storage():
+    from datetime import timedelta
+
+    now = datetime.now(UTC)
+    operation = "cariad.climate.start.stored"
+    responses = [
+        V3Response(
+            202,
+            {
+                "status": "accepted",
+                "securityToken": "secret-value",
+                "settings": {"targetTemperature_C": 15.5},
+                "vin": VIN,
+                "value": i,
+            },
+            now + timedelta(seconds=i),
+            request={
+                "method": "POST",
+                "url": "/vehicles/" + VIN,
+                "body": {"spin": "1234", "target": i},
+            },
+        )
+        for i in range(2)
+    ]
+    engine, transport, store = engine_for(status(), *responses, TimeoutError())
+    await engine.poll()
+    for _ in responses:
+        attempt = await engine.test_action(VIN, "start", operation)
+        assert attempt["transport"] == "accepted_unconfirmed"
+        await engine.review_action(VIN, attempt["sequence"], "failed")
+    detail = engine.engineering_response_for(VIN, operation)
     assert detail["available"] and detail["payload"]["status"] == "accepted"
     assert detail["payload"]["securityToken"] == "{SECRET}"
     assert detail["payload"]["settings"]["targetTemperature_C"] == 15.5
     assert detail["payload"]["vin"] == "{VIN}"
-    assert "engineering_responses" not in profile.snapshot()
+    history = engine.engineering_history_for(VIN)
+    rows = [row for row in history if row["operation"] == operation]
+    assert [row["payload"]["value"] for row in rows] == [1, 0]
+    assert rows[0]["request"]["payload"]["body"] == {"spin": "{SPIN}", "target": 1}
+    assert VIN not in json.dumps(rows)
+    records = engine.api_results_for(VIN)
+    saved = store.records[VIN.lower()]
+    assert "engineering_responses" not in saved and "engineering_history" not in saved
+    numbers = []
 
-    def contains_private_number(value):
-        if isinstance(value, dict):
-            return any(contains_private_number(item) for item in value.values())
-        if isinstance(value, list):
-            return any(contains_private_number(item) for item in value)
-        return type(value) in (int, float) and value == 15.5
+    def capture_float(value):
+        numbers.append(float(value))
+        return float(value)
 
-    for evidence in (profile.snapshot(), engine.api_results_for(VIN)):
-        assert "targetTemperature_C" not in json.dumps(evidence)
-        assert not contains_private_number(evidence)
-    assert (
-        profile.api_observations["test.command"]["preview"]
-        == "[control response withheld: security]"
-    )
+    for evidence in (saved, records, engine.diagnostics()):
+        encoded = json.dumps(evidence)
+        assert "targetTemperature_C" not in encoded
+        assert "secret-value" not in encoded
+        # Compare actual numeric JSON tokens, not incidental timestamp text.
+        numbers.clear()
+        json.loads(encoded, parse_float=capture_float)
+        assert 15.5 not in numbers
+    row = next(row for row in records if row["operation"] == operation)
+    assert row["preview"] == "[control response withheld: security]"
     with pytest.raises(ValueError):
-        engine.engineering_response_for("WAUZZZ4M0MD999999", "test.command")
-    assert len(transport.calls) == 1
-    engine._api_record(profile, "test.command", "cariad", "POST", None, VIN)
-    assert not engine.engineering_response_for(VIN, "test.command")["available"]
+        engine.engineering_response_for("WAUZZZ4M0MD999999", operation)
+    assert transport.request_count == 3
+    attempt = await engine.test_action(VIN, "start", operation)
+    assert attempt["status"] is None
+    assert not engine.engineering_response_for(VIN, operation)["available"]
+    assert transport.request_count == 4
 
 
 @pytest.mark.asyncio
 async def test_engineering_and_restricted_evidence_mask_echoed_configured_secret():
-    engine, _, _ = engine_for()
+    response = status()
+    response.data.update(message="error private-password-value", capability="charging")
+    engine, transport, store = engine_for(status(), response)
     engine.entry.data = {"password": "private-password-value"}
-    await engine.discover()
-    profile = engine.profiles[VIN.lower()]
-    engine._api_record(
-        profile,
-        "test.read",
-        "cariad",
-        "GET",
-        V3Response(
-            200,
-            {"message": "error private-password-value", "capability": "charging"},
-            datetime.now(UTC),
-        ),
-        VIN,
+    await engine.poll()
+    result = await engine.test_attribute_route(
+        VIN, "climatisationState", "cariad.selectivestatus.targeted"
     )
+    assert result["result"] == "verified"
+    operation = result["operation"]
     assert (
-        engine.engineering_response_for(VIN, "test.read")["payload"]["message"]
+        engine.engineering_response_for(VIN, operation)["payload"]["message"]
         == "error {SECRET}"
     )
-    assert "private-password-value" not in json.dumps(profile.snapshot())
+    assert "private-password-value" not in json.dumps(store.records[VIN.lower()])
     assert "private-password-value" not in json.dumps(engine.api_results_for(VIN))
     assert "charging" in json.dumps(engine.api_results_for(VIN))
+    assert transport.request_count == 2
 
 
 @pytest.mark.asyncio
-async def test_engineering_execution_history_pairs_actual_request_and_response():
-    engine, _, _ = engine_for()
-    await engine.discover()
-    profile = engine.profiles[VIN.lower()]
-    from datetime import timedelta
+async def test_native_discovery_exposes_complete_reviewed_feature_inventory():
+    from types import SimpleNamespace
+    from custom_components.audiconnect.v3.entities import V3StatusSensor
+    from custom_components.audiconnect.v3.historical_catalog import CANONICAL_ATTRIBUTES
+    from custom_components.audiconnect.v3.runtime import catalog_path
 
-    now = datetime.now(UTC)
-    for i in range(2):
-        engine._api_record(
-            profile,
-            "test.command",
-            "cariad",
-            "POST",
-            V3Response(
-                202,
-                {"value": i},
-                now + timedelta(seconds=i),
-                request={
-                    "method": "POST",
-                    "url": "/vehicles/" + VIN,
-                    "body": {"spin": "1234", "target": i},
-                },
-            ),
-            VIN,
+    engine, transport, _ = engine_for(
+        status(), *[status(http=404) for _ in range(12)], catalog=catalog_path()
+    )
+    await engine.poll()
+    before = transport.request_count
+    car = engine.require_vehicle(VIN)
+    entity = V3StatusSensor(SimpleNamespace(engine=engine), car, "discovery")
+    attrs = entity.extra_state_attributes
+    coverage = attrs["feature_coverage"]
+    assert set(coverage["attributes"]) == set(CANONICAL_ATTRIBUTES)
+    assert entity.native_value == attrs["read_assessment_percent"]
+    for capability, summary in attrs["capabilities"].items():
+        rows = [
+            row
+            for row in coverage["attributes"].values()
+            if row["capability"] == capability
+        ]
+        assert summary["attributes_total"] == len(rows)
+        assert summary["attributes_normalized"] == sum(
+            row["status"] in ("verified", "readable_but_stale") for row in rows
         )
-    rows = engine.engineering_history_for(VIN)
-    assert [row["payload"]["value"] for row in rows] == [1, 0]
-    assert rows[0]["request"]["payload"]["body"] == {"spin": "{SPIN}", "target": 1}
-    assert VIN not in json.dumps(rows)
-    assert "engineering_history" not in profile.snapshot()
+    assert coverage["attributes"]["climatisationState"]["status"] == "verified"
+    assert coverage["attributes"]["stateOfCharge"]["status"] != "verified"
+    assert set(coverage["read_operations"]) >= {
+        ident
+        for ident, operation in engine.registry.operations.items()
+        if operation["method"] == "GET"
+    }
+    assert coverage["read_operations"]["ownersmanual.session.entry"] == {
+        "http_status": None,
+        "result": "not_tested",
+        "reference_only": False,
+    }
+    assert coverage["read_operations"]["graphql.inventory.afterGarage"][
+        "reference_only"
+    ]
+    assert {(row["capability"], row["action"]) for row in attrs["controls"]} == {
+        (capability, action)
+        for capability, definition in engine.registry.capabilities.items()
+        for action in definition.get("control", {})
+    }
+    assert VIN not in json.dumps(coverage)
+    assert transport.request_count == before
 
 
 @pytest.mark.asyncio
@@ -1020,6 +1102,96 @@ async def test_queued_engineering_command_rechecks_vehicle_after_lock():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("parameterized", [False, True])
+async def test_custom_command_templates_reject_undeclared_inputs(parameterized):
+    from custom_components.audiconnect.v3.runtime import catalog_path
+
+    engine, transport, _ = engine_for(
+        V3Response(202, {}, datetime.now(UTC)), catalog=catalog_path()
+    )
+    await engine.discover()
+    route = await engine.add_route(
+        VIN,
+        {
+            "id": "user.climate.start_with_settings.local",
+            "capability": "climate",
+            "aspect": "start_with_settings",
+            "family": "cariad",
+            "method": "POST",
+            "path": "/vehicle/v1/vehicles/{VIN}/climatisation/start",
+            "variables": {"TARGET": "number"} if parameterized else {},
+            "body": {"targetTemperature": "{TARGET}" if parameterized else 22},
+        },
+    )
+    params = {"TARGET": 22} if parameterized else {}
+    profile = engine.profiles[VIN.lower()]
+
+    async def execute(values):
+        return await engine.approved_control_discovery(
+            VIN,
+            "start_with_settings",
+            route,
+            approval="non_spin",
+            params=values,
+        )
+
+    for invalid in (
+        {**params, "extra": 1},
+        {**params, "spin": "1234"},
+        *([{}, {"TARGET": True}] if parameterized else []),
+    ):
+        with pytest.raises(ValueError):
+            await execute(invalid)
+    assert transport.request_count == 0
+    assert profile.discovery.active_attempt is None
+    result = await execute(params)
+    assert result["physical_result"] == "requires_user_confirmation"
+    assert transport.request_count == 1
+    assert transport.calls[-1][3]["body"] == {"targetTemperature": 22}
+
+
+@pytest.mark.asyncio
+async def test_protected_discovery_checks_current_consent_and_pin_before_dispatch():
+    import asyncio
+
+    from custom_components.audiconnect.v3.runtime import catalog_path
+
+    engine, transport, _ = engine_for(
+        V3Response(202, {}, datetime.now(UTC)), catalog=catalog_path()
+    )
+    await engine.discover()
+    route = "cariad.access.unlock"
+    engine.auth.service = SimpleNamespace(_spin="1234")
+
+    async def request(approval):
+        return await engine.approved_control_discovery(
+            VIN, "unlock", route, approval=approval, capability="access"
+        )
+
+    for wrong in (None, "non_spin", True):
+        with pytest.raises(ValueError, match="Explicit approval"):
+            await request(wrong)
+    async with engine.commands.exclusive():
+        queued = asyncio.create_task(request("spin"))
+        await asyncio.sleep(0)
+        engine.auth.service._spin = None
+    with pytest.raises(ValueError, match="S-PIN"):
+        await queued
+    assert transport.request_count == 0
+    engine.auth.service._spin = "1234"
+    result = await request("spin")
+    assert result["transport"] == "accepted_unconfirmed"
+    assert result["physical_result"] == "requires_user_confirmation"
+    assert transport.request_count == 1
+    family, method, path, kwargs = transport.calls[-1]
+    assert (family, method) == ("cariad", "POST")
+    assert path.endswith("/access/unlock")
+    assert kwargs["body"] == {"spin": "1234"}
+    assert kwargs["explicit_action"] is True
+    assert "1234" not in json.dumps(result)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("origin", ["home_assistant", "workbench"])
 async def test_pre_dispatch_storage_failure_rolls_back_without_mutation(origin):
     engine, transport, store = engine_for(
@@ -1078,29 +1250,68 @@ async def test_schema_evidence_excludes_echoed_spin_in_field_names():
 
 @pytest.mark.asyncio
 async def test_execution_review_is_private_persistent_and_non_authorizing():
-    engine, transport, store = engine_for()
+    engine, transport, store = engine_for(status(), status(value="heating"))
     engine.entry.data = {"password": "private-password-value"}
-    await engine.discover()
+    await engine.poll()
     profile = engine.profiles[VIN.lower()]
-    now = datetime.now(UTC)
-    engine._api_record(
-        profile, "test.read", "cariad", "GET", V3Response(200, {"value": 7}, now), VIN
+    result = await engine.test_attribute_route(
+        VIN, "climatisationState", "cariad.selectivestatus.targeted"
     )
-    at = profile.api_observations["test.read"]["at"]
+    operation = result["operation"]
+    at = engine.engineering_response_for(VIN, operation)["at"]
     before = dict(profile.active)
     await engine.review_execution(
-        VIN, "test.read", at, "worked", "checked private-password-value"
+        VIN, operation, at, "worked", "checked private-password-value"
     )
     assert profile.active == before and profile.control_results == {}
-    assert len(transport.calls) == 1
-    assert profile.execution_reviews[0]["comment"] == "checked {SECRET}"
-    restored = restore_profile(
-        engine.registry, profile.discovery.context, profile.snapshot()
+    assert transport.request_count == 2
+    restored = await store.async_load(
+        engine.registry, {VIN.lower(): profile.discovery.context}
     )
-    assert restored.execution_reviews == profile.execution_reviews
-    assert "private-password-value" not in json.dumps(profile.snapshot())
+    assert restored[VIN.lower()].execution_reviews[0]["comment"] == "checked {SECRET}"
+    assert "private-password-value" not in json.dumps(store.records[VIN.lower()])
     with pytest.raises(ValueError, match="no longer retained"):
         await engine.review_execution(VIN, "unknown", at, "worked", "not evidence")
+
+
+@pytest.mark.asyncio
+async def test_read_evidence_history_deduplicates_and_retains_only_recent_details():
+    from datetime import timedelta
+
+    now = datetime.now(UTC)
+    responses = [
+        V3Response(
+            200,
+            {
+                "climatisation": {
+                    "climatisationStatus": {
+                        "value": {
+                            "climatisationState": "off",
+                            "carCapturedTimestamp": now.isoformat(),
+                        }
+                    }
+                },
+                "sequence": index,
+            },
+            now + timedelta(milliseconds=index),
+        )
+        for index in range(26)
+    ]
+    engine, transport, store = engine_for(*responses, responses[-1])
+    await engine.discover()
+    route = "cariad.selectivestatus.targeted"
+    for _ in range(27):
+        result = await engine.test_attribute_route(VIN, "climatisationState", route)
+        assert result["result"] == "verified"
+    operation = result["operation"]
+    history = engine.engineering_history_for(VIN, "cariad")
+    assert len(history) == 24
+    assert [row["payload"]["sequence"] for row in history] == list(range(25, 1, -1))
+    assert engine.engineering_history_for(VIN, "mbb") == []
+    assert engine.engineering_response_for(VIN, operation)["payload"]["sequence"] == 25
+    assert "engineering_history" not in store.records[VIN.lower()]
+    assert "engineering_responses" not in store.records[VIN.lower()]
+    assert transport.request_count == 27
 
 
 @pytest.mark.asyncio

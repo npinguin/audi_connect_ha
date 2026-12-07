@@ -12,20 +12,19 @@ from collections import Counter
 from datetime import UTC, datetime
 from typing import Any
 
-from .auth import V3Auth, configured_spin, redaction_context
-from .action_discovery import validate_approval
+from .auth import V3Auth, redaction_context
 from .command_engine import CommandEngine
-from .command_parameters import runtime_ready
 from .status_engine import StatusEngine, native_status_families
-from .development_profiles import DevelopmentProfile, DevelopmentProfileError
+from .development_profiles import DevelopmentProfile
 from .profile_store import V3ProfileStorage
 from .trip_archive import V3TripArchive
-from .response_preview import (
-    engineering_response,
-    MAX_ENGINEERING_ROUTES,
-    MAX_ENGINEERING_HISTORY,
+from .response_preview import engineering_response
+from .api_observations import (
+    record_response,
+    save_engineering_execution,
+    engineering_history,
+    save_execution_review,
 )
-from .api_observations import record_for, save_record, save_execution_review
 from .registry import (
     CapabilityRegistry,
     MANUAL_ENTRY_OPERATION,
@@ -44,6 +43,8 @@ from .custom_attributes import (
 )
 from .attribute_routes import (
     get_read_variant,
+    read_activation_block_reason,
+    read_family_matches,
     read_variants,
     validate_custom_read_route,
 )
@@ -51,6 +52,7 @@ from .legacy_read_mappings import read_routes
 from .historical_catalog import V2_JOBS
 from .read_discovery import (
     record_jobs,
+    record_response_schema,
     pending_groups,
     reserve_group,
     full_read_plan,
@@ -615,147 +617,24 @@ class V3Engine:
             self.health.observe(
                 vin.lower(), operation, method, response, self.registry.operations
             )
-        detail = None
-        request = None
-        if response is not None:
-            spin, known = redaction_context(self.entry, self.auth)
-            try:
-                detail = engineering_response(
-                    response.data, vehicle_vin=vin, spin=spin, secrets=known
-                )
-                if response.request is not None:
-                    request = engineering_response(
-                        response.request, vehicle_vin=vin, spin=spin, secrets=known
-                    )
-            except (TypeError, ValueError, OverflowError, RecursionError):
-                detail = {
-                    "payload": "[RESPONSE INSPECTION UNAVAILABLE]",
-                    "truncated": True,
-                }
-        from .transport import GARAGE_OPERATION
-
-        record = record_for(
-            family=family,
-            method=method,
-            http_status=response.status if response else None,
-            payload=detail["payload"] if detail else None,
-            vin=vin,
-            at=response.observed_at if response else None,
+        spin, known = (
+            redaction_context(self.entry, self.auth)
+            if response is not None
+            else (None, ())
         )
-        if (
-            (
-                operation.startswith("cariad.mobility.status.")
-                and operation != "cariad.mobility.status.parkingPosition"
-            )
-            or operation.startswith("mbb.trip.")
-        ) and method == "GET":
-            record["preview"] = "[trip values withheld: private history]"
-        if operation == GARAGE_OPERATION:
-            record["preview"] = (
-                "[garage metadata withheld: selected vehicle structure only]"
-            )
-        save_record(profile, operation, record)
-        if method == "GET":
-            from .read_discovery import record_standalone_read
-
-            record_standalone_read(
-                profile,
-                operation,
-                record["http_status"],
-                response.data if response else None,
-            )
-        # Share structural evidence per reviewed job, not private response values.
-        if (
-            response is not None
-            and 200 <= response.status < 300
-            and isinstance(response.data, (dict, list))
-        ):
-            from .response_preview import safe_schema_inventory, merge_schema_evidence
-            from .read_discovery import STANDALONE_READS
-
-            # Structural walker redacts key names and never exports values.
-            # Use original decoded types; an admin-preview cap is not a schema cap.
-            payload = response.data
-            groups = (
-                {job: {job: payload[job]} for job in V2_JOBS if job in payload}
-                if method == "GET" and isinstance(payload, dict)
-                else {}
-            )
-            from .transport import IDENTITY_OPERATIONS
-
-            if operation in IDENTITY_OPERATIONS:
-                groups = {
-                    "inventory"
-                    if operation == INVENTORY_OPERATION
-                    else operation: payload
-                }
-            elif method == "GET" and operation in STANDALONE_READS:
-                groups[operation] = (
-                    payload if isinstance(payload, dict) else {"response": payload}
-                )
-            for job, data in groups.items():
-                fields, truncated = safe_schema_inventory(
-                    data,
-                    vehicle_vin=vin,
-                    all_items=True,
-                    field_limit=512,
-                    char_limit=64000,
-                    secrets=known + (str(spin or ""),),
-                )
-                if not fields:
-                    continue
-                archived = merge_schema_evidence(
-                    {"fields": profile.historical_job_schema.get(job, [])},
-                    fields,
-                    truncated,
-                    status=record["http_status"],
-                    at=record["at"],
-                    source="historical",
-                )
-                profile.historical_job_schema[job] = archived["fields"]
-                profile.job_schema[job] = merge_schema_evidence(
-                    profile.job_schema.get(job),
-                    fields,
-                    truncated,
-                    status=record["http_status"],
-                    at=record["at"],
-                    source=operation
-                    if operation in self.registry.operations
-                    or operation in STANDALONE_READS
-                    or operation in IDENTITY_OPERATIONS
-                    else "reviewed_read",
-                )
-                if operation in IDENTITY_OPERATIONS:
-                    profile.job_schema[job]["latest_identity_fields"] = fields
-                    profile.job_schema[job]["graphql_errors"] = payload.get(
-                        "errors", []
-                    )
-                    if response.request and response.request.get("auth_context"):
-                        profile.job_schema[job]["auth_context"] = response.request[
-                            "auth_context"
-                        ]
-        profile.engineering_responses.pop(operation, None)
-        if detail is not None:
-            profile.engineering_responses[operation] = {
-                "operation": operation,
-                "family": family,
-                "method": method,
-                "http_status": record["http_status"],
-                "at": record["at"],
-                "request": request,
-                **detail,
-            }
-            current = profile.engineering_responses[operation]
-            if not any(
-                item["operation"] == operation and item["at"] == current["at"]
-                for item in profile.engineering_history
-            ):
-                profile.engineering_history.append(current)
-                del profile.engineering_history[:-MAX_ENGINEERING_HISTORY]
-            while len(profile.engineering_responses) > MAX_ENGINEERING_ROUTES:
-                profile.engineering_responses.pop(
-                    next(iter(profile.engineering_responses))
-                )
+        record = record_response(
+            profile, operation, family, method, response, vin, spin=spin, secrets=known
+        )
+        record_response_schema(
+            profile,
+            operation,
+            method,
+            response,
+            record,
+            vin,
+            secrets=known + (str(spin or ""),),
+            catalog_operations=self.registry.operations,
+        )
 
     async def save_identity_draft(
         self, vin: str, operation: str, query: str, variables: dict
@@ -774,7 +653,7 @@ class V3Engine:
             identity_rows,
             validate_identity_query,
         )
-        from .response_preview import engineering_response, safe_schema_inventory
+        from .response_preview import safe_schema_inventory
 
         if operation not in IDENTITY_QUERIES:
             raise ValueError("Choose a GraphQL identity template")
@@ -828,8 +707,7 @@ class V3Engine:
             **detail,
         }
         profile = self.profiles[car.vin.lower()]
-        profile.engineering_history.append(execution)
-        del profile.engineering_history[:-MAX_ENGINEERING_HISTORY]
+        save_engineering_execution(profile, execution)
         return execution
 
     async def test_identity_operation(
@@ -1146,7 +1024,7 @@ class V3Engine:
                 continue
             pending.append((ident, template))
         attempted = 0
-        for ident, template in pending:
+        for ident, _ in pending:
             if attempted >= 12:
                 stopped = "batch_limit"
                 break
@@ -1178,8 +1056,9 @@ class V3Engine:
                     break
                 last_completed = ident
                 continue
-            source = profile.registry.operations[ident]["family"]
-            path = template.format(VIN=car.vin, TYPE="Audi", COUNTRY=car.country)
+            source, method, path, _ = self._operation_request(car, ident)
+            if method != "GET":
+                raise ValueError("Reviewed read operation changed")
             try:
                 reply = await self.transport.request(source, "GET", path)
             except (TimeoutError, OSError, RuntimeError, ValueError):
@@ -1244,18 +1123,7 @@ class V3Engine:
     ) -> list[dict[str, Any]]:
         car = self.require_vehicle(vin)
         profile = self.profiles[car.vin.lower()]
-        history = list(profile.engineering_history)
-        recorded = {(item["operation"], item["at"]) for item in history}
-        history.extend(
-            item
-            for item in profile.engineering_responses.values()
-            if (item["operation"], item["at"]) not in recorded
-        )
-        return sorted(
-            (item for item in history if family == "all" or item["family"] == family),
-            key=lambda item: item["at"],
-            reverse=True,
-        )
+        return engineering_history(profile, family)
 
     def api_results_for(self, vin: str, family: str = "all") -> list[dict[str, Any]]:
         car = self.require_vehicle(vin)
@@ -1281,10 +1149,7 @@ class V3Engine:
             raise ValueError("Execution evidence is no longer retained")
         if not isinstance(comment, str) or len(comment) > 500:
             raise ValueError("Comment must be at most 500 characters")
-        spin, secrets = redaction_context(self.entry, self.auth)
-        masked = engineering_response(
-            comment, vehicle_vin=car.vin, spin=spin, secrets=secrets
-        )["payload"]
+        masked = self.redact_evidence(comment, car.vin)["payload"]
         save_execution_review(
             profile,
             {"operation": operation, "at": at, "outcome": outcome, "comment": masked},
@@ -1352,38 +1217,15 @@ class V3Engine:
         expert: bool = False,
     ) -> dict[str, Any]:
         """Public discovery boundary: one explicitly approved semantic action."""
-        vehicle = self.require_vehicle(vin)
-        profile = self.profiles[vehicle.vin.lower()]
-        op = profile.registry.operations.get(operation)
-        if op is None:
-            raise ValueError("Unknown discovery operation")
-        if (
-            operation
-            not in profile.registry.resolve(capability, aspect, vehicle.context)[
-                "available_operations"
-            ]
-        ):
-            raise ValueError("Control not applicable to this car")
-        validate_approval(
-            capability,
+        return await self.commands.test_action(
+            vin,
             aspect,
-            op,
-            approval,
-            has_spin=bool(configured_spin(self.auth)),
-        )
-        if guided:
-            return await self.commands.test_action(
-                vin,
-                aspect,
-                operation,
-                params=params,
-                capability=capability,
-                guided=True,
-                expert=expert,
-                approval=approval,
-            )
-        return await self.test_action(
-            vin, aspect, operation, params=params, capability=capability
+            operation,
+            params=params,
+            capability=capability,
+            guided=guided,
+            expert=expert,
+            approval=approval,
         )
 
     async def test_action(
@@ -1429,17 +1271,7 @@ class V3Engine:
         self, vin: str, aspect: str, operation: str, capability: str = "climate"
     ) -> None:
         """Admin activates a verified control; reads use attribute activation."""
-        async with self.commands.exclusive():
-            if aspect == "status":
-                raise ValueError("Use attribute mapping activation for read routes")
-            car = self.require_vehicle(vin)
-            p = self.profiles[car.vin.lower()]
-            if not runtime_ready(p.custom.get(operation, {})):
-                raise DevelopmentProfileError(
-                    "Dynamic parameters without semantic bindings remain test-only"
-                )
-            p.choose_working(capability, aspect, operation)
-            await self.storage.async_save(self.profiles)
+        await self.commands.select_working(vin, aspect, operation, capability)
 
     def _refresh_event(self, vin: str, record) -> None:
         """Retain historical event IDs, never report an unconfirmed refresh as complete."""
@@ -1692,14 +1524,19 @@ class V3Engine:
             for r in read_variants(
                 attribute, profile.attribute_custom, attributes_for(profile)
             )
-            if r["family"] == ("mbb" if car.context.auth == "legacy" else "cariad")
-            or (r["family"] == "cariad" and car.legacy_cariad)
+            if read_family_matches(r["family"], car.context.auth, car.legacy_cariad)
         ]
         for variant in alternatives:
             evidence = profile.attribute_route_evidence.get(attribute, {}).get(
                 variant["id"], {}
             )
             variant["result"] = evidence.get("outcome", "not_tested")
+            variant["activation_allowed"] = (
+                read_activation_block_reason(
+                    variant, variant["result"], car.context.auth, car.legacy_cariad
+                )
+                is None
+            )
             variant["active"] = profile.attribute_routes.get(attribute) == variant["id"]
         return {
             "attribute": attribute,
@@ -1789,22 +1626,12 @@ class V3Engine:
         choice = get_read_variant(
             attribute, route, profile.attribute_custom, attributes_for(profile)
         )
-        if choice["family"] != (
-            "mbb" if car.context.auth == "legacy" else "cariad"
-        ) and not (choice["family"] == "cariad" and car.legacy_cariad):
-            raise ValueError("Route does not match the vehicle API family")
         result = profile.attribute_route_evidence.get(attribute, {}).get(route, {})
-        if result.get("outcome") != "verified" and not (
-            (choice["family"] == "mbb" or choice.get("allow_last_known"))
-            and result.get("outcome") == "readable_but_stale"
-        ):
-            if choice["family"] == "mbb":
-                raise ValueError(
-                    "Test an MBB GET response before enabling legacy polling"
-                )
-            raise ValueError(
-                "Test the route and verify fresh vehicle data before activation"
-            )
+        reason = read_activation_block_reason(
+            choice, result.get("outcome"), car.context.auth, car.legacy_cariad
+        )
+        if reason is not None:
+            raise ValueError(reason)
         if (
             attribute in profile.attribute_disabled
             or profile.attribute_routes.get(attribute) != route
@@ -1853,7 +1680,7 @@ class V3Engine:
             await coordinator.async_request_refresh()
         return self.discovery_progress(car, profile)
 
-    def discovery_progress(self, car, profile):
+    def discovery_progress(self, car, profile, *, include_features=False):
         """One read-only coverage contract for diagnostics and user entities."""
         from .read_discovery import user_progress
 
@@ -1863,6 +1690,7 @@ class V3Engine:
             self.auth,
             base_registry=self.registry,
             parking_allowed=self.status.parking_read_allowed(car),
+            include_features=include_features,
         )
         health = self.health.snapshot(self, car)
         if progress["read_state"] not in (

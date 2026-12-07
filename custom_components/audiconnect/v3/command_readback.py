@@ -14,6 +14,7 @@ from .attribute_runtime import (
     _valid_capture,
     select_reading,
 )
+from .command_parameters import CLIMATE_SETTING_FIELDS, SOC, validate_parameter
 from .vehicle import (
     CLIMATE_ON_STATES,
     CLIMATE_OFF_STATES,
@@ -25,25 +26,32 @@ from .vehicle import (
 )
 
 
+# Immutable expected values; each command still owns its own evidence list.
+_READBACK_STATES = {
+    ("climate", "start"): ("climate", CLIMATE_ON_STATES),
+    ("climate", "start_with_settings"): ("climate", CLIMATE_ON_STATES),
+    ("climate", "stop"): ("climate", CLIMATE_OFF_STATES),
+    ("charging", "start"): ("chargingState", CHARGING_ON_STATES),
+    ("charging", "stop"): ("chargingState", CHARGING_OFF_STATES),
+    ("climate", "window_heating_start"): ("windowHeatingActive", (True,)),
+    ("climate", "window_heating_stop"): ("windowHeatingActive", (False,)),
+    ("climate", "preheater_start"): ("preheater_active", (True,)),
+    ("climate", "preheater_stop"): ("preheater_active", (False,)),
+    ("access", "lock"): ("doorLockStatus", ("locked",)),
+    ("access", "unlock"): ("doorLockStatus", ("unlocked",)),
+}
+
+
 def configure_readback(record, params):
     values = params or {}
-    lookup = {
-        ("climate", "start"): ("climate", list(CLIMATE_ON_STATES)),
-        ("climate", "start_with_settings"): ("climate", list(CLIMATE_ON_STATES)),
-        ("climate", "stop"): ("climate", list(CLIMATE_OFF_STATES)),
-        ("charging", "start"): ("chargingState", list(CHARGING_ON_STATES)),
-        ("charging", "stop"): ("chargingState", list(CHARGING_OFF_STATES)),
-        ("climate", "window_heating_start"): ("windowHeatingActive", [True]),
-        ("climate", "window_heating_stop"): ("windowHeatingActive", [False]),
-        ("climate", "preheater_start"): ("preheater_active", [True]),
-        ("climate", "preheater_stop"): ("preheater_active", [False]),
-        ("access", "lock"): ("doorLockStatus", ["locked"]),
-        ("access", "unlock"): ("doorLockStatus", ["unlocked"]),
-    }
-    match = lookup.get((record.capability, record.action))
+    match = _READBACK_STATES.get((record.capability, record.action))
     if (record.capability, record.action) == ("charging", "set_target_soc"):
         value = values.get("value")
-        if type(value) is int and value in range(20, 101, 5):
+        try:
+            validate_parameter(value, SOC)
+        except ValueError:
+            pass
+        else:
             match = ("targetstateOfCharge", [value])
     if (record.capability, record.action) == (
         "charging",
@@ -56,19 +64,18 @@ def configure_readback(record, params):
         value = values.get("value")
         if value in ("manual", "timer"):
             match = ("preferredChargeMode", [value])
-    if (record.capability, record.action) == ("climate", "set_settings"):
-        fields = {
-            "windowHeatingEnabled": "climatisationWindowHeatingEnabled",
-            "climatizationAtUnlock": "climatisationAtUnlock",
-            "zoneFrontLeftEnabled": "climatisationZoneFrontLeft",
-            "zoneFrontRightEnabled": "climatisationZoneFrontRight",
-            "zoneRearLeftEnabled": "climatisationZoneRearLeft",
-            "zoneRearRightEnabled": "climatisationZoneRearRight",
-        }
-        if len(values) == 1:
-            field, value = next(iter(values.items()))
-            if field in fields and type(value) is bool:
-                match = (fields[field], [value])
+    if (record.capability, record.action) == ("climate", "set_settings") and len(
+        values
+    ) == 1:
+        field, value = next(iter(values.items()))
+        # Keep the existing readback scope; the external-power preference
+        # has no reviewed single-setting readback contract.
+        if (
+            field in CLIMATE_SETTING_FIELDS
+            and field != "climatisationWithoutExternalPower"
+            and type(value) is bool
+        ):
+            match = (CLIMATE_SETTING_FIELDS[field], [value])
     if (
         record.capability == "climate"
         and record.action in ("start_with_settings", "set_settings")
@@ -81,7 +88,8 @@ def configure_readback(record, params):
             [temperature_celsius(values, None)],
         )
     if match:
-        record.readback_attribute, record.readback_values = match
+        record.readback_attribute = match[0]
+        record.readback_values = list(match[1])
 
 
 def _readback_row(car, attribute, now=None, *, registry=None):

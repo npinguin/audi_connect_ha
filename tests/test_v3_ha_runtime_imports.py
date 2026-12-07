@@ -6,7 +6,6 @@ this catches misspelled imports and unsupported runtime APIs before release.
 
 from __future__ import annotations
 
-import ast
 import importlib
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -58,35 +57,6 @@ def test_v3_dashboard_cache_key_follows_packaged_script(tmp_path):
 
     script.write_text("second", encoding="utf-8")
     assert _panel_module_url(tmp_path) != first
-
-
-def test_required_v3_platforms_forwarded_in_v3():
-    init = (
-        Path(__file__).resolve().parents[1]
-        / "custom_components/audiconnect/__init__.py"
-    ).read_text()
-    normalized = ast.unparse(ast.parse(init))
-    assert "loaded_platforms=list(PLATFORMS)" in normalized
-    platforms = (
-        Path(__file__).resolve().parents[1]
-        / "custom_components/audiconnect/v3/ha_platforms.py"
-    ).read_text()
-    for domain in (
-        "climate",
-        "sensor",
-        "binary_sensor",
-        "button",
-        "switch",
-        "lock",
-        "number",
-        "select",
-        "device_tracker",
-    ):
-        assert f'platform == "{domain}"' in platforms or f'"{domain}"' in platforms
-    assert "AudiDataUpdateCoordinator.from_entry" in init
-    assert "coordinator = V3CleanCoordinator(hass, engine, config_entry)" in init
-    assert "account=account, coordinator=coordinator, v3=engine" in normalized
-    assert "auth=V3Auth(hass, config_entry, shared_account=account)" in init
 
 
 @pytest.mark.parametrize("portal_enabled", [True, False])
@@ -178,6 +148,20 @@ async def test_v3_setup_keeps_optional_channel_only_after_valid_inventory(
     else:
         assert await integration.async_setup_entry(hass, entry)
         forward.assert_awaited_once()
+        forwarded_entry, platforms = forward.await_args.args
+        assert forwarded_entry is entry
+        assert len(platforms) == 9
+        assert set(platforms) == {
+            "climate",
+            "sensor",
+            "binary_sensor",
+            "button",
+            "switch",
+            "lock",
+            "number",
+            "select",
+            "device_tracker",
+        }
         assert not coordinator.last_update_success
         setup_panel.assert_awaited_once_with(hass)
 

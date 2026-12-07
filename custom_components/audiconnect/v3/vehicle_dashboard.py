@@ -16,6 +16,7 @@ from .. import _device_entry_ids
 from ..const import DOMAIN
 from ..local_extensions import get_local_dealer, update_local_dealer_options
 from .engine import V3Engine
+from .custom_attributes import descriptor
 from .product_contract import (
     canonical_entity_translation_key,
     entity_key,
@@ -59,11 +60,22 @@ def _scoped_vehicle(hass, registered):
     if engine is None or not dashboard_enabled(entry.options):
         return None
     key = entity_key(registered.unique_id, entry.entry_id)
-    if key not in product_inventory()["entities"]:
-        return None
     vin = registered.unique_id.split("_", 1)[0].lower()
     vehicle = engine.vehicles.get(vin)
     if vehicle is None or not vehicle.inventory_present:
+        return None
+    if key in ("sensor.custom_attribute", "binary_sensor.custom_attribute"):
+        profile = getattr(engine, "profiles", {}).get(vin)
+        # Match an exact existing validated local definition in the owning
+        # vehicle profile. A registry suffix alone is not a product contract.
+        if not any(
+            registered.unique_id.lower()
+            == f"{vin}_{field['platform']}_{field['entity_key']}"
+            for definition in getattr(profile, "attribute_definitions", {}).values()
+            if (field := descriptor(definition))
+        ):
+            return None
+    elif key not in product_inventory()["entities"]:
         return None
     device = dr.async_get(hass).async_get(registered.device_id)
     if device is None or (DOMAIN, vin) not in device.identifiers:
@@ -135,7 +147,7 @@ def vehicle_list(hass, user):
             if row["entry_id"] != owner.entry_id:
                 conflicts.add(device.id)
                 continue
-            definition = product_inventory()["entities"][key]
+            definition = product_inventory()["entities"].get(key, {})
             row["entities"].append(
                 {
                     "entity_id": registered.entity_id,
@@ -150,7 +162,8 @@ def vehicle_list(hass, user):
                     if registered.name
                     or key == "number.charge_profile_{profile_id}_target_soc"
                     else canonical_entity_translation_key(key, car),
-                    "control": user.permissions.check_entity(
+                    "control": not key.endswith(".custom_attribute")
+                    and user.permissions.check_entity(
                         registered.entity_id, POLICY_CONTROL
                     ),
                 }

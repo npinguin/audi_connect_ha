@@ -913,28 +913,33 @@ class DevelopmentProfile:
             raise DevelopmentProfileError("Route is not applicable to this vehicle")
         self.draft_selected[f"{capability}.{action}"] = operation
 
-    def choose_working(self, capability: str, action: str, operation: str) -> None:
-        """Configuration can activate ONLY a confirmed working variant."""
+    def selection_block_reason(
+        self, capability: str, action: str, operation: str
+    ) -> str | None:
+        """One binding rule for preview and actual selection."""
         key = f"{capability}.{action}"
         if key in self.discovery.disabled:
-            raise DevelopmentProfileError("Action is disabled")
+            return "Action is disabled"
         if (
             operation
             not in self.registry.resolve(capability, action, self.discovery.context)[
                 "available_operations"
             ]
         ):
-            raise DevelopmentProfileError("Route is not applicable")
+            return "Route is not applicable"
         if action == "status":
             if self.read_results.get(operation, {}).get("outcome") != "worked":
-                raise DevelopmentProfileError(
-                    "Latest GET must prove valid, fresh status data"
-                )
-        else:
-            if self.control_results.get(operation) != "worked":
-                raise DevelopmentProfileError(
-                    "Latest real vehicle test must confirm this route"
-                )
+                return "Latest GET must prove valid, fresh status data"
+        elif self.control_results.get(operation) != "worked":
+            return "Latest real vehicle test must confirm this route"
+        return None
+
+    def choose_working(self, capability: str, action: str, operation: str) -> None:
+        """Configuration can activate ONLY a confirmed working variant."""
+        blocked = self.selection_block_reason(capability, action, operation)
+        if blocked:
+            raise DevelopmentProfileError(blocked)
+        key = f"{capability}.{action}"
         self.active[key] = operation
         self.active_revisions[key] = operation_revision(
             self.registry.operations[operation]

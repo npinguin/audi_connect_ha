@@ -23,7 +23,11 @@ from .attribute_runtime import (
 )
 from .custom_attributes import attributes_for
 from .registry import extract_first, selective_status_path
-from .attribute_routes import get_read_variant
+from .attribute_routes import (
+    get_read_variant,
+    native_read_families,
+    read_family_matches,
+)
 from .historical_catalog import ATTRIBUTES, capture_time, read_path
 from .legacy_read_mappings import FIELDS as MBB_FIELDS
 from .read_discovery import (
@@ -67,9 +71,7 @@ def data_act_connection_state(result, deliveries):
 
 
 def native_status_families(car):
-    if car.context.auth != "legacy":
-        return ("cariad",)
-    return ("cariad", "mbb") if car.legacy_cariad else ("mbb",)
+    return native_read_families(car.context.auth, car.legacy_cariad)
 
 
 def identity_refresh_due(vehicles, elapsed_seconds):
@@ -1209,10 +1211,7 @@ class StatusEngine:
             routes = list(unique.items())
             start = ((self._poll_cycles - 1) * 4) % len(routes) if routes else 0
             for (family, path), selected in (routes[start:] + routes[:start])[:4]:
-                if not (
-                    family == ("mbb" if car.context.auth == "legacy" else "cariad")
-                    or (family == "cariad" and car.legacy_cariad)
-                ):
+                if not read_family_matches(family, car.context.auth, car.legacy_cariad):
                     continue
                 if family == "cariad" and enrollment_deferred(profile):
                     continue
@@ -1358,9 +1357,7 @@ class StatusEngine:
         """Isolated engineering GET; never publish a test reading to HA."""
         profile = self.profiles[car.vin.lower()]
         family, path, mappings = self.attribute_request(car, profile, attribute, route)
-        if family != ("mbb" if car.context.auth == "legacy" else "cariad") and not (
-            family == "cariad" and car.legacy_cariad
-        ):
+        if not read_family_matches(family, car.context.auth, car.legacy_cariad):
             raise ValueError("Read route is not applicable to this vehicle API family")
         response = await self.transport.request(family, "GET", path)
         variant = get_read_variant(
@@ -1416,11 +1413,12 @@ class StatusEngine:
         )
         raw, matched_path = extract_first(response.data, mappings)
         field = matched_path or mappings[0]
+        attributes = attributes_for(profile)
         variant = get_read_variant(
-            attribute, operation, profile.attribute_custom, attributes_for(profile)
+            attribute, operation, profile.attribute_custom, attributes
         )
         family = variant["family"]
-        definition = attributes_for(profile)[attribute]
+        definition = attributes[attribute]
         value, issue = normalize_attribute_value(
             definition, raw, variant.get("conversion")
         )
@@ -1436,19 +1434,17 @@ class StatusEngine:
         if not isinstance(captured, str):
             captured = None
         if publish and issue and 200 <= response.status < 300:
-            active = profile.attribute_routes.get(attribute)
-            if active == operation or active is None:
-                record_invalid_observation(
-                    car,
-                    attribute,
-                    captured,
-                    response.observed_at,
-                    field,
-                    definition["job"],
-                    issue,
-                    family,
-                    profile=profile,
-                )
+            record_invalid_observation(
+                car,
+                attribute,
+                captured,
+                response.observed_at,
+                field,
+                definition["job"],
+                issue,
+                family,
+                profile=profile,
+            )
             value = None
         fresh = timestamp_is_fresh(captured, response.observed_at)
         if not 200 <= response.status < 300:

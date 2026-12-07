@@ -489,13 +489,7 @@ class AudiConnectV3Panel extends HTMLElement {
     this.render();
   }
   unresolvedCommands() {
-    const normal = this.capabilityStatus.normal_command;
-    return (
-      this.capabilityStatus.unresolved_commands ||
-      (normal && ["pending", "uncertain"].includes(normal.state)
-        ? [normal]
-        : [])
-    );
+    return this.capabilityStatus.unresolved_commands || [];
   }
   capabilityBlocked(capability) {
     return this.unresolvedCommands().some(
@@ -503,18 +497,14 @@ class AudiConnectV3Panel extends HTMLElement {
     );
   }
   reviewRequired(row) {
-    return (
-      row.review_required ??
-      (row.state === "pending" ||
-        row.capability === "access" ||
-        (row.capability === "remote" &&
-          ["engine_start", "engine_stop"].includes(row.action)))
-    );
+    return row.review_required !== false;
   }
   executionRows(operations, records, family, selectedEntity) {
     const key = (row) => row.template || row.operation;
+    const byOperation = new Map(operations.map((op) => [op.operation, op]));
+    const search = this.searchText.toLowerCase();
     const matches = (row) => {
-      const op = operations.find((o) => o.operation === key(row));
+      const op = byOperation.get(key(row));
       const date = String(row.at || "").slice(0, 10);
       const status = row.http_status;
       return (
@@ -534,22 +524,21 @@ class AudiConnectV3Panel extends HTMLElement {
               (status >= 300 && status < 400)))) &&
         (!this.logFrom || date >= this.logFrom) &&
         (!this.logTo || (date && date <= this.logTo)) &&
-        (!this.searchText ||
-          JSON.stringify(row)
-            .toLowerCase()
-            .includes(this.searchText.toLowerCase()))
+        (!search || JSON.stringify(row).toLowerCase().includes(search))
       );
     };
     const detailed = this.engineeringHistory;
+    const executions = new Map();
+    for (const row of detailed) {
+      if (!executions.has(row.operation))
+        executions.set(row.operation, new Set());
+      executions.get(row.operation).add(row.at);
+    }
     return [
       ...detailed.filter(matches).map((record) => ({ record, detail: record })),
       ...records
         .filter(
-          (row) =>
-            matches(row) &&
-            !detailed.some(
-              (e) => e.operation === row.operation && e.at === row.at,
-            ),
+          (row) => matches(row) && !executions.get(row.operation)?.has(row.at),
         )
         .map((record) => ({ record, detail: null })),
     ].sort((a, b) =>
@@ -1949,11 +1938,10 @@ class AudiConnectV3Panel extends HTMLElement {
         (!this.capabilityFilter ||
           (o.capabilities || []).includes(this.capabilityFilter)),
     );
+    const search = this.searchText.toLowerCase();
     const matchesSearch = (value) =>
-      !this.searchText ||
-      JSON.stringify(value)
-        .toLowerCase()
-        .includes(this.searchText.toLowerCase());
+      !search || JSON.stringify(value).toLowerCase().includes(search);
+    const operationsById = new Map(operations.map((op) => [op.operation, op]));
     const matchingOperations = operations.filter(
       (o) =>
         (!o.retired_experiment ||
@@ -2108,19 +2096,16 @@ class AudiConnectV3Panel extends HTMLElement {
     const selectedDomain = domainName(
       this.controlAction ? this.controlCapability : this.category,
     );
-    const canActivateRead =
-      chosen?.result === "verified" ||
-      ((chosen?.family === "mbb" || chosen?.allow_last_known) &&
-        chosen?.result === "readable_but_stale");
+    const canActivateRead = chosen?.activation_allowed === true;
     const bg = "var(--primary-background-color, #f8fafc)";
     const body = "var(--primary-text-color, #111827)";
     const html = `
       <style>
         @import url("${PRESENTATION_URL}");
-        :host {display:block; min-height:100%; background:${bg}; color:${body};
+        :host {display:block; container-type:inline-size; min-height:100%; background:${bg}; color:${body};
           font-family:var(--ha-font-family-body,Roboto,Noto,sans-serif);font-size:var(--ha-font-size-m,16px);line-height:var(--ha-line-height-normal,1.6);}
          *{box-sizing:border-box}
-        main{max-width:1240px;margin:auto;padding:clamp(12px,3vw,32px)}
+        main{max-width:1240px;margin:auto;padding:clamp(12px,3cqi,32px)}
         .eyebrow{letter-spacing:.12em;text-transform:uppercase;font-weight:700;
           font-size:var(--ha-font-size-s,12px);color:var(--secondary-text-color,#64748b)}
         h1{font-size:var(--ha-font-size-2xl,24px);margin:8px 0 4px;font-weight:750}
@@ -2139,10 +2124,10 @@ class AudiConnectV3Panel extends HTMLElement {
           color:inherit}
         textarea{font-family:var(--ha-font-family-code,monospace);font-size:var(--ha-font-size-m,14px);line-height:1.5;resize:vertical}
         .tool{min-width:0;flex:1;max-width:360px}
-        button{font:inherit;border:1px solid var(--divider-color,#cbd5e1);
+        button{font:inherit;min-height:44px;border:1px solid var(--divider-color,#cbd5e1);
           border-radius:8px;background:var(--card-background-color,white);
           color:inherit;padding:10px 15px;cursor:pointer;font-weight:650}
-        button.primary{background:var(--primary-color,#2366a6);border-color:var(--primary-color,#2366a6);color:white}
+        button.primary{background:var(--primary-color,#2366a6);border-color:var(--primary-color,#2366a6);color:var(--text-primary-color,#fff)}
         button:disabled{opacity:.42;cursor:not-allowed}
         .badge{display:inline-block;font-size:var(--ha-font-size-s,12px);border:1px solid var(--divider-color,#cbd5e1);
           border-radius:20px;padding:4px 9px;font-weight:700}
@@ -2168,7 +2153,7 @@ class AudiConnectV3Panel extends HTMLElement {
         .function-tabs{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}.function-tabs button.current{border-color:var(--primary-color);color:var(--primary-color)}
         .compact{padding:14px 18px}.muted{color:var(--secondary-text-color)}.finding{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--divider-color)}
         .steps{display:flex;gap:8px;overflow:auto;flex-wrap:nowrap;padding:0 0 14px;scrollbar-width:thin}.steps button{white-space:nowrap;flex:0 0 auto;text-align:center;min-width:0;border:0;border-radius:24px;background:transparent}.steps button.current{background:var(--primary-text-color);color:var(--primary-background-color);box-shadow:none}
-        @media(max-width:780px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.finding{align-items:flex-start}}
+        @container(max-width:780px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.finding{align-items:flex-start}}
         .eyeline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
         .callout{background:var(--secondary-background-color,#f8fafc);padding:15px;border-radius:9px}
         .attribute-row{display:flex;justify-content:space-between;align-items:center;gap:16px;
@@ -2191,12 +2176,12 @@ class AudiConnectV3Panel extends HTMLElement {
         .record summary{cursor:pointer;font-weight:600}
         .definition-row{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,3fr);align-items:center;gap:8px;margin:6px 0}
         .definition-row label{margin:0}
-        @media(max-width:600px){.definition-row{grid-template-columns:1fr}}
+        @container(max-width:600px){.definition-row{grid-template-columns:1fr}}
         .family-select{width:280px;max-width:100%}
-        @media(max-width:780px){.attribute-row{align-items:stretch;flex-direction:column}.attribute-row button{width:100%}}
-        @media(max-width:780px){main{padding:18px 12px}.grid,.cards,.cap-grid{grid-template-columns:minmax(0,1fr)}h1{font-size:21px}.metrics .stat{font-size:21px}.metrics button{max-width:100%;overflow-wrap:anywhere}.line>label{min-width:0;max-width:100%}.finding{flex-wrap:wrap}}
+        @container(max-width:780px){.attribute-row{align-items:stretch;flex-direction:column}.attribute-row button{width:100%}}
+        @container(max-width:780px){main{padding:18px 12px}.grid,.cards,.cap-grid{grid-template-columns:minmax(0,1fr)}h1{font-size:21px}.metrics .stat{font-size:21px}.metrics button{max-width:100%;overflow-wrap:anywhere}.line>label{min-width:0;max-width:100%}.finding{flex-wrap:wrap}}
       </style>
-      <main>
+      <main aria-busy="${this.loading ? "true" : "false"}">
         <div class="top">
           <div><div class="eyebrow">Audi Connect · Engineering</div>
             <h1>Engineering Workbench</h1>
@@ -2204,9 +2189,9 @@ class AudiConnectV3Panel extends HTMLElement {
           <div class="actions">${this.applicationContext ? "" : '<a href="/audiconnect-vehicles">Vehicle management</a>'}<button data-action="refresh" ${this.loading ? "disabled" : ""}>↻ Refresh</button></div>
         </div>
         <div class="toolbar">
-          <div class="tool" ${this.applicationContext ? "hidden" : ""}><label>Integration</label>
+          <div class="tool" ${this.applicationContext ? "hidden" : ""}><label for="entry">Integration</label>
             <select id="entry" ${this.loading ? "disabled" : ""}>${this.entries.map((v) => `<option value="${escapeHTML(v.entry_id)}" ${v.entry_id === this.selected ? "selected" : ""}>Audi Connect / ${escapeHTML(v.entry_id.slice(0, 8))}</option>`).join("")}</select></div>
-          <div class="tool" ${this.applicationContext ? "hidden" : ""}><label>Vehicle</label><select id="vehicle" ${this.loading ? "disabled" : ""}>
+          <div class="tool" ${this.applicationContext ? "hidden" : ""}><label for="vehicle">Vehicle</label><select id="vehicle" ${this.loading ? "disabled" : ""}>
             ${(item?.vehicles || [])
               .map(
                 (v) =>
@@ -2256,7 +2241,7 @@ class AudiConnectV3Panel extends HTMLElement {
         <div class="toolbar"><label for="entity-filter">Home Assistant entity</label><select id="entity-filter"><option value="">All entities</option>${entityLinks.flatMap((link) => (link.entity_ids.length ? link.entity_ids : [link.contract_key]).map((id) => `<option value="${escapeHTML(id)}" ${this.entityFilter === id ? "selected" : ""}>${escapeHTML(id)}${link.entity_ids.length ? "" : " (not registered)"}</option>`)).join("")}</select>${selectedEntity ? `<p class="helper">${escapeHTML(selectedEntity.capabilities.map(domainName).join(" · ") || "No capability mapping declared")} · ${selectedEntity.operations.length} linked API operations</p>` : ""}</div>
         </div></details>
         ${this.entityInspector(selectedEntity)}
-        ${this.error ? `<div class="error">${escapeHTML(this.error)}</div>` : ""}
+        ${this.error ? `<div class="error" role="alert">${escapeHTML(this.error)}</div>` : ""}
         ${
           car && this.pending
             ? `<section class="card" style="margin-bottom:18px">
@@ -2616,7 +2601,8 @@ class AudiConnectV3Panel extends HTMLElement {
             <div class="actions">
               ${this.pending ? `<p class="warn">Testing paused: finish ${escapeHTML(this.actionName(this.pending.capability, this.pending.action))} above.</p>` : this.capabilityBlocked(this.controlCapability) ? `<p class="warn">Testing paused: inspect and acknowledge the previous uncertain command above.</p>` : ""}<button data-action="control-test" class="primary" ${!this.controlChoice || this.loading || this.controlDisabled || this.pending || this.capabilityBlocked(this.controlCapability) || group === "unsupported" || (group === "spin" && !this.spinConfigured) ? "disabled" : ""}>Send one test command</button>
               ${this.controlChoice.startsWith("user.") ? `<button data-action="share-definition" data-operation="${escapeHTML(this.controlChoice)}">Copy shareable definition</button>` : ""}
-              <button data-action="control-select" ${this.loading || this.pending || selectedControl?.status !== "worked" || !selectedControl?.runtime_ready ? "disabled" : ""}>Activate verified route</button>
+              <button data-action="control-select" ${this.loading || this.pending || selectedControl?.activation_allowed !== true ? "disabled" : ""}>Activate verified route</button>
+              ${selectedControl?.activation_reason ? `<p class="helper">${escapeHTML(selectedControl.activation_reason)}</p>` : ""}
               ${this.controlChoice.startsWith("user.") && selectedControl?.status === "not_tested" && !selectedControl.active ? `<button data-action="discard-route" data-operation="${escapeHTML(this.controlChoice)}" ${this.loading || this.pending ? "disabled" : ""}>Delete unused draft</button>` : ""}
               ${this.controlDisabled ? `<button data-action="control-enable" ${this.loading || this.pending ? "disabled" : ""}>Re-enable control</button>` : `<button data-action="control-disable" ${this.loading || this.pending ? "disabled" : ""}>Disable this control</button>`}
             </div>
@@ -2697,10 +2683,10 @@ class AudiConnectV3Panel extends HTMLElement {
                       (
                         { record: r, detail },
                         index,
-                      ) => `<details class="record" open>
+                      ) => `<details class="record">
               <summary>${escapeHTML(r.operation)} · HTTP ${escapeHTML(r.http_status ?? "-")} · <time datetime="${escapeHTML(r.at || "")}">${escapeHTML(this.localTime(r.at))}</time></summary>
               <div><b>${escapeHTML(r.family.toUpperCase())} · ${escapeHTML(r.method)}</b></div>
-              ${(operations.find((o) => o.operation === (r.template || r.operation))?.mappings || []).map((m) => `<div class="subline"><button data-action="${m.capability === "vehicle_identity" ? "open-identity" : "open-capability"}" data-capability="${escapeHTML(m.capability)}">${escapeHTML(m.capability)}</button> · ${this.entityLinks(m.entity_ids) || escapeHTML(m.entity_key || "No published entity")} · <code>${escapeHTML(m.field || "")}</code></div>`).join("")}
+              ${(operationsById.get(r.template || r.operation)?.mappings || []).map((m) => `<div class="subline"><button data-action="${m.capability === "vehicle_identity" ? "open-identity" : "open-capability"}" data-capability="${escapeHTML(m.capability)}">${escapeHTML(m.capability)}</button> · ${this.entityLinks(m.entity_ids) || escapeHTML(m.entity_key || "No published entity")} · <code>${escapeHTML(m.field || "")}</code></div>`).join("")}
               ${detail ? this.responseInspector(r.operation, detail) : `<div data-copy-evidence><h3>Restricted historical response</h3>${this.evidenceCopyButton("response", "Copy response")}<pre data-evidence="response">${escapeHTML(JSON.stringify(r.preview, null, 2))}</pre><p>Actual request and full response were not retained.</p></div>`}
               ${this.executionReviewFields(r, index)}
             </details>`,

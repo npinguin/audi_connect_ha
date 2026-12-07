@@ -12,7 +12,7 @@ from .auth import service_api_level
 from .registry import read_json_path
 from .quota import QuotaUnavailable
 from .command_parameters import (
-    LEGACY_CLIMATE_INPUTS,
+    MODE_PARAMETER_SCHEMAS,
     temperature_celsius,
     validate_inputs,
 )
@@ -25,7 +25,7 @@ def climate_body(mode, params):
         if params:
             raise ValueError("Legacy climate stop has no parameters")
         return {"action": {"type": "stopClimatisation"}}
-    validate_inputs(params, LEGACY_CLIMATE_INPUTS)
+    validate_inputs(params, MODE_PARAMETER_SCHEMAS[mode])
     temp = temperature_celsius(params, 21)
     return {
         "action": {

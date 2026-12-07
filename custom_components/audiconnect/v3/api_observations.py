@@ -12,6 +12,9 @@ from .response_preview import (
     safe_response_preview,
     safe_schema_inventory,
     validate_schema_fields,
+    engineering_response,
+    MAX_ENGINEERING_HISTORY,
+    MAX_ENGINEERING_ROUTES,
 )
 
 MAX_ROUTES = 48
@@ -162,3 +165,98 @@ def save_execution_review(profile: Any, review: dict[str, Any]) -> None:
     if outcome != "unreviewed" or comment:
         rows.append(dict(review))
     del rows[:-MAX_ROUTES]
+
+
+def save_engineering_execution(profile, execution, *, latest=False):
+    """Bound temporary evidence; only a canonical response replaces its latest row."""
+    if latest:
+        operation = execution["operation"]
+        profile.engineering_responses.pop(operation, None)
+        profile.engineering_responses[operation] = execution
+        while len(profile.engineering_responses) > MAX_ENGINEERING_ROUTES:
+            profile.engineering_responses.pop(next(iter(profile.engineering_responses)))
+        if any(
+            row["operation"] == operation and row["at"] == execution["at"]
+            for row in profile.engineering_history
+        ):
+            return
+    profile.engineering_history.append(execution)
+    del profile.engineering_history[:-MAX_ENGINEERING_HISTORY]
+
+
+def record_response(
+    profile, operation, family, method, response, vin, *, spin, secrets
+):
+    """One bounded private evidence path for every received or absent response."""
+    from .transport import GARAGE_OPERATION
+
+    detail = None
+    request = None
+    if response is not None:
+        try:
+            detail = engineering_response(
+                response.data, vehicle_vin=vin, spin=spin, secrets=secrets
+            )
+            if response.request is not None:
+                request = engineering_response(
+                    response.request, vehicle_vin=vin, spin=spin, secrets=secrets
+                )
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            detail = {
+                "payload": "[RESPONSE INSPECTION UNAVAILABLE]",
+                "truncated": True,
+            }
+    record = record_for(
+        family=family,
+        method=method,
+        http_status=response.status if response else None,
+        payload=detail["payload"] if detail else None,
+        vin=vin,
+        at=response.observed_at if response else None,
+    )
+    if (
+        (
+            operation.startswith("cariad.mobility.status.")
+            and operation != "cariad.mobility.status.parkingPosition"
+        )
+        or operation.startswith("mbb.trip.")
+    ) and method == "GET":
+        record["preview"] = "[trip values withheld: private history]"
+    if operation == GARAGE_OPERATION:
+        record["preview"] = (
+            "[garage metadata withheld: selected vehicle structure only]"
+        )
+    save_record(profile, operation, record)
+    if detail is None:
+        profile.engineering_responses.pop(operation, None)
+    else:
+        save_engineering_execution(
+            profile,
+            {
+                "operation": operation,
+                "family": family,
+                "method": method,
+                "http_status": record["http_status"],
+                "at": record["at"],
+                "request": request,
+                **detail,
+            },
+            latest=True,
+        )
+    return record
+
+
+def engineering_history(profile, family="all"):
+    """Read retained detail without an API request or persisted raw response."""
+    history = list(profile.engineering_history)
+    recorded = {(item["operation"], item["at"]) for item in history}
+    history.extend(
+        item
+        for item in profile.engineering_responses.values()
+        if (item["operation"], item["at"]) not in recorded
+    )
+    return sorted(
+        (item for item in history if family == "all" or item["family"] == family),
+        key=lambda item: item["at"],
+        reverse=True,
+    )
