@@ -2108,19 +2108,16 @@ class AudiConnectV3Panel extends HTMLElement {
     const selectedDomain = domainName(
       this.controlAction ? this.controlCapability : this.category,
     );
-    const canActivateRead =
-      chosen?.result === "verified" ||
-      ((chosen?.family === "mbb" || chosen?.allow_last_known) &&
-        chosen?.result === "readable_but_stale");
+    const canActivateRead = chosen?.activation_allowed === true;
     const bg = "var(--primary-background-color, #f8fafc)";
     const body = "var(--primary-text-color, #111827)";
     const html = `
       <style>
         @import url("${PRESENTATION_URL}");
-        :host {display:block; min-height:100%; background:${bg}; color:${body};
+        :host {display:block; container-type:inline-size; min-height:100%; background:${bg}; color:${body};
           font-family:var(--ha-font-family-body,Roboto,Noto,sans-serif);font-size:var(--ha-font-size-m,16px);line-height:var(--ha-line-height-normal,1.6);}
          *{box-sizing:border-box}
-        main{max-width:1240px;margin:auto;padding:clamp(12px,3vw,32px)}
+        main{max-width:1240px;margin:auto;padding:clamp(12px,3cqi,32px)}
         .eyebrow{letter-spacing:.12em;text-transform:uppercase;font-weight:700;
           font-size:var(--ha-font-size-s,12px);color:var(--secondary-text-color,#64748b)}
         h1{font-size:var(--ha-font-size-2xl,24px);margin:8px 0 4px;font-weight:750}
@@ -2168,7 +2165,7 @@ class AudiConnectV3Panel extends HTMLElement {
         .function-tabs{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}.function-tabs button.current{border-color:var(--primary-color);color:var(--primary-color)}
         .compact{padding:14px 18px}.muted{color:var(--secondary-text-color)}.finding{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--divider-color)}
         .steps{display:flex;gap:8px;overflow:auto;flex-wrap:nowrap;padding:0 0 14px;scrollbar-width:thin}.steps button{white-space:nowrap;flex:0 0 auto;text-align:center;min-width:0;border:0;border-radius:24px;background:transparent}.steps button.current{background:var(--primary-text-color);color:var(--primary-background-color);box-shadow:none}
-        @media(max-width:780px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.finding{align-items:flex-start}}
+        @container(max-width:780px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.finding{align-items:flex-start}}
         .eyeline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
         .callout{background:var(--secondary-background-color,#f8fafc);padding:15px;border-radius:9px}
         .attribute-row{display:flex;justify-content:space-between;align-items:center;gap:16px;
@@ -2191,10 +2188,10 @@ class AudiConnectV3Panel extends HTMLElement {
         .record summary{cursor:pointer;font-weight:600}
         .definition-row{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,3fr);align-items:center;gap:8px;margin:6px 0}
         .definition-row label{margin:0}
-        @media(max-width:600px){.definition-row{grid-template-columns:1fr}}
+        @container(max-width:600px){.definition-row{grid-template-columns:1fr}}
         .family-select{width:280px;max-width:100%}
-        @media(max-width:780px){.attribute-row{align-items:stretch;flex-direction:column}.attribute-row button{width:100%}}
-        @media(max-width:780px){main{padding:18px 12px}.grid,.cards,.cap-grid{grid-template-columns:minmax(0,1fr)}h1{font-size:21px}.metrics .stat{font-size:21px}.metrics button{max-width:100%;overflow-wrap:anywhere}.line>label{min-width:0;max-width:100%}.finding{flex-wrap:wrap}}
+        @container(max-width:780px){.attribute-row{align-items:stretch;flex-direction:column}.attribute-row button{width:100%}}
+        @container(max-width:780px){main{padding:18px 12px}.grid,.cards,.cap-grid{grid-template-columns:minmax(0,1fr)}h1{font-size:21px}.metrics .stat{font-size:21px}.metrics button{max-width:100%;overflow-wrap:anywhere}.line>label{min-width:0;max-width:100%}.finding{flex-wrap:wrap}}
       </style>
       <main>
         <div class="top">
