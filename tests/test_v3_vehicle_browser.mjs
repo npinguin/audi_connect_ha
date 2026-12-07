@@ -540,6 +540,16 @@ function workbenchJourney() {
     ];
     const coverage = {
       counts: {},
+      unresolved_commands: [
+        {
+          operation: "cariad.climate.window_heating_start",
+          capability: "climate",
+          command_id: "cmd1",
+          state: "uncertain",
+          started_at: 1794500000,
+          review_required: false,
+        },
+      ],
       rows: [
         {
           capability: "charging",
@@ -577,6 +587,9 @@ function workbenchJourney() {
             return coverage;
           case "audiconnect/v3/api_results":
             return { records: [] };
+          case "audiconnect/v3/review_normal_command":
+            coverage.unresolved_commands = [];
+            return { reviewed: true };
           case "audiconnect/v3/attribute_routes":
             return {
               routes: [
@@ -703,6 +716,29 @@ function workbenchJourney() {
       "Activation targets selected attribute and route",
     );
     assert(overflow(), "Mapping editor fits panel");
+    assert(
+      root.textContent.includes("last command outcome uncertain") &&
+        root.textContent.includes("No review required") &&
+        root.textContent.includes("cariad.climate.window_heating_start"),
+      "Backend warning does not block read-only mapping",
+    );
+    root.querySelector("button[data-action='review-normal']").click();
+    await tick();
+    const reviewed = calls.filter(
+      (msg) => msg.type === "audiconnect/v3/review_normal_command",
+    );
+    assert(
+      reviewed.length === 1 && reviewed[0].command_id === "cmd1",
+      "Only the selected warning is acknowledged",
+    );
+    assert(
+      !root.querySelector("button[data-action='review-normal']"),
+      "Acknowledged warning disappears after backend refresh",
+    );
+    assert(
+      !calls.some((msg) => msg.type === "audiconnect/v3/control_test"),
+      "Acknowledgment does not dispatch a vehicle command",
+    );
     document.body.dataset.result = "PASS";
   }
   verify().catch((error) => {
