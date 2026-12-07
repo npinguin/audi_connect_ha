@@ -18,12 +18,13 @@ from .status_engine import StatusEngine, native_status_families
 from .development_profiles import DevelopmentProfile
 from .profile_store import V3ProfileStorage
 from .trip_archive import V3TripArchive
-from .response_preview import (
-    engineering_response,
-    MAX_ENGINEERING_ROUTES,
-    MAX_ENGINEERING_HISTORY,
+from .response_preview import engineering_response
+from .api_observations import (
+    record_response,
+    save_engineering_execution,
+    engineering_history,
+    save_execution_review,
 )
-from .api_observations import record_for, save_record, save_execution_review
 from .registry import (
     CapabilityRegistry,
     MANUAL_ENTRY_OPERATION,
@@ -616,45 +617,14 @@ class V3Engine:
             self.health.observe(
                 vin.lower(), operation, method, response, self.registry.operations
             )
-        detail = None
-        request = None
-        spin, known = None, ()
-        if response is not None:
-            spin, known = redaction_context(self.entry, self.auth)
-            try:
-                detail = engineering_response(
-                    response.data, vehicle_vin=vin, spin=spin, secrets=known
-                )
-                if response.request is not None:
-                    request = engineering_response(
-                        response.request, vehicle_vin=vin, spin=spin, secrets=known
-                    )
-            except (TypeError, ValueError, OverflowError, RecursionError):
-                detail = {
-                    "payload": "[RESPONSE INSPECTION UNAVAILABLE]",
-                    "truncated": True,
-                }
-        record = record_for(
-            family=family,
-            method=method,
-            http_status=response.status if response else None,
-            payload=detail["payload"] if detail else None,
-            vin=vin,
-            at=response.observed_at if response else None,
+        spin, known = (
+            redaction_context(self.entry, self.auth)
+            if response is not None
+            else (None, ())
         )
-        if (
-            (
-                operation.startswith("cariad.mobility.status.")
-                and operation != "cariad.mobility.status.parkingPosition"
-            )
-            or operation.startswith("mbb.trip.")
-        ) and method == "GET":
-            record["preview"] = "[trip values withheld: private history]"
-        if operation == GARAGE_OPERATION:
-            record["preview"] = (
-                "[garage metadata withheld: selected vehicle structure only]"
-            )
-        save_record(profile, operation, record)
+        record = record_response(
+            profile, operation, family, method, response, vin, spin=spin, secrets=known
+        )
         record_response_schema(
             profile,
             operation,
@@ -665,28 +635,6 @@ class V3Engine:
             secrets=known + (str(spin or ""),),
             catalog_operations=self.registry.operations,
         )
-        profile.engineering_responses.pop(operation, None)
-        if detail is not None:
-            profile.engineering_responses[operation] = {
-                "operation": operation,
-                "family": family,
-                "method": method,
-                "http_status": record["http_status"],
-                "at": record["at"],
-                "request": request,
-                **detail,
-            }
-            current = profile.engineering_responses[operation]
-            if not any(
-                item["operation"] == operation and item["at"] == current["at"]
-                for item in profile.engineering_history
-            ):
-                profile.engineering_history.append(current)
-                del profile.engineering_history[:-MAX_ENGINEERING_HISTORY]
-            while len(profile.engineering_responses) > MAX_ENGINEERING_ROUTES:
-                profile.engineering_responses.pop(
-                    next(iter(profile.engineering_responses))
-                )
 
     async def save_identity_draft(
         self, vin: str, operation: str, query: str, variables: dict
@@ -759,8 +707,7 @@ class V3Engine:
             **detail,
         }
         profile = self.profiles[car.vin.lower()]
-        profile.engineering_history.append(execution)
-        del profile.engineering_history[:-MAX_ENGINEERING_HISTORY]
+        save_engineering_execution(profile, execution)
         return execution
 
     async def test_identity_operation(
@@ -1176,18 +1123,7 @@ class V3Engine:
     ) -> list[dict[str, Any]]:
         car = self.require_vehicle(vin)
         profile = self.profiles[car.vin.lower()]
-        history = list(profile.engineering_history)
-        recorded = {(item["operation"], item["at"]) for item in history}
-        history.extend(
-            item
-            for item in profile.engineering_responses.values()
-            if (item["operation"], item["at"]) not in recorded
-        )
-        return sorted(
-            (item for item in history if family == "all" or item["family"] == family),
-            key=lambda item: item["at"],
-            reverse=True,
-        )
+        return engineering_history(profile, family)
 
     def api_results_for(self, vin: str, family: str = "all") -> list[dict[str, Any]]:
         car = self.require_vehicle(vin)

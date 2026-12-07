@@ -64,17 +64,18 @@ def configure_readback(record, params):
         value = values.get("value")
         if value in ("manual", "timer"):
             match = ("preferredChargeMode", [value])
-    if (record.capability, record.action) == ("climate", "set_settings"):
-        if len(values) == 1:
-            field, value = next(iter(values.items()))
-            # Keep the existing readback scope; the external-power preference
-            # has no reviewed single-setting readback contract.
-            if (
-                field in CLIMATE_SETTING_FIELDS
-                and field != "climatisationWithoutExternalPower"
-                and type(value) is bool
-            ):
-                match = (CLIMATE_SETTING_FIELDS[field], [value])
+    if (record.capability, record.action) == ("climate", "set_settings") and len(
+        values
+    ) == 1:
+        field, value = next(iter(values.items()))
+        # Keep the existing readback scope; the external-power preference
+        # has no reviewed single-setting readback contract.
+        if (
+            field in CLIMATE_SETTING_FIELDS
+            and field != "climatisationWithoutExternalPower"
+            and type(value) is bool
+        ):
+            match = (CLIMATE_SETTING_FIELDS[field], [value])
     if (
         record.capability == "climate"
         and record.action in ("start_with_settings", "set_settings")

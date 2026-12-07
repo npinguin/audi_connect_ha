@@ -125,10 +125,7 @@ def climate_variant(operation, params):
     mode = CLIMATE_VARIANT_ROUTES.get(operation)
     if mode is None:
         return None
-    schema = (
-        CLIMATE_INPUTS if mode == "climate_start_settings" else CLIMATE_SETTINGS_INPUTS
-    )
-    validate_inputs(params, schema)
+    validate_inputs(params, MODE_PARAMETER_SCHEMAS[mode])
     # Temperature-only remains the existing independently reviewed route.
     # The same unit-normalized setpoint contract applies throughout its range.
     tokens = []
