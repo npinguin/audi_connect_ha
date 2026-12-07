@@ -880,13 +880,16 @@ test("uncertain vehicle command identifies blocker and leaves read-only workbenc
   p.capabilityStatus = {
     counts: {},
     rows: [],
-    normal_command: {
-      operation: "cariad.climate.window_heating_start",
-      capability: "climate",
-      command_id: "cmd1",
-      state: "uncertain",
-      started_at: 1794500000,
-    },
+    unresolved_commands: [
+      {
+        operation: "cariad.climate.window_heating_start",
+        capability: "climate",
+        command_id: "cmd1",
+        state: "uncertain",
+        started_at: 1794500000,
+        review_required: false,
+      },
+    ],
   };
   p.render();
   assert.match(p.shadowRoot.innerHTML, /last command outcome uncertain/i);
