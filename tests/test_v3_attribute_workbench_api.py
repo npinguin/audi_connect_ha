@@ -111,10 +111,24 @@ async def test_read_mapping_lifecycle_and_permissions(tmp_path, monkeypatch):
         initial = await read_routes()
         control = {"capability": "climate", "action": "start"}
         assert (await request("control_routes", **control))["success"]
-        denied = await request(
-            "control_test", **control, operation="cariad.climate.start.stored"
+        for approval, expected_error in (
+            ({}, "invalid_format"),
+            ({"approval": "spin"}, "v3_control_test_failed"),
+        ):
+            denied = await request(
+                "control_test",
+                **control,
+                operation="cariad.climate.start.stored",
+                **approval,
+            )
+            assert not denied["success"] and denied["error"]["code"] == expected_error
+        obsolete = await request(
+            "test", **control, operation="cariad.climate.start.stored"
         )
-        assert not denied["success"] and denied["error"]["code"] == "invalid_format"
+        assert (
+            not obsolete["success"] and obsolete["error"]["code"] == "unknown_command"
+        )
+        assert len(transport.calls) == before
         disabled = await request("control_disable", **control)
         assert disabled["success"] and disabled["result"]["disabled"]
         enabled = await request("control_disable", **control, disabled=False)
