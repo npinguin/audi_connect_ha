@@ -5,6 +5,7 @@ import pytest
 from custom_components.audiconnect.v3.attribute_routes import (
     read_variants,
     get_read_variant,
+    read_activation_block_reason,
     validate_custom_read_route,
 )
 
@@ -61,3 +62,25 @@ def test_safe_new_mapping_can_be_added_without_updating_python_implementation():
     choices = read_variants("stateOfCharge", {data["id"]: validated})
     assert len(choices) == 4
     assert choices[-1]["response_paths"] == [data["response_path"]]
+
+@pytest.mark.parametrize(
+    ("family", "auth", "legacy_cariad", "outcome", "last_known", "allowed"),
+    [
+        ("cariad", "auth0", False, "verified", False, True),
+        ("cariad", "auth0", False, "readable_but_stale", False, False),
+        ("cariad", "auth0", False, "readable_but_stale", True, True),
+        ("cariad", "auth0", False, "not_tested", True, False),
+        ("cariad", "auth0", False, None, False, False),
+        ("mbb", "legacy", False, "readable_but_stale", False, True),
+        ("mbb", "legacy", False, "invalid_value", False, False),
+        ("mbb", "auth0", False, "verified", False, False),
+        ("cariad", "legacy", False, "verified", False, False),
+        ("cariad", "legacy", True, "verified", False, True),
+    ],
+)
+def test_read_activation_uses_one_vehicle_and_evidence_policy(
+    family, auth, legacy_cariad, outcome, last_known, allowed
+):
+    route = {"family": family, "allow_last_known": last_known}
+    reason = read_activation_block_reason(route, outcome, auth, legacy_cariad)
+    assert (reason is None) is allowed
