@@ -182,6 +182,7 @@ test("Workbench keeps engineering views and V2 backlog separate from verified at
           method: "GET",
           kind: "shared_batch",
           result: "verified",
+          activation_allowed: true,
           path: "/vehicle/v1/vehicles/{VIN}/selectivestatus?jobs={JOBS}",
         },
       ],
@@ -201,7 +202,22 @@ test("Workbench keeps engineering views and V2 backlog separate from verified at
   });
   assert.equal(panel.step, 3);
   assert.equal(panel.attribute, "stateOfCharge");
-  assert.match(panel.shadowRoot.innerHTML, /Activate for polling/);
+  assert.match(
+    panel.shadowRoot.innerHTML,
+    /data-action="read-activate"\s*>Activate for polling/,
+  );
+  panel.readRoutes[0].activation_allowed = false;
+  panel.render();
+  assert.match(
+    panel.shadowRoot.innerHTML,
+    /data-action="read-activate" disabled>Activate for polling/,
+  );
+  delete panel.readRoutes[0].activation_allowed;
+  panel.render();
+  assert.match(
+    panel.shadowRoot.innerHTML,
+    /data-action="read-activate" disabled>Activate for polling/,
+  );
   assert.match(
     panel.shadowRoot.innerHTML,
     /Advanced · define another API path/,
