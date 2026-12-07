@@ -208,6 +208,13 @@ function browserJourney() {
     assert(menu.getBoundingClientRect().width >= 44, "Menu touch target");
     assert(overflow(), "Header fits viewport");
     assert(root.querySelector(".hero"), "Vehicle hero");
+    const overview = root.querySelector(".overview-layout");
+    assert(overview, "Overview layout");
+    assert(
+      getComputedStyle(overview).gridTemplateColumns.split(" ").length ===
+        (panel.clientWidth >= 900 ? 2 : 1),
+      "Overview follows panel width, not viewport width",
+    );
     assert(
       root.querySelectorAll(".energy-grid .energy").length === 2,
       "Battery and fuel",
@@ -560,6 +567,13 @@ function workbenchJourney() {
       return main.scrollWidth <= main.clientWidth + 1;
     };
     assert(overflow(), "Workbench overview overflow");
+    const metrics = root.querySelector(".metrics");
+    assert(metrics, "Workbench metrics");
+    assert(
+      getComputedStyle(metrics).gridTemplateColumns.split(" ").length ===
+        (panel.clientWidth <= 780 ? 2 : 4),
+      "Workbench metrics follow panel width, not viewport width",
+    );
     assert(
       root.textContent.includes("0 fresh · 1 last known"),
       "Freshness is independent",
@@ -655,10 +669,23 @@ function fixture(width, theme, workspace) {
 }
 
 for (const workspace of ["consumer", "workbench"])
-  for (const width of [390, 768, 1280])
+  for (const [width, viewport] of [
+    [390, 390],
+    [768, 768],
+    [1280, 1280],
+    [390, 1280],
+    [768, 1280],
+  ])
     for (const theme of ["dark", "light"]) {
       test(
-        workspace + " panel in Chromium at " + width + "px (" + theme + ")",
+        workspace +
+          " panel in Chromium at " +
+          width +
+          "px in " +
+          viewport +
+          "px viewport (" +
+          theme +
+          ")",
         () => {
           const directory = fs.mkdtempSync(
             path.join(os.tmpdir(), "audi-browser-"),
@@ -674,7 +701,7 @@ for (const workspace of ["consumer", "workbench"])
                 "--disable-dev-shm-usage",
                 "--disable-background-networking",
                 "--no-first-run",
-                "--window-size=" + width + ",900",
+                "--window-size=" + viewport + ",900",
                 "--virtual-time-budget=3000",
                 "--dump-dom",
                 pathToFileURL(file).href,
