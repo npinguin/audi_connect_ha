@@ -667,6 +667,8 @@ class V3AccessSummary(V3BaseEntity, SensorEntity):
 
 
 class V3StatusSensor(V3BaseEntity, SensorEntity):
+    _unrecorded_attributes = frozenset({"feature_coverage"})
+
     def __init__(self, coordinator: V3CleanCoordinator, vehicle: V3Vehicle, kind: str):
         super().__init__(coordinator, vehicle)
         self.kind = kind
@@ -771,9 +773,12 @@ class V3StatusSensor(V3BaseEntity, SensorEntity):
             profile = getattr(engine, "profiles", {}).get(self.vehicle.vin.lower())
             progress = self._discovery_progress()
             if profile is not None and hasattr(engine, "registry"):
-                progress["feature_coverage"] = feature_coverage(
-                    self.vehicle, profile, engine.registry
-                )
+                return {
+                    **progress,
+                    "feature_coverage": feature_coverage(
+                        self.vehicle, profile, engine.registry
+                    ),
+                }
             return progress
         if self.kind in ("age", "freshness"):
             from .freshness import capture_coverage, vehicle_capture_summary

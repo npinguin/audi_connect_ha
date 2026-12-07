@@ -37,7 +37,7 @@ function browserJourney() {
     ["sensor.vehicle_data_freshness", "sensor.freshness", "Freshness"],
     ["sensor.discovery_coverage", "sensor.coverage", "Discovery coverage"],
     ["sensor.custom_attribute", "sensor.local_voltage", "Local voltage"],
-    ["sensor.range_electric", "sensor.unlisted", "Unlisted measurement"],
+    ["binary_sensor.custom_attribute", "binary_sensor.local_flag", "Local flag"],
   ].map(([key, entity_id, name, control = false]) => ({
     key,
     entity_id,
@@ -155,16 +155,24 @@ function browserJourney() {
             batteryHealth: { capability: "charging", status: "not_tested" },
           },
           read_operations: {
-            "ownersmanual.session.entry": { result: "not_tested", http_status: null },
+            "ownersmanual.session.entry": {
+              result: "not_tested",
+              http_status: null,
+            },
           },
         },
         controls: [
-          { capability: "charging", action: "stop", dispatch_ready: false,
-            dispatch_reason: "No eligible route", physical: "not_tested" },
+          {
+            capability: "charging",
+            action: "stop",
+            dispatch_ready: false,
+            dispatch_reason: "No eligible route",
+            physical: "not_tested",
+          },
         ],
       }),
       "sensor.local_voltage": read("12.6", { unit_of_measurement: "V" }),
-      "sensor.unlisted": read("unknown"),
+      "binary_sensor.local_flag": read("unknown"),
     },
     callWS: async (msg) => {
       calls.push(msg);
@@ -295,6 +303,8 @@ function browserJourney() {
     const coverage = root.querySelector(".feature-coverage");
     coverage.querySelector("summary").click();
     assert(coverage.open, "Native feature coverage is accessible");
+    for (const detail of coverage.querySelectorAll("details"))
+      detail.querySelector("summary").click();
     assert(
       coverage.textContent.includes("batteryHealth") &&
         coverage.textContent.includes("ownersmanual.session.entry") &&
@@ -305,8 +315,27 @@ function browserJourney() {
     other.querySelector("summary").click();
     assert(other.open, "Unlisted native entities remain discoverable");
     other.querySelector("[data-entity='sensor.local_voltage']").click();
-    assert(moreInfo === "sensor.local_voltage", "Local entity uses native more-info");
-    assert(other.textContent.includes("Unlisted measurement"), "Unlisted entity visible");
+    assert(
+      moreInfo === "sensor.local_voltage",
+      "Local entity uses native more-info",
+    );
+    assert(
+      other.textContent.includes("Local flag"),
+      "Unlisted binary entity visible",
+    );
+    panel.hass = {
+      ...hass,
+      states: {
+        ...hass.states,
+        "sensor.local_voltage": read("12.7", { unit_of_measurement: "V" }),
+      },
+    };
+    assert(
+      root.querySelector(".feature-coverage").open &&
+        root.querySelector(".other-vehicle-entities").open &&
+        root.querySelector('[data-disclosure="feature-reads"]').open,
+      "Expanded feature details survive native state changes",
+    );
     assert(overflow(), "Expanded feature coverage fits panel");
     assert(calls.length === start, "Inspection must not dispatch");
     tab("Charging");
@@ -543,6 +572,13 @@ function browserJourney() {
     assert(
       !root.querySelector("button[data-service='unlock']"),
       "Read-only resident cannot dispatch lock",
+    );
+    tab("Vehicle & Documents");
+    assert(
+      !root.querySelector(".feature-coverage") &&
+        !root.querySelector(".other-vehicle-entities") &&
+        !root.textContent.includes("Local voltage"),
+      "Denied diagnostic and local entities are not displayed",
     );
     root.querySelector("button[data-tab='Settings']").click();
     assert(

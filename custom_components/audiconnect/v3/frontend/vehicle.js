@@ -284,6 +284,8 @@ nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--p
 .energy{display:flex;flex-direction:column;gap:9px}.energy strong{font-size:1.8rem}.energy ha-icon{--mdc-icon-size:18px}
 .status-row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--divider-color);border-radius:0;text-align:left;padding:11px 0;background:transparent}
 .status-row:last-child{border:0}.status-value{margin-left:auto;text-align:right;overflow-wrap:anywhere;min-width:0}.status-value small{display:block}
+.feature-coverage .status-row>span,.feature-coverage .status-row>small{min-width:0;overflow-wrap:anywhere}.feature-coverage .status-row>small{margin-left:auto;text-align:right}
+.feature-coverage summary,.other-vehicle-entities summary{cursor:pointer;padding:10px 0;font-weight:600;overflow-wrap:anywhere}
 .total-range{color:var(--secondary-text-color);font-size:.9rem}
 .entity-value{border:0;background:transparent;padding:0;min-height:24px;text-align:inherit;max-width:100%;overflow-wrap:anywhere}.entity-value:hover{text-decoration:underline}
 .shortcuts{display:flex;flex-wrap:wrap;gap:8px}.shortcuts button{flex:1 1 70px;min-width:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:14px 8px;border:1px solid var(--divider-color);background:var(--card-background-color);overflow-wrap:anywhere}
@@ -1150,7 +1152,9 @@ class AudiVehiclePanel extends HTMLElement {
     }
     const groupHTML = [...groups].map(
       ([name, lines]) =>
-        '<details class="status-card"><summary>' +
+        '<details class="status-card" data-disclosure="features-' +
+        esc(name) +
+        '"><summary>' +
         esc(this.tr(title(name))) +
         " (" +
         lines.length +
@@ -1161,7 +1165,9 @@ class AudiVehiclePanel extends HTMLElement {
     const controls = (attrs.controls || []).map((control) =>
       line(
         control.label || control.capability + "." + control.action,
-        (control.dispatch_ready ? "dispatch ready" : control.dispatch_reason || control.status) +
+        (control.dispatch_ready
+          ? "dispatch ready"
+          : control.dispatch_reason || control.status) +
           " · " +
           (control.physical || "not_tested"),
       ),
@@ -1171,22 +1177,28 @@ class AudiVehiclePanel extends HTMLElement {
         line(
           name,
           evidence.result +
-            (evidence.http_status == null ? "" : " · HTTP " + evidence.http_status),
+            (evidence.http_status == null
+              ? ""
+              : " · HTTP " + evidence.http_status),
         ),
     );
     return (
-      '<details class="status-card feature-coverage"><summary>' +
+      '<details class="status-card feature-coverage" data-disclosure="feature-coverage"><summary>' +
       esc(this.tr("Feature coverage")) +
       "</summary><p>" +
-      esc(this.tr("Catalog evidence is not vehicle support or permission to operate.")) +
+      esc(
+        this.tr(
+          "Catalog evidence is not vehicle support or permission to operate.",
+        ),
+      ) +
       "</p>" +
       this.domainRow(row) +
       groupHTML.join("") +
-      '<details><summary>' +
+      '<details data-disclosure="feature-controls"><summary>' +
       esc(this.tr("Control evidence")) +
       "</summary>" +
       controls.join("") +
-      '</details><details><summary>' +
+      '</details><details data-disclosure="feature-reads"><summary>' +
       esc(this.tr("Read operation evidence")) +
       "</summary>" +
       reads.join("") +
@@ -1201,10 +1213,12 @@ class AudiVehiclePanel extends HTMLElement {
         row.key !== "sensor.discovery_coverage" &&
         !OVERVIEW.includes(row.key) &&
         !QUICK.includes(row.key) &&
-        !Object.values(GROUPS).some((group) => group.test(row.key)),
+        !Object.entries(GROUPS).some(
+          ([tab, group]) => this.hasTab(tab) && group.test(row.key),
+        ),
     );
     return other.length
-      ? '<details class="status-card other-vehicle-entities"><summary>' +
+      ? '<details class="status-card other-vehicle-entities" data-disclosure="other-vehicle-entities"><summary>' +
           esc(this.tr("Other vehicle entities")) +
           " (" +
           other.length +

@@ -496,8 +496,11 @@ async def test_native_discovery_exposes_complete_reviewed_feature_inventory():
     from custom_components.audiconnect.v3.historical_catalog import CANONICAL_ATTRIBUTES
     from custom_components.audiconnect.v3.runtime import catalog_path
 
-    engine, transport, _ = engine_for(status(), catalog=catalog_path())
+    engine, transport, _ = engine_for(
+        status(), *[status(http=404) for _ in range(12)], catalog=catalog_path()
+    )
     await engine.poll()
+    before = transport.request_count
     car = engine.require_vehicle(VIN)
     entity = V3StatusSensor(SimpleNamespace(engine=engine), car, "discovery")
     attrs = entity.extra_state_attributes
@@ -520,7 +523,7 @@ async def test_native_discovery_exposes_complete_reviewed_feature_inventory():
         for action in definition.get("control", {})
     }
     assert VIN not in json.dumps(coverage)
-    assert transport.request_count == 1
+    assert transport.request_count == before
 
 
 @pytest.mark.asyncio
