@@ -210,56 +210,43 @@ class CommandEngine:
         applicable = profile.registry.resolve(capability, action, vehicle.context)[
             "available_operations"
         ]
-        routes = [
-            {
-                "id": op,
-                "family": profile.registry.operations[op]["family"],
-                "method": profile.registry.operations[op]["method"],
-                "path": profile.registry.operations[op]["path"],
-                "approval_group": approval_group(
-                    capability, action, profile.registry.operations[op]
-                ),
-                "parameters_required": bool(
-                    native_climate_parameter_schema(
-                        profile.registry.operations[op],
-                        profile.custom.get(op, {}),
-                        vehicle,
-                    )
-                )
-                or profile.registry.operations[op].get("request_mode")
-                == "climate_settings_update",
-                "parameter_schema": native_climate_parameter_schema(
-                    profile.registry.operations[op],
-                    profile.custom.get(op, {}),
-                    vehicle,
-                ),
-                "verified_climate_variants": sorted(
-                    variant
-                    for variant, revision in getattr(
-                        profile, "verified_climate_variants", {}
-                    )
-                    .get(op, {})
-                    .items()
-                    if revision == operation_revision(profile.registry.operations[op])
-                ),
-                "status": profile.control_results.get(op, "not_tested"),
-                "active": profile.active.get(f"{capability}.{action}") == op,
-                "runtime_ready": runtime_ready(profile.custom.get(op, {})),
-                "parameter_bindings": profile.custom.get(op, {}).get(
-                    "parameter_bindings", {}
-                ),
-                "request_mode": profile.registry.operations[op].get("request_mode"),
-                # Definition only; no resolved credentials.
-                "request_body": profile.registry.operations[op].get("request_body"),
-                "request_variables": profile.registry.operations[op].get(
-                    "request_variables", {}
-                ),
-                "handler": profile.registry.operations[op].get("handler"),
-                "scope": profile.registry.operations[op].get("scope", {}),
-            }
-            for op in applicable
-            if profile.registry.operations[op]["method"] in ("POST", "PUT")
-        ]
+        routes = []
+        verified = getattr(profile, "verified_climate_variants", {})
+        active = profile.active.get(f"{capability}.{action}")
+        for op in applicable:
+            operation = profile.registry.operations[op]
+            if operation["method"] not in ("POST", "PUT"):
+                continue
+            custom = profile.custom.get(op, {})
+            schema = native_climate_parameter_schema(operation, custom, vehicle)
+            revision = operation_revision(operation)
+            routes.append(
+                {
+                    "id": op,
+                    "family": operation["family"],
+                    "method": operation["method"],
+                    "path": operation["path"],
+                    "approval_group": approval_group(capability, action, operation),
+                    "parameters_required": bool(schema)
+                    or operation.get("request_mode") == "climate_settings_update",
+                    "parameter_schema": schema,
+                    "verified_climate_variants": sorted(
+                        variant
+                        for variant, recorded_revision in verified.get(op, {}).items()
+                        if recorded_revision == revision
+                    ),
+                    "status": profile.control_results.get(op, "not_tested"),
+                    "active": active == op,
+                    "runtime_ready": runtime_ready(custom),
+                    "parameter_bindings": custom.get("parameter_bindings", {}),
+                    "request_mode": operation.get("request_mode"),
+                    # Definition only; no resolved credentials.
+                    "request_body": operation.get("request_body"),
+                    "request_variables": operation.get("request_variables", {}),
+                    "handler": operation.get("handler"),
+                    "scope": operation.get("scope", {}),
+                }
+            )
         in_progress = profile.discovery.active_attempt
         match = control_decision(vehicle, profile, self.auth, capability, action)
         return {
