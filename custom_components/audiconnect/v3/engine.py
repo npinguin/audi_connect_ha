@@ -44,6 +44,8 @@ from .custom_attributes import (
 )
 from .attribute_routes import (
     get_read_variant,
+    read_activation_block_reason,
+    read_family_matches,
     read_variants,
     validate_custom_read_route,
 )
@@ -1692,14 +1694,19 @@ class V3Engine:
             for r in read_variants(
                 attribute, profile.attribute_custom, attributes_for(profile)
             )
-            if r["family"] == ("mbb" if car.context.auth == "legacy" else "cariad")
-            or (r["family"] == "cariad" and car.legacy_cariad)
+            if read_family_matches(r["family"], car.context.auth, car.legacy_cariad)
         ]
         for variant in alternatives:
             evidence = profile.attribute_route_evidence.get(attribute, {}).get(
                 variant["id"], {}
             )
             variant["result"] = evidence.get("outcome", "not_tested")
+            variant["activation_allowed"] = (
+                read_activation_block_reason(
+                    variant, variant["result"], car.context.auth, car.legacy_cariad
+                )
+                is None
+            )
             variant["active"] = profile.attribute_routes.get(attribute) == variant["id"]
         return {
             "attribute": attribute,
@@ -1789,22 +1796,12 @@ class V3Engine:
         choice = get_read_variant(
             attribute, route, profile.attribute_custom, attributes_for(profile)
         )
-        if choice["family"] != (
-            "mbb" if car.context.auth == "legacy" else "cariad"
-        ) and not (choice["family"] == "cariad" and car.legacy_cariad):
-            raise ValueError("Route does not match the vehicle API family")
         result = profile.attribute_route_evidence.get(attribute, {}).get(route, {})
-        if result.get("outcome") != "verified" and not (
-            (choice["family"] == "mbb" or choice.get("allow_last_known"))
-            and result.get("outcome") == "readable_but_stale"
-        ):
-            if choice["family"] == "mbb":
-                raise ValueError(
-                    "Test an MBB GET response before enabling legacy polling"
-                )
-            raise ValueError(
-                "Test the route and verify fresh vehicle data before activation"
-            )
+        reason = read_activation_block_reason(
+            choice, result.get("outcome"), car.context.auth, car.legacy_cariad
+        )
+        if reason is not None:
+            raise ValueError(reason)
         if (
             attribute in profile.attribute_disabled
             or profile.attribute_routes.get(attribute) != route
