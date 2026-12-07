@@ -121,7 +121,12 @@ async def test_climate_discovery_validates_and_preserves_settings(
             approval="non_spin",
         )
 
-    for invalid in ({}, {"temp_c": True}, {"temp_c": 31}, {"temp_c": 22, "spin": "1234"}):
+    for invalid in (
+        {},
+        {"temp_c": True},
+        {"temp_c": 31},
+        {"temp_c": 22, "spin": "1234"},
+    ):
         with pytest.raises(ValueError):
             await execute(invalid)
     assert transport.request_count == 0

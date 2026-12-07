@@ -775,7 +775,9 @@ function workbenchJourney() {
     );
     root.querySelector("nav button[data-action='step-2']").click();
     root
-      .querySelector("button[data-action='select-control'][data-control='stop']")
+      .querySelector(
+        "button[data-action='select-control'][data-control='stop']",
+      )
       .click();
     await tick();
     const select = () =>
@@ -806,7 +808,9 @@ function workbenchJourney() {
     assert(!select()?.disabled, "Eligible route can activate");
     select().click();
     await tick();
-    const selection = calls.filter((msg) => msg.type === "audiconnect/v3/select");
+    const selection = calls.filter(
+      (msg) => msg.type === "audiconnect/v3/select",
+    );
     assert(
       selection.length === 1 &&
         selection[0].capability === "charging" &&
