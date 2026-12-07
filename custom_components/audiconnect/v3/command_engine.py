@@ -219,7 +219,8 @@ class CommandEngine:
                 continue
             custom = profile.custom.get(op, {})
             schema = native_climate_parameter_schema(operation, custom, vehicle)
-            revision = operation_revision(operation)
+            variants = verified.get(op, {})
+            revision = operation_revision(operation) if variants else None
             routes.append(
                 {
                     "id": op,
@@ -232,7 +233,7 @@ class CommandEngine:
                     "parameter_schema": schema,
                     "verified_climate_variants": sorted(
                         variant
-                        for variant, recorded_revision in verified.get(op, {}).items()
+                        for variant, recorded_revision in variants.items()
                         if recorded_revision == revision
                     ),
                     "status": profile.control_results.get(op, "not_tested"),
