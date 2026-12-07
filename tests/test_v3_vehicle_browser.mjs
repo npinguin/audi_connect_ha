@@ -604,7 +604,10 @@ function workbenchJourney() {
       },
     };
     await tick();
-    assert(calls.some((msg) => msg.type === "audiconnect/v3/status"), "Loaded status");
+    assert(
+      calls.some((msg) => msg.type === "audiconnect/v3/status"),
+      "Loaded status",
+    );
     calls.length = 0;
     const root = panel.shadowRoot;
     const overflow = () => {
@@ -666,20 +669,39 @@ function workbenchJourney() {
     }
     assert(calls.length === 0, "Navigation must not invoke OEM requests");
     root.querySelector("nav button[data-action='step-2']").click();
-    root.querySelector("button[data-action='select-attribute'][data-attribute='stateOfCharge']").click();
+    root
+      .querySelector(
+        "button[data-action='select-attribute'][data-attribute='stateOfCharge']",
+      )
+      .click();
     await tick();
-    const activate = () => root.querySelector("button[data-action='read-activate']");
+    const activate = () =>
+      root.querySelector("button[data-action='read-activate']");
     assert(activate()?.disabled, "Untested route cannot activate");
     activate().click();
-    assert(!calls.some((msg) => msg.type === "audiconnect/v3/attribute_activate"), "Disabled action sends nothing");
+    assert(
+      !calls.some((msg) => msg.type === "audiconnect/v3/attribute_activate"),
+      "Disabled action sends nothing",
+    );
     root.querySelector("button[data-action='read-test']").click();
     await tick();
     assert(!activate()?.disabled, "Backend verified route enables activation");
-    assert(calls.filter((msg) => msg.type === "audiconnect/v3/attribute_test").length === 1, "One explicit test");
+    assert(
+      calls.filter((msg) => msg.type === "audiconnect/v3/attribute_test")
+        .length === 1,
+      "One explicit test",
+    );
     activate().click();
     await tick();
-    const activation = calls.filter((msg) => msg.type === "audiconnect/v3/attribute_activate");
-    assert(activation.length === 1 && activation[0].operation === operation && activation[0].attribute === "stateOfCharge", "Activation targets selected attribute and route");
+    const activation = calls.filter(
+      (msg) => msg.type === "audiconnect/v3/attribute_activate",
+    );
+    assert(
+      activation.length === 1 &&
+        activation[0].operation === operation &&
+        activation[0].attribute === "stateOfCharge",
+      "Activation targets selected attribute and route",
+    );
     assert(overflow(), "Mapping editor fits panel");
     document.body.dataset.result = "PASS";
   }
