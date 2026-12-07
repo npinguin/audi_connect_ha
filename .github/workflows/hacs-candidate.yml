@@ -1,0 +1,194 @@
+name: HACS experimental candidate
+
+on:
+  push:
+    branches: [release/hacs]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hacs-candidate-publication
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'npinguin/audi_connect_ha'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Verify pinned source and release-only delta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, re, subprocess
+          from pathlib import Path
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+
+          pin = json.loads(Path("governance/HACS_CANDIDATE.json").read_text())
+          source = pin["source_commit"]
+          assert re.fullmatch(r"[0-9a-f]{40}", source)
+          assert type(pin["source_pr"]) is int and pin["source_pr"] > 0
+          assert git("merge-base", source, "HEAD") == source
+          # Upstream promotion is independent; publication checks the previous beta.
+          assert git("merge-base", source, "origin/dev") == source
+
+          pr = json.loads(subprocess.check_output(
+              ["gh", "api", f"repos/npinguin/audi_connect_ha/pulls/{pin['source_pr']}"],
+              text=True,
+          ))
+          assert pr["merged"] and pr["merge_commit_sha"] == source
+          assert pr["base"]["ref"] == "dev"
+          # Squash-merged PR heads may no longer be reachable from branch refs.
+          # Fetch the retained PR ref, then verify its exact reviewed SHA.
+          reviewed = pr["head"]["sha"]
+          assert re.fullmatch(r"[0-9a-f]{40}", reviewed)
+          if subprocess.run(
+              ["git", "cat-file", "-e", reviewed + "^{commit}"],
+              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+          ).returncode:
+              subprocess.check_call(
+                  ["git", "fetch", "--no-tags", "origin",
+                   f"refs/pull/{pin['source_pr']}/head"]
+              )
+              assert git("rev-parse", "FETCH_HEAD") == reviewed
+          assert not git("diff", "--name-only", reviewed, source)
+
+          manifest = "custom_components/audiconnect/manifest.json"
+          ledger = "governance/V2_UPSTREAM_DELTA.json"
+          allowed = {
+              manifest, ledger, "governance/HACS_CANDIDATE.json",
+              "docs/HACS_CANDIDATE.md", ".github/workflows/hacs-candidate.yml",
+          }
+          changed = set(git("diff", "--name-only", source, "HEAD").splitlines())
+          assert changed <= allowed, changed
+          actual = json.loads(Path(manifest).read_text())
+          original = json.loads(git("show", source + ":" + manifest))
+          version = actual.pop("version")
+          assert re.fullmatch(r"3\.0\.0b[1-9][0-9]*", version)
+          original.pop("version")
+          assert actual == original
+          expected = json.loads(git("show", source + ":" + ledger))
+          row = next(r for r in expected["files"] if r["path"] == manifest)
+          row["development_blob"] = git("hash-object", manifest)
+          assert json.loads(Path(ledger).read_text()) == expected
+          assert version in Path("docs/HACS_CANDIDATE.md").read_text().splitlines()[0]
+          assert json.loads(Path("hacs.json").read_text())["homeassistant"] == "2026.7.0"
+          PY
+      - name: Install latest stable HA and test dependencies
+        run: pip install -r requirements-test.txt
+      - name: Python regression tests
+        run: pytest -q
+      - name: Workbench and consumer regression
+        run: |
+          node --check custom_components/audiconnect/v3/frontend/panel.js
+          node --check custom_components/audiconnect/v3/frontend/vehicle.js
+          node --test tests/test_v3_workbench_ui.mjs tests/test_v3_vehicle_ui.mjs
+          node --test tests/test_v3_vehicle_browser.mjs
+      - name: Upstream pre-commit hooks
+        run: |
+          pip install pre-commit
+          pre-commit run --all-files --show-diff-on-failure
+      - name: Home Assistant hassfest
+        uses: home-assistant/actions/hassfest@master
+      - name: HACS integration validation
+        uses: hacs/action@main
+        with:
+          category: integration
+      - name: Package integration
+        run: |
+          version=$(python -c 'import json; print(json.load(open("custom_components/audiconnect/manifest.json"))["version"])')
+          archive="audi_connect_v3_$version.zip"
+          (cd custom_components && zip -qr "../$archive" audiconnect -x "*/__pycache__/*" "*.pyc")
+          unzip -tq "$archive"
+          sha256sum "$archive" > "SHA256SUMS_V3_$version.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hacs-candidate-validated
+          path: |
+            audi_connect_v3_*.zip
+            SHA256SUMS_V3_*.txt
+          if-no-files-found: error
+
+  publish:
+    if: >-
+      github.repository == 'npinguin/audi_connect_ha' &&
+      github.ref == 'refs/heads/release/hacs' &&
+      github.event.head_commit.message == 'release(test): publish HACS candidate'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: hacs-candidate-validated
+      - name: Publish immutable experimental prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python -c 'import json; print(json.load(open("custom_components/audiconnect/manifest.json"))["version"])')
+          archive="audi_connect_v3_$version.zip"
+          checksums="SHA256SUMS_V3_$version.txt"
+          sha256sum -c "$checksums"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$version" >/dev/null 2>&1 || gh release view "$version" >/dev/null 2>&1; then
+            echo "Refusing to replace existing tag or release." >&2
+            exit 1
+          fi
+          # Refresh the offered source immediately before publication.
+          git fetch --no-tags origin refs/heads/feature/v3-upstream-review:refs/remotes/origin/feature/v3-upstream-review
+          python - <<'PY'
+          import json, re, subprocess
+          from pathlib import Path
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+
+          def beta(tag):
+              match = re.fullmatch(r"3\.0\.0b([1-9][0-9]*)", tag)
+              return int(match.group(1)) if match else None
+
+          manifest = json.loads(Path("custom_components/audiconnect/manifest.json").read_text())
+          candidate = beta(manifest["version"])
+          pages = json.loads(subprocess.check_output(
+              ["gh", "api", "--paginate", "--slurp",
+               "repos/npinguin/audi_connect_ha/releases?per_page=100"],
+              text=True,
+          ))
+          published = [
+              (beta(row["tag_name"]), row["tag_name"])
+              for page in pages for row in page
+              if not row["draft"] and row["published_at"] and beta(row["tag_name"]) is not None
+          ]
+          assert candidate is not None and published, "No preceding published beta baseline"
+          previous_number, previous_tag = max(published)
+          assert candidate > previous_number, "Candidate must advance the published beta sequence"
+          previous = json.loads(git("show", previous_tag + ":governance/HACS_CANDIDATE.json"))
+          previous_source = previous["source_commit"]
+          assert re.fullmatch(r"[0-9a-f]{40}", previous_source)
+          current = json.loads(Path("governance/HACS_CANDIDATE.json").read_text())["source_commit"]
+          assert git("merge-base", previous_source, current) == previous_source
+          assert git("merge-base", previous_source, "origin/feature/v3-upstream-review") == previous_source, (
+              "Upstream delivery is more than one published beta behind; "
+              "review and promote the preceding product source before publishing."
+          )
+          print("Upstream lag gate passed: preceding beta source offered:", previous_tag)
+          PY
+          gh release create "$version" "$archive" "$checksums" \
+            --target "$GITHUB_SHA" \
+            --title "Audi Connect $version — experimental beta" \
+            --notes-file docs/HACS_CANDIDATE.md \
+            --prerelease --latest=false
