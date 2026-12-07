@@ -262,6 +262,7 @@ async def test_consumer_websocket_dispatch_with_native_ha_registry_and_permissio
     from homeassistant.helpers import device_registry as dr, entity_registry as er
 
     hass, connect = ha_contract
+
     def account(title, unique_id):
         entry = ConfigEntry(
             domain="audiconnect",
