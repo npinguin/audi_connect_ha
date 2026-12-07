@@ -2510,7 +2510,7 @@ class AudiVehiclePanel extends HTMLElement {
     const scope = this.scopeVersion;
     if (this.mapCard && this.mapKey === key) {
       this.mapCard.hass = this._hass;
-      host.append(this.mapCard);
+      if (this.mapCard.parentNode !== host) host.append(this.mapCard);
       return;
     }
     if (this.mapLoading) return;
