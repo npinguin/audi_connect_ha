@@ -490,6 +490,40 @@ async def test_engineering_and_restricted_evidence_mask_echoed_configured_secret
 
 
 @pytest.mark.asyncio
+async def test_native_discovery_exposes_complete_reviewed_feature_inventory():
+    from types import SimpleNamespace
+    from custom_components.audiconnect.v3.entities import V3StatusSensor
+    from custom_components.audiconnect.v3.historical_catalog import CANONICAL_ATTRIBUTES
+    from custom_components.audiconnect.v3.runtime import catalog_path
+
+    engine, transport, _ = engine_for(status(), catalog=catalog_path())
+    await engine.poll()
+    car = engine.require_vehicle(VIN)
+    entity = V3StatusSensor(SimpleNamespace(engine=engine), car, "discovery")
+    attrs = entity.extra_state_attributes
+    coverage = attrs["feature_coverage"]
+    assert set(coverage["attributes"]) == set(CANONICAL_ATTRIBUTES)
+    assert coverage["attributes"]["climatisationState"]["status"] == "verified"
+    assert coverage["attributes"]["stateOfCharge"]["status"] != "verified"
+    assert set(coverage["read_operations"]) >= {
+        ident
+        for ident, operation in engine.registry.operations.items()
+        if operation["method"] == "GET"
+    }
+    assert coverage["read_operations"]["ownersmanual.session.entry"] == {
+        "http_status": None,
+        "result": "not_tested",
+    }
+    assert {(row["capability"], row["action"]) for row in attrs["controls"]} == {
+        (capability, action)
+        for capability, definition in engine.registry.capabilities.items()
+        for action in definition.get("control", {})
+    }
+    assert VIN not in json.dumps(coverage)
+    assert transport.request_count == 1
+
+
+@pytest.mark.asyncio
 async def test_diagnostics_cover_all_product_capabilities_without_private_route_names():
     engine, _, _ = engine_for(status())
     await engine.poll()

@@ -1128,6 +1128,91 @@ class AudiVehiclePanel extends HTMLElement {
       "</section>"
     );
   }
+  featureCoverageHTML() {
+    // Use only the permission-scoped native diagnostic sensor. No extra
+    // request, raw values, independent eligibility or secondary inventory.
+    const row = this.row("sensor.discovery_coverage");
+    if (!row) return "";
+    const attrs = this.state(row)?.attributes || {};
+    const coverage = attrs.feature_coverage;
+    if (!coverage) return this.domainRows("Feature coverage", [row]);
+    const line = (name, status) =>
+      '<div class="status-row"><span>' +
+      esc(name) +
+      "</span><small>" +
+      esc(this.tr(title(status || "unknown"))) +
+      "</small></div>";
+    const groups = new Map();
+    for (const [name, evidence] of Object.entries(coverage.attributes || {})) {
+      const group = evidence.capability || "other";
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(line(name, evidence.status));
+    }
+    const groupHTML = [...groups].map(
+      ([name, lines]) =>
+        '<details class="status-card"><summary>' +
+        esc(this.tr(title(name))) +
+        " (" +
+        lines.length +
+        ")</summary>" +
+        lines.join("") +
+        "</details>",
+    );
+    const controls = (attrs.controls || []).map((control) =>
+      line(
+        control.label || control.capability + "." + control.action,
+        (control.dispatch_ready ? "dispatch ready" : control.dispatch_reason || control.status) +
+          " · " +
+          (control.physical || "not_tested"),
+      ),
+    );
+    const reads = Object.entries(coverage.read_operations || {}).map(
+      ([name, evidence]) =>
+        line(
+          name,
+          evidence.result +
+            (evidence.http_status == null ? "" : " · HTTP " + evidence.http_status),
+        ),
+    );
+    return (
+      '<details class="status-card feature-coverage"><summary>' +
+      esc(this.tr("Feature coverage")) +
+      "</summary><p>" +
+      esc(this.tr("Catalog evidence is not vehicle support or permission to operate.")) +
+      "</p>" +
+      this.domainRow(row) +
+      groupHTML.join("") +
+      '<details><summary>' +
+      esc(this.tr("Control evidence")) +
+      "</summary>" +
+      controls.join("") +
+      '</details><details><summary>' +
+      esc(this.tr("Read operation evidence")) +
+      "</summary>" +
+      reads.join("") +
+      "</details></details>"
+    );
+  }
+  otherVehicleEntities(all) {
+    // Any authorized native entity omitted by the existing function groups
+    // remains reachable. Keep normal journeys and control paths unchanged.
+    const other = all.filter(
+      (row) =>
+        row.key !== "sensor.discovery_coverage" &&
+        !OVERVIEW.includes(row.key) &&
+        !QUICK.includes(row.key) &&
+        !Object.values(GROUPS).some((group) => group.test(row.key)),
+    );
+    return other.length
+      ? '<details class="status-card other-vehicle-entities"><summary>' +
+          esc(this.tr("Other vehicle entities")) +
+          " (" +
+          other.length +
+          ")</summary>" +
+          other.map((row) => this.domainRow(row, true)).join("") +
+          "</details>"
+      : "";
+  }
   journeyGroups(rows, used) {
     return (JOURNEY_GROUPS[this.tab] || [])
       .map(([label, selection]) => {
@@ -3070,7 +3155,11 @@ class AudiVehiclePanel extends HTMLElement {
             : "") +
           "</section>";
       }
-      if (this.tab === "Vehicle & Documents") body += this.officialDocuments();
+      if (this.tab === "Vehicle & Documents")
+        body +=
+          this.officialDocuments() +
+          this.featureCoverageHTML() +
+          this.otherVehicleEntities(all);
       if (this.tab === "Settings") {
         const shortcuts = [
           ["Charging", "Charging"],

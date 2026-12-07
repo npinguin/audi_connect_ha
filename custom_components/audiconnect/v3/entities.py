@@ -766,7 +766,15 @@ class V3StatusSensor(V3BaseEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         engine = self.coordinator.engine
         if self.kind == "discovery":
-            return self._discovery_progress()
+            from .capability_status import feature_coverage
+
+            profile = getattr(engine, "profiles", {}).get(self.vehicle.vin.lower())
+            progress = self._discovery_progress()
+            if profile is not None and hasattr(engine, "registry"):
+                progress["feature_coverage"] = feature_coverage(
+                    self.vehicle, profile, engine.registry
+                )
+            return progress
         if self.kind in ("age", "freshness"):
             from .freshness import capture_coverage, vehicle_capture_summary
             from .structured_details import details_for

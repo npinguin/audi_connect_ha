@@ -35,6 +35,9 @@ function browserJourney() {
     ["sensor.service_overview", "sensor.service", "Service"],
     ["sensor.local_dealer", "sensor.dealer", "Dealer"],
     ["sensor.vehicle_data_freshness", "sensor.freshness", "Freshness"],
+    ["sensor.discovery_coverage", "sensor.coverage", "Discovery coverage"],
+    ["sensor.custom_attribute", "sensor.local_voltage", "Local voltage"],
+    ["sensor.range_electric", "sensor.unlisted", "Unlisted measurement"],
   ].map(([key, entity_id, name, control = false]) => ({
     key,
     entity_id,
@@ -145,6 +148,23 @@ function browserJourney() {
         dealer_city: "Test city",
       }),
       "sensor.freshness": read("fresh"),
+      "sensor.coverage": read("60", {
+        feature_coverage: {
+          attributes: {
+            stateOfCharge: { capability: "charging", status: "verified" },
+            batteryHealth: { capability: "charging", status: "not_tested" },
+          },
+          read_operations: {
+            "ownersmanual.session.entry": { result: "not_tested", http_status: null },
+          },
+        },
+        controls: [
+          { capability: "charging", action: "stop", dispatch_ready: false,
+            dispatch_reason: "No eligible route", physical: "not_tested" },
+        ],
+      }),
+      "sensor.local_voltage": read("12.6", { unit_of_measurement: "V" }),
+      "sensor.unlisted": read("unknown"),
     },
     callWS: async (msg) => {
       calls.push(msg);
@@ -272,6 +292,22 @@ function browserJourney() {
       rescue?.target === "_blank" && rescue.rel.includes("noreferrer"),
       "Official rescue PDF is an explicit external link",
     );
+    const coverage = root.querySelector(".feature-coverage");
+    coverage.querySelector("summary").click();
+    assert(coverage.open, "Native feature coverage is accessible");
+    assert(
+      coverage.textContent.includes("batteryHealth") &&
+        coverage.textContent.includes("ownersmanual.session.entry") &&
+        coverage.textContent.includes("No eligible route"),
+      "Missing reads and blocked controls remain discoverable",
+    );
+    const other = root.querySelector(".other-vehicle-entities");
+    other.querySelector("summary").click();
+    assert(other.open, "Unlisted native entities remain discoverable");
+    other.querySelector("[data-entity='sensor.local_voltage']").click();
+    assert(moreInfo === "sensor.local_voltage", "Local entity uses native more-info");
+    assert(other.textContent.includes("Unlisted measurement"), "Unlisted entity visible");
+    assert(overflow(), "Expanded feature coverage fits panel");
     assert(calls.length === start, "Inspection must not dispatch");
     tab("Charging");
     assert(root.querySelector(".charge-panel"), "Specialized charging");

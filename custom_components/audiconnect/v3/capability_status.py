@@ -181,6 +181,37 @@ def attribute_status(vehicle, profile, definition, now):
     return status, issue, contract
 
 
+def feature_coverage(vehicle, profile, registry):
+    """Value-free catalog evidence for the existing native discovery sensor.
+
+    A catalog entry is not a measurement, registered entity or authorization.
+    Only reviewed identifiers and evidence categories are exposed here.
+    """
+    now = datetime.now(UTC)
+    attributes = {
+        ident: {
+            "capability": definition["capability"],
+            "status": attribute_status(vehicle, profile, definition, now)[0],
+        }
+        for ident, definition in CANONICAL_ATTRIBUTES.items()
+    }
+    # Keep every reviewed read discoverable, including one-off identity and
+    # Owner's Manual reads that are not in the periodic job assessment.
+    reads = {
+        ident
+        for ident, operation in registry.operations.items()
+        if operation["method"] == "GET"
+    } | set(IDENTITY_OPERATIONS)
+    operations = {}
+    for ident in sorted(reads):
+        record = profile.api_observations.get(ident, {})
+        operations[ident] = {
+            "http_status": record.get("http_status"),
+            "result": record.get("result", "not_tested"),
+        }
+    return {"attributes": attributes, "read_operations": operations}
+
+
 def build_status_report(
     vehicle: V3Vehicle,
     profile: DevelopmentProfile,

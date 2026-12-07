@@ -106,6 +106,44 @@ def test_user_panel_independent_of_workbench_and_permission_scoped(native):
     assert panel.vehicle_list(native.hass, user(set())) == []
 
 
+def test_validated_local_entities_are_visible_only_with_native_permission(native):
+    from custom_components.audiconnect.v3.custom_attributes import validate_definition
+
+    local = NS(**vars(native.model))
+    local.unique_id = native.vin + "_sensor_v3_custom_voltage"
+    local.entity_id = "sensor.local_voltage"
+    local.original_name = "Local voltage"
+    native.entities.append(local)
+    engine = native.entry.runtime_data.v3
+    engine.profiles = {
+        native.vin: NS(
+            attribute_definitions={
+                "user.attribute.voltage": validate_definition(
+                    {
+                        "id": "user.attribute.voltage",
+                        "capability": "vehicle_status",
+                        "name": "Local voltage",
+                        "type": "number",
+                        "device_class": "voltage",
+                        "unit": "V",
+                    }
+                )
+            }
+        )
+    }
+    assert panel.vehicle_list(native.hass, user(set())) == []
+    allowed = user({local.entity_id}, {local.entity_id})
+    rows = panel.vehicle_list(native.hass, allowed)[0]["entities"]
+    assert rows[0]["key"] == "sensor.custom_attribute"
+    assert rows[0]["name"] == "Local voltage"
+    assert not rows[0]["control"]
+    local.hidden_by = "user"
+    assert panel.vehicle_list(native.hass, allowed) == []
+    local.hidden_by = None
+    engine.profiles = {}
+    assert panel.vehicle_list(native.hass, allowed) == []
+
+
 def test_wrong_device_disabled_inventory_and_v2_fail_closed(native):
     allowed = user({"sensor.audi_model"})
     native.model.disabled_by = "user"
