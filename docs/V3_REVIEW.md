@@ -99,7 +99,7 @@ Enable the optional Engineering workspace under **Audi Connect application** as 
 
 ### Test a specific climate function
 
-For ordinary users: Configure → Vehicle setup & discovery → select a specific function (or Guided). Both native setup and the Workbench use the same typed inputs and physical consent. The optional Workbench offers deeper evidence:
+For ordinary users: Configure → Vehicle setup & discovery → select a specific function (or Guided). Both native setup and the Workbench use the same typed inputs and physical consent. A command accepts only the parameters declared by its reviewed operation or explicitly saved custom template. Unknown inputs are rejected before any vehicle request or pending test; a typed template never silently drops a supplied value. The optional Workbench offers deeper evidence:
 
 1. Safely park the vehicle, select it in the Workbench and open **End-user validation → Expert selective**. Filter by Climate.
 2. To test stored settings, start with climate off; select Start cabin climate and confirm whether it really starts.
