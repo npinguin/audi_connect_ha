@@ -1039,6 +1039,55 @@ async def test_queued_engineering_command_rechecks_vehicle_after_lock():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("parameterized", [False, True])
+async def test_custom_command_templates_reject_undeclared_inputs(parameterized):
+    from custom_components.audiconnect.v3.runtime import catalog_path
+
+    engine, transport, _ = engine_for(
+        V3Response(202, {}, datetime.now(UTC)), catalog=catalog_path()
+    )
+    await engine.discover()
+    route = await engine.add_route(
+        VIN,
+        {
+            "id": "user.climate.start_with_settings.local",
+            "capability": "climate",
+            "aspect": "start_with_settings",
+            "family": "cariad",
+            "method": "POST",
+            "path": "/vehicle/v1/vehicles/{VIN}/climatisation/start",
+            "variables": {"TARGET": "number"} if parameterized else {},
+            "body": {"targetTemperature": "{TARGET}" if parameterized else 22},
+        },
+    )
+    params = {"TARGET": 22} if parameterized else {}
+    profile = engine.profiles[VIN.lower()]
+
+    async def execute(values):
+        return await engine.approved_control_discovery(
+            VIN,
+            "start_with_settings",
+            route,
+            approval="non_spin",
+            params=values,
+        )
+
+    for invalid in (
+        {**params, "extra": 1},
+        {**params, "spin": "1234"},
+        *([{}, {"TARGET": True}] if parameterized else []),
+    ):
+        with pytest.raises(ValueError):
+            await execute(invalid)
+    assert transport.request_count == 0
+    assert profile.discovery.active_attempt is None
+    result = await execute(params)
+    assert result["physical_result"] == "requires_user_confirmation"
+    assert transport.request_count == 1
+    assert transport.calls[-1][3]["body"] == {"targetTemperature": 22}
+
+
+@pytest.mark.asyncio
 async def test_protected_discovery_checks_current_consent_and_pin_before_dispatch():
     import asyncio
 

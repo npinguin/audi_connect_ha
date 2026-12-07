@@ -105,6 +105,21 @@ CLIMATE_VARIANT_ROUTES = {
 }
 
 
+# One shared schema for editor fields and reviewed payload handlers.
+MODE_PARAMETER_SCHEMAS = {
+    "charging_settings_update": {"value": SOC},
+    "charging_profile_update": {"value": SOC, "profile_id": {"type": "integer"}},
+    "charging_profile_current_update": {
+        "value": PROFILE_CURRENT,
+        "profile_id": {"type": "integer"},
+    },
+    "auxiliary_start": {"duration": DURATION},
+    "climate_start_settings": CLIMATE_INPUTS,
+    "mbb_climate_start": LEGACY_CLIMATE_INPUTS,
+    "climate_settings_update": CLIMATE_SETTINGS_INPUTS,
+}
+
+
 def climate_variant(operation, params):
     """A bounded semantic combination, not a raw body or temperature value."""
     mode = CLIMATE_VARIANT_ROUTES.get(operation)
@@ -303,18 +318,7 @@ def parameter_schema(operation, route, *, discovery_parameters=None):
         return {
             name: {"type": kind, "required": True} for name, kind in variables.items()
         }
-    return {
-        "charging_settings_update": {"value": SOC},
-        "charging_profile_update": {"value": SOC, "profile_id": {"type": "integer"}},
-        "charging_profile_current_update": {
-            "value": PROFILE_CURRENT,
-            "profile_id": {"type": "integer"},
-        },
-        "auxiliary_start": {"duration": DURATION},
-        "climate_start_settings": CLIMATE_INPUTS,
-        "mbb_climate_start": LEGACY_CLIMATE_INPUTS,
-        "climate_settings_update": CLIMATE_SETTINGS_INPUTS,
-    }.get(operation.get("request_mode"), {})
+    return MODE_PARAMETER_SCHEMAS.get(operation.get("request_mode"), {})
 
 
 def validate_bindings(capability, aspect, variables, bindings):

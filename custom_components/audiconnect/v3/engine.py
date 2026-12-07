@@ -1077,7 +1077,7 @@ class V3Engine:
                 continue
             pending.append((ident, template))
         attempted = 0
-        for ident, template in pending:
+        for ident, _ in pending:
             if attempted >= 12:
                 stopped = "batch_limit"
                 break
@@ -1109,8 +1109,9 @@ class V3Engine:
                     break
                 last_completed = ident
                 continue
-            source = profile.registry.operations[ident]["family"]
-            path = template.format(VIN=car.vin, TYPE="Audi", COUNTRY=car.country)
+            source, method, path, _ = self._operation_request(car, ident)
+            if method != "GET":
+                raise ValueError("Reviewed read operation changed")
             try:
                 reply = await self.transport.request(source, "GET", path)
             except (TimeoutError, OSError, RuntimeError, ValueError):

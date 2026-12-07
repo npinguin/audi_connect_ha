@@ -28,6 +28,7 @@ from .command_journal import (
 from .operation_revision import operation_revision
 from .command_parameters import (
     map_parameters,
+    parameter_schema,
     runtime_ready,
     native_climate_parameter_schema,
     climate_variant,
@@ -96,34 +97,27 @@ class CommandEngine:
         profile = self.profiles[car.vin.lower()]
         route = profile.custom.get(ident, {})
         op = profile.registry.operations[ident]
-        # Fixed-body controls cannot silently discard caller-supplied parameters.
-        if op.get("request_mode") in (
-            "bodyless",
-            "json",
-            "secure_spin",
-            "mbb_rlu",
-        ) and not op.get("request_variables"):
-            validate_inputs(params or {}, {})
-        rendered = map_parameters(op if op.get("input_schema") else route, params)
-        family, method, path, body = self._operation_request(car, ident, rendered)
         mode = op.get("request_mode")
+        binding = op if op.get("input_schema") else route
+        if not binding.get("parameter_bindings") and (
+            op.get("request_variables")
+            or mode in (None, "bodyless", "json", "secure_spin", "mbb_rlu")
+        ):
+            # Raw templates, including custom fixed bodies, cannot silently
+            # discard undeclared caller inputs. Reviewed handlers own their
+            # semantic validation before fetching any preparation data.
+            validate_inputs(params or {}, parameter_schema(op, route))
+        rendered = map_parameters(binding, params)
+        family, method, path, body = self._operation_request(car, ident, rendered)
         if mode in ("mbb_climate_start", "mbb_climate_stop"):
             from .legacy_commands import climate_body
 
             body = climate_body(mode, params or {})
-        elif mode in {
-            "charging_settings_update",
-            "charging_profile_update",
-            "charging_profile_current_update",
-            "climate_settings_update",
-            "climate_start_settings",
-            "flash",
-            "auxiliary_start",
-            "engine_start",
-        }:
-            from .command_payloads import build
+        else:
+            from .command_payloads import PREPARED_MODES, build
 
-            body = await build(self, car, mode, params or {})
+            if mode in PREPARED_MODES:
+                body = await build(self, car, mode, params or {})
         return family, method, path, body
 
     async def _prepare_command(self, car, operation, params):
