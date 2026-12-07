@@ -478,7 +478,7 @@ def record_response_schema(
             if method == "GET" and isinstance(payload, dict)
             else {}
         )
-        from .transport import IDENTITY_OPERATIONS
+        from .transport import IDENTITY_OPERATIONS, INVENTORY_OPERATION
 
         if operation in IDENTITY_OPERATIONS:
             groups = {
@@ -524,9 +524,7 @@ def record_response_schema(
             )
             if operation in IDENTITY_OPERATIONS:
                 profile.job_schema[job]["latest_identity_fields"] = fields
-                profile.job_schema[job]["graphql_errors"] = payload.get(
-                    "errors", []
-                )
+                profile.job_schema[job]["graphql_errors"] = payload.get("errors", [])
                 if response.request and response.request.get("auth_context"):
                     profile.job_schema[job]["auth_context"] = response.request[
                         "auth_context"
