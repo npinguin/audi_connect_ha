@@ -181,13 +181,13 @@ def attribute_status(vehicle, profile, definition, now):
     return status, issue, contract
 
 
-def feature_coverage(vehicle, profile, registry):
+def feature_coverage(vehicle, profile, registry, *, now=None):
     """Value-free catalog evidence for the existing native discovery sensor.
 
     A catalog entry is not a measurement, registered entity or authorization.
     Only reviewed identifiers and evidence categories are exposed here.
     """
-    now = datetime.now(UTC)
+    now = now or datetime.now(UTC)
     attributes = {
         ident: {
             "capability": definition["capability"],

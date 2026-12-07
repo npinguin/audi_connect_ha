@@ -703,7 +703,7 @@ class V3StatusSensor(V3BaseEntity, SensorEntity):
     def state_class(self):
         return SensorStateClass.MEASUREMENT if self.kind == "age" else None
 
-    def _discovery_progress(self):
+    def _discovery_progress(self, *, include_features=False):
         from .read_discovery import user_progress
 
         engine = self.coordinator.engine
@@ -711,8 +711,12 @@ class V3StatusSensor(V3BaseEntity, SensorEntity):
         if profile is None:
             return {}
         if hasattr(engine, "discovery_progress"):
-            return engine.discovery_progress(self.vehicle, profile)
-        return user_progress(self.vehicle, profile, engine.auth)
+            return engine.discovery_progress(
+                self.vehicle, profile, include_features=include_features
+            )
+        return user_progress(
+            self.vehicle, profile, engine.auth, include_features=include_features
+        )
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -758,28 +762,14 @@ class V3StatusSensor(V3BaseEntity, SensorEntity):
         if self.kind == "cloud":
             return self.coordinator.engine.last_cloud_poll_success
         if self.kind in ("age", "freshness"):
-            age = self._vehicle_age()
-            if self.kind == "age":
-                return age
-            return self._freshness()
+            return self._vehicle_age() if self.kind == "age" else self._freshness()
         return None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         engine = self.coordinator.engine
         if self.kind == "discovery":
-            from .capability_status import feature_coverage
-
-            profile = getattr(engine, "profiles", {}).get(self.vehicle.vin.lower())
-            progress = self._discovery_progress()
-            if profile is not None and hasattr(engine, "registry"):
-                return {
-                    **progress,
-                    "feature_coverage": feature_coverage(
-                        self.vehicle, profile, engine.registry
-                    ),
-                }
-            return progress
+            return self._discovery_progress(include_features=True)
         if self.kind in ("age", "freshness"):
             from .freshness import capture_coverage, vehicle_capture_summary
             from .structured_details import details_for

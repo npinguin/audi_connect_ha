@@ -506,6 +506,17 @@ async def test_native_discovery_exposes_complete_reviewed_feature_inventory():
     attrs = entity.extra_state_attributes
     coverage = attrs["feature_coverage"]
     assert set(coverage["attributes"]) == set(CANONICAL_ATTRIBUTES)
+    assert entity.native_value == attrs["read_assessment_percent"]
+    for capability, summary in attrs["capabilities"].items():
+        rows = [
+            row
+            for row in coverage["attributes"].values()
+            if row["capability"] == capability
+        ]
+        assert summary["attributes_total"] == len(rows)
+        assert summary["attributes_normalized"] == sum(
+            row["status"] in ("verified", "readable_but_stale") for row in rows
+        )
     assert coverage["attributes"]["climatisationState"]["status"] == "verified"
     assert coverage["attributes"]["stateOfCharge"]["status"] != "verified"
     assert set(coverage["read_operations"]) >= {

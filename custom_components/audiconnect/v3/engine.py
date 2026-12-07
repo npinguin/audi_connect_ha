@@ -1680,7 +1680,7 @@ class V3Engine:
             await coordinator.async_request_refresh()
         return self.discovery_progress(car, profile)
 
-    def discovery_progress(self, car, profile):
+    def discovery_progress(self, car, profile, *, include_features=False):
         """One read-only coverage contract for diagnostics and user entities."""
         from .read_discovery import user_progress
 
@@ -1690,6 +1690,7 @@ class V3Engine:
             self.auth,
             base_registry=self.registry,
             parking_allowed=self.status.parking_read_allowed(car),
+            include_features=include_features,
         )
         health = self.health.snapshot(self, car)
         if progress["read_state"] not in (

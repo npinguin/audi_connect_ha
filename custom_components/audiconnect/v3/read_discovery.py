@@ -576,7 +576,9 @@ def physical_control_evidence(profile, candidates):
     )
 
 
-def user_progress(car, profile, auth, *, base_registry=None, parking_allowed=None):
+def user_progress(
+    car, profile, auth, *, base_registry=None, parking_allowed=None, include_features=False
+):
     """Read coverage and control evidence are independent, never proof of support."""
     from .historical_catalog import INVENTORY, CANONICAL_ATTRIBUTES
     from .control_resolution import control_decision
@@ -702,9 +704,12 @@ def user_progress(car, profile, auth, *, base_registry=None, parking_allowed=Non
             )
     from collections import Counter
     from datetime import UTC, datetime
-    from .capability_status import attribute_status
+    from .capability_status import attribute_status, feature_coverage
 
     now = datetime.now(UTC)
+    features = (
+        feature_coverage(car, profile, registry, now=now) if include_features else None
+    )
     owners = {row["id"]: row["capability"] for row in INVENTORY["jobs"]}
     capabilities = {}
     for name in registry.capabilities:
@@ -714,7 +719,10 @@ def user_progress(car, profile, auth, *, base_registry=None, parking_allowed=Non
             attr for attr in CANONICAL_ATTRIBUTES.values() if attr["capability"] == name
         ]
         evidence = Counter(
-            attribute_status(car, profile, attr, now)[0] for attr in attrs
+            features["attributes"][attr["id"]]["status"]
+            if features is not None
+            else attribute_status(car, profile, attr, now)[0]
+            for attr in attrs
         )
         normalized = evidence["verified"] + evidence["readable_but_stale"]
         capabilities[name] = {
@@ -788,6 +796,7 @@ def user_progress(car, profile, auth, *, base_registry=None, parking_allowed=Non
         "jobs": jobs,
         "attributes_normalized": attr_normalized,
         "attributes_catalog_total": attr_total,
+        **({"feature_coverage": features} if features is not None else {}),
         "attribute_normalization_percent": round(100 * attr_normalized / attr_total, 1)
         if attr_total
         else None,
