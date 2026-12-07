@@ -349,35 +349,61 @@ async def test_manual_batch_probe_includes_requested_job_even_if_unobserved():
 
 
 @pytest.mark.asyncio
-async def test_failed_http_probe_does_not_mutate_attribute_state_or_ability():
+@pytest.mark.parametrize(
+    ("http", "captured", "outcome"),
+    [
+        (403, True, "api_error"),
+        (429, True, "api_error"),
+        (200, False, "readable_but_stale"),
+    ],
+)
+async def test_unqualified_probe_does_not_publish_or_enable_polling(
+    http, captured, outcome
+):
+    battery = {"currentSOC_pct": 88}
+    if captured:
+        battery["carCapturedTimestamp"] = datetime.now(UTC).isoformat()
     engine, transport, _ = engine_for(
         status(),
         V3Response(
-            403,
-            {
-                "charging": {
-                    "batteryStatus": {
-                        "value": {
-                            "currentSOC_pct": 88,
-                            "carCapturedTimestamp": datetime.now(UTC).isoformat(),
-                        }
-                    }
-                }
-            },
+            http,
+            {"charging": {"batteryStatus": {"value": battery}}},
             datetime.now(UTC),
         ),
     )
     await engine.poll()
-    result = await engine.test_attribute_route(
-        VIN, "stateOfCharge", "cariad.selectivestatus.targeted"
-    )
-    assert result["result"] == "api_error"
-    assert "stateOfCharge" not in engine.require_vehicle(VIN).readings
+    attribute = "stateOfCharge"
+    route = "cariad.selectivestatus.targeted"
+    before = len(transport.calls)
+    result = await engine.test_attribute_route(VIN, attribute, route)
+    assert result["result"] == outcome
+    assert attribute not in engine.require_vehicle(VIN).readings
+    choices = engine.attribute_routes_for(VIN, attribute)
+    assert not next(r for r in choices["routes"] if r["id"] == route)[
+        "activation_allowed"
+    ]
     with pytest.raises(ValueError, match="verify fresh"):
-        await engine.activate_attribute_route(
-            VIN, "stateOfCharge", "cariad.selectivestatus.targeted"
-        )
+        await engine.activate_attribute_route(VIN, attribute, route)
+    assert engine.attribute_routes_for(VIN, attribute)["active"] == choices["active"]
+    assert len(transport.calls) == before + 1
+    assert transport.calls[-1][1] == "GET"
 
+
+@pytest.mark.asyncio
+async def test_unavailable_read_family_cannot_probe_or_activate():
+    engine, transport, _ = engine_for(status())
+    await engine.poll()
+    attribute = "stateOfCharge"
+    route = "mbb.charger.readonly"
+    before = len(transport.calls)
+    initial = engine.attribute_routes_for(VIN, attribute)
+    assert route not in {r["id"] for r in initial["routes"]}
+    with pytest.raises(ValueError, match="API family"):
+        await engine.test_attribute_route(VIN, attribute, route)
+    with pytest.raises(ValueError, match="API family"):
+        await engine.activate_attribute_route(VIN, attribute, route)
+    assert engine.attribute_routes_for(VIN, attribute) == initial
+    assert len(transport.calls) == before
 
 @pytest.mark.asyncio
 async def test_local_response_detail_isolated_from_storage_diagnostics_and_vehicle_scope():
