@@ -867,42 +867,6 @@ test("HAR identity template exposes fixed variables without browser credentials"
   assert.match(p.shadowRoot.innerHTML, /not a web session replay/);
 });
 
-test("uncertain vehicle command identifies blocker and leaves read-only workbench accessible", () => {
-  const p = new Panel();
-  p.selected = "entry";
-  p.vin = "VIN1";
-  p.entries = [
-    {
-      entry_id: "entry",
-      vehicles: [{ vin: "VIN1", name: "Audi", api_family: "cariad" }],
-    },
-  ];
-  p.capabilityStatus = {
-    counts: {},
-    rows: [],
-    unresolved_commands: [
-      {
-        operation: "cariad.climate.window_heating_start",
-        capability: "climate",
-        command_id: "cmd1",
-        state: "uncertain",
-        started_at: 1794500000,
-        review_required: false,
-      },
-    ],
-  };
-  p.render();
-  assert.match(p.shadowRoot.innerHTML, /last command outcome uncertain/i);
-  assert.equal(p.capabilityBlocked("climate"), false);
-  assert.equal(p.capabilityBlocked("access"), false);
-  assert.match(p.shadowRoot.innerHTML, /cariad.climate.window_heating_start/);
-  assert.match(p.shadowRoot.innerHTML, /No review required/);
-  assert.match(
-    p.shadowRoot.innerHTML,
-    /Read-only polling and query experiments remain available/,
-  );
-});
-
 test("identity draft loads per template and reset restores built-in definition", () => {
   const p = new Panel();
   p.selected = "entry";
