@@ -41,6 +41,7 @@ async def test_read_mapping_lifecycle_and_permissions(tmp_path, monkeypatch):
     )
     resident = User(name="Resident", perm_lookup=lookup, is_active=True)
     owner = User(name="Owner", perm_lookup=lookup, is_active=True, is_owner=True)
+    await dashboard.async_setup_vehicle_dashboard(hass)
     messages = []
     connection = ActiveConnection(Mock(), hass, messages.append, resident, None, None)
     attribute = "climatisationState"
@@ -80,7 +81,6 @@ async def test_read_mapping_lifecycle_and_permissions(tmp_path, monkeypatch):
         return await request(action, attribute=attribute, **fields)
 
     try:
-        await dashboard.async_setup_vehicle_dashboard(hass)
         before = len(transport.calls)
         denied_requests = (
             ("attribute_routes", {"attribute": attribute}),
