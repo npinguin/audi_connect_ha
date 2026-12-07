@@ -1,20 +1,28 @@
 """Workbench contract through the native HA dispatcher, not source text."""
 
+from datetime import UTC, datetime
 from types import SimpleNamespace as NS
 from unittest.mock import AsyncMock
 
+import pytest
 from homeassistant.auth.models import User
 from homeassistant.auth.permissions import PermissionLookup
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from custom_components.audiconnect.v3 import dashboard
+from custom_components.audiconnect.v3.transport import V3Response
 from test_v3_clean_runtime import VIN, engine_for, status
 
 
 async def test_read_mapping_lifecycle_and_permissions(ha_contract, monkeypatch):
     """Discover, save, test, activate and disable through the public API."""
-    engine, transport, _ = engine_for(status(), status(value="heating"))
+    engine, transport, _ = engine_for(
+        status(),
+        status(value="heating"),
+        V3Response(202, {}, datetime.now(UTC)),
+        V3Response(503, {}, datetime.now(UTC)),
+    )
     await engine.poll()
     hass, connect = ha_contract
     entry = NS(
@@ -153,3 +161,31 @@ async def test_read_mapping_lifecycle_and_permissions(ha_contract, monkeypatch):
     enabled = await change("attribute_disable", disabled=False)
     assert enabled["success"] and not (await read_routes())["disabled"]
     assert len(transport.calls) == before + 1
+
+    # A real runtime command with an uncertain synthetic OEM response.
+    # Establish the route through its supported discovery/review lifecycle.
+    attempt = await engine.approved_control_discovery(
+        VIN, "start", "cariad.climate.start.stored", approval="non_spin"
+    )
+    await engine.review_action(VIN, attempt["sequence"], "worked")
+    with pytest.raises(RuntimeError, match="uncertain"):
+        await engine.send_control(VIN, "start")
+    report = await request("status")
+    assert report["success"], report
+    warnings = report["result"]["unresolved_commands"]
+    assert len(warnings) == 1
+    warning = warnings[0]
+    assert warning["state"] == "uncertain" and warning["review_required"] is False
+    assert warning["capability"] == "climate"
+    command_id = warning["command_id"]
+    before_review = len(transport.calls)
+    connection.user = resident
+    denied = await request("review_normal_command", command_id=command_id)
+    assert not denied["success"] and denied["error"]["code"] == "unauthorized"
+    connection.user = owner
+    reviewed = await request("review_normal_command", command_id=command_id)
+    assert reviewed["success"]
+    report = await request("status")
+    assert report["success"] and not report["result"]["unresolved_commands"]
+    assert report["result"]["normal_command"]["state"] == "reviewed"
+    assert len(transport.calls) == before_review
