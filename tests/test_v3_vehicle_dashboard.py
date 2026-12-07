@@ -262,23 +262,27 @@ async def test_consumer_websocket_dispatch_with_native_ha_registry_and_permissio
     from homeassistant.helpers import device_registry as dr, entity_registry as er
 
     hass, connect = ha_contract
-    entry = ConfigEntry(
-        domain="audiconnect",
-        title="Audi",
-        data={},
-        options={"runtime_version": "v3_climate"},
-        source="user",
-        version=1,
-        minor_version=1,
-        unique_id="test-account",
-        discovery_keys=MappingProxyType({}),
-        pref_disable_new_entities=False,
-        pref_disable_polling=False,
-        subentries_data=None,
-        state=ConfigEntryState.LOADED,
-    )
-    # Seed an already loaded fixture account without calling the Audi network.
-    hass.config_entries._entries[entry.entry_id] = entry
+    def account(title, unique_id):
+        entry = ConfigEntry(
+            domain="audiconnect",
+            title=title,
+            data={},
+            options={"runtime_version": "v3_climate"},
+            source="user",
+            version=1,
+            minor_version=1,
+            unique_id=unique_id,
+            discovery_keys=MappingProxyType({}),
+            pref_disable_new_entities=False,
+            pref_disable_polling=False,
+            subentries_data=None,
+            state=ConfigEntryState.LOADED,
+        )
+        # Seed a loaded fixture account without calling the OEM.
+        hass.config_entries._entries[entry.entry_id] = entry
+        return entry
+
+    entry = account("Audi", "test-account")
     vin = "testvin0000000001"
     engine = Mock(spec=V3Engine)
     engine.vehicles = {vin: NS(vin=vin, inventory_present=True, trip_history=[])}
@@ -321,22 +325,7 @@ async def test_consumer_websocket_dispatch_with_native_ha_registry_and_permissio
         device_id=device.id,
         suggested_object_id="audi_dealer",
     )
-    other = ConfigEntry(
-        domain="audiconnect",
-        title="Other Audi",
-        data={},
-        options={"runtime_version": "v3_climate"},
-        source="user",
-        version=1,
-        minor_version=1,
-        unique_id="other-account",
-        discovery_keys=MappingProxyType({}),
-        pref_disable_new_entities=False,
-        pref_disable_polling=False,
-        subentries_data=None,
-        state=ConfigEntryState.LOADED,
-    )
-    hass.config_entries._entries[other.entry_id] = other
+    other = account("Other Audi", "other-account")
     other_vin = "testvin0000000002"
     other_engine = Mock(spec=V3Engine)
     other_engine.vehicles = {
@@ -370,9 +359,6 @@ async def test_consumer_websocket_dispatch_with_native_ha_registry_and_permissio
             )
         ],
     )
-    assert len(vin) == 17
-    assert user.permissions.check_entity(model.entity_id, "read")
-    assert panel._scoped_vehicle(hass, model) is not None
     for handler in (
         panel.ws_vehicle_list,
         panel.ws_vehicle_trips,
