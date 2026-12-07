@@ -53,7 +53,10 @@ class FakeTransport:
     async def request(self, family, method, path, **kwargs):
         self.calls.append((family, method, path, kwargs))
         self.request_count += 1
-        return self._responses.pop(0)
+        response = self._responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
 
 
 class FakeStore:
@@ -407,104 +410,85 @@ async def test_unavailable_read_family_cannot_probe_or_activate():
 
 
 @pytest.mark.asyncio
-async def test_local_response_detail_isolated_from_storage_diagnostics_and_vehicle_scope():
-    engine, transport, store = engine_for()
-    await engine.discover()
-    profile = engine.profiles[VIN.lower()]
-    payload = {
-        "status": "accepted",
-        "securityToken": "secret-value",
-        "settings": {"targetTemperature_C": 15.5},
-        "vin": VIN,
-    }
-    response = V3Response(202, payload, datetime.now(UTC))
-    engine._api_record(profile, "test.command", "cariad", "POST", response, VIN)
-    detail = engine.engineering_response_for(VIN, "test.command")
+async def test_command_evidence_is_redacted_bounded_and_kept_out_of_storage():
+    from datetime import timedelta
+
+    now = datetime.now(UTC)
+    operation = "cariad.climate.start.stored"
+    responses = [
+        V3Response(
+            202,
+            {
+                "status": "accepted",
+                "securityToken": "secret-value",
+                "settings": {"targetTemperature_C": 15.5},
+                "vin": VIN,
+                "value": i,
+            },
+            now + timedelta(seconds=i),
+            request={
+                "method": "POST",
+                "url": "/vehicles/" + VIN,
+                "body": {"spin": "1234", "target": i},
+            },
+        )
+        for i in range(2)
+    ]
+    engine, transport, store = engine_for(status(), *responses, TimeoutError())
+    await engine.poll()
+    for _ in responses:
+        attempt = await engine.test_action(VIN, "start", operation)
+        assert attempt["transport"] == "accepted_unconfirmed"
+        await engine.review_action(VIN, attempt["sequence"], "failed")
+    detail = engine.engineering_response_for(VIN, operation)
     assert detail["available"] and detail["payload"]["status"] == "accepted"
     assert detail["payload"]["securityToken"] == "{SECRET}"
     assert detail["payload"]["settings"]["targetTemperature_C"] == 15.5
     assert detail["payload"]["vin"] == "{VIN}"
-    assert "engineering_responses" not in profile.snapshot()
-
-    def contains_private_number(value):
-        if isinstance(value, dict):
-            return any(contains_private_number(item) for item in value.values())
-        if isinstance(value, list):
-            return any(contains_private_number(item) for item in value)
-        return type(value) in (int, float) and value == 15.5
-
-    for evidence in (profile.snapshot(), engine.api_results_for(VIN)):
-        assert "targetTemperature_C" not in json.dumps(evidence)
-        assert not contains_private_number(evidence)
-    assert (
-        profile.api_observations["test.command"]["preview"]
-        == "[control response withheld: security]"
-    )
+    history = engine.engineering_history_for(VIN)
+    rows = [row for row in history if row["operation"] == operation]
+    assert [row["payload"]["value"] for row in rows] == [1, 0]
+    assert rows[0]["request"]["payload"]["body"] == {"spin": "{SPIN}", "target": 1}
+    assert VIN not in json.dumps(rows)
+    records = engine.api_results_for(VIN)
+    saved = store.records[VIN.lower()]
+    assert "engineering_responses" not in saved and "engineering_history" not in saved
+    for evidence in (saved, records, engine.diagnostics()):
+        encoded = json.dumps(evidence)
+        assert "targetTemperature_C" not in encoded and "15.5" not in encoded
+    row = next(row for row in records if row["operation"] == operation)
+    assert row["preview"] == "[control response withheld: security]"
     with pytest.raises(ValueError):
-        engine.engineering_response_for("WAUZZZ4M0MD999999", "test.command")
-    assert len(transport.calls) == 1
-    engine._api_record(profile, "test.command", "cariad", "POST", None, VIN)
-    assert not engine.engineering_response_for(VIN, "test.command")["available"]
+        engine.engineering_response_for("WAUZZZ4M0MD999999", operation)
+    assert transport.request_count == 3
+    attempt = await engine.test_action(VIN, "start", operation)
+    assert attempt["status"] is None
+    assert not engine.engineering_response_for(VIN, operation)["available"]
+    assert transport.request_count == 4
 
 
 @pytest.mark.asyncio
 async def test_engineering_and_restricted_evidence_mask_echoed_configured_secret():
-    engine, _, _ = engine_for()
-    engine.entry.data = {"password": "private-password-value"}
-    await engine.discover()
-    profile = engine.profiles[VIN.lower()]
-    engine._api_record(
-        profile,
-        "test.read",
-        "cariad",
-        "GET",
-        V3Response(
-            200,
-            {"message": "error private-password-value", "capability": "charging"},
-            datetime.now(UTC),
-        ),
-        VIN,
+    response = status()
+    response.data.update(
+        message="error private-password-value", capability="charging"
     )
+    engine, transport, store = engine_for(status(), response)
+    engine.entry.data = {"password": "private-password-value"}
+    await engine.poll()
+    result = await engine.test_attribute_route(
+        VIN, "climatisationState", "cariad.selectivestatus.targeted"
+    )
+    assert result["result"] == "verified"
+    operation = result["operation"]
     assert (
-        engine.engineering_response_for(VIN, "test.read")["payload"]["message"]
+        engine.engineering_response_for(VIN, operation)["payload"]["message"]
         == "error {SECRET}"
     )
-    assert "private-password-value" not in json.dumps(profile.snapshot())
+    assert "private-password-value" not in json.dumps(store.records[VIN.lower()])
     assert "private-password-value" not in json.dumps(engine.api_results_for(VIN))
     assert "charging" in json.dumps(engine.api_results_for(VIN))
-
-
-@pytest.mark.asyncio
-async def test_engineering_execution_history_pairs_actual_request_and_response():
-    engine, _, _ = engine_for()
-    await engine.discover()
-    profile = engine.profiles[VIN.lower()]
-    from datetime import timedelta
-
-    now = datetime.now(UTC)
-    for i in range(2):
-        engine._api_record(
-            profile,
-            "test.command",
-            "cariad",
-            "POST",
-            V3Response(
-                202,
-                {"value": i},
-                now + timedelta(seconds=i),
-                request={
-                    "method": "POST",
-                    "url": "/vehicles/" + VIN,
-                    "body": {"spin": "1234", "target": i},
-                },
-            ),
-            VIN,
-        )
-    rows = engine.engineering_history_for(VIN)
-    assert [row["payload"]["value"] for row in rows] == [1, 0]
-    assert rows[0]["request"]["payload"]["body"] == {"spin": "{SPIN}", "target": 1}
-    assert VIN not in json.dumps(rows)
-    assert "engineering_history" not in profile.snapshot()
+    assert transport.request_count == 2
 
 
 @pytest.mark.asyncio
