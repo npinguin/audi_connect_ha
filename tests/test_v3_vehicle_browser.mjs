@@ -75,10 +75,19 @@ function browserJourney() {
   };
   let isAdmin = true;
   let mapConfig;
+  let mapMounts = 0;
+  customElements.define(
+    "test-audi-map",
+    class extends HTMLElement {
+      connectedCallback() {
+        mapMounts++;
+      }
+    },
+  );
   window.loadCardHelpers = async () => ({
     createCardElement: (config) => {
       mapConfig = config;
-      return document.createElement("div");
+      return document.createElement("test-audi-map");
     },
   });
   const hass = {
@@ -208,13 +217,6 @@ function browserJourney() {
     assert(menu.getBoundingClientRect().width >= 44, "Menu touch target");
     assert(overflow(), "Header fits viewport");
     assert(root.querySelector(".hero"), "Vehicle hero");
-    const overview = root.querySelector(".overview-layout");
-    assert(overview, "Overview layout");
-    assert(
-      getComputedStyle(overview).gridTemplateColumns.split(" ").length ===
-        (panel.clientWidth >= 900 ? 2 : 1),
-      "Overview follows panel width, not viewport width",
-    );
     assert(
       root.querySelectorAll(".energy-grid .energy").length === 2,
       "Battery and fuel",
@@ -228,8 +230,8 @@ function browserJourney() {
     const columns =
       getComputedStyle(layout).gridTemplateColumns.split(" ").length;
     assert(
-      columns === (window.innerWidth >= 900 ? 2 : 1),
-      "Responsive overview columns",
+      columns === (panel.clientWidth >= 900 ? 2 : 1),
+      "Responsive overview follows panel width, not viewport width",
     );
     assert(root.querySelector("button[data-tab='Settings']"), "Settings gear");
     assert(overflow(), "Overview overflow");
@@ -337,6 +339,10 @@ function browserJourney() {
       "Native map uses only selected entity",
     );
     assert(root.textContent.includes("Not live driving GPS"), "Parking truth");
+    const mounts = mapMounts;
+    assert(mounts > 0, "Native map mounted");
+    await panel.mountMap();
+    assert(mapMounts === mounts, "Unchanged native map remains mounted");
     tab("Trips & Consumption");
     await tick();
     assert(
@@ -512,6 +518,7 @@ function browserJourney() {
   verify().catch((err) => {
     document.body.dataset.result = "FAIL";
     const out = document.createElement("pre");
+    out.id = "browser-failure";
     out.textContent = err.stack;
     document.body.append(out);
   });
@@ -624,6 +631,7 @@ function workbenchJourney() {
   verify().catch((error) => {
     document.body.dataset.result = "FAIL";
     const out = document.createElement("pre");
+    out.id = "browser-failure";
     out.textContent = error.stack;
     document.body.append(out);
   });
@@ -714,7 +722,7 @@ for (const workspace of ["consumer", "workbench"])
             assert.equal(
               body?.[1],
               "PASS",
-              result.stdout.match(/<pre>[\s\S]*?<\/pre>/)?.[0] ||
+              result.stdout.match(/<pre id="browser-failure">[\s\S]*?<\/pre>/)?.[0] ||
                 "Browser result unavailable",
             );
           } finally {
