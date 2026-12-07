@@ -405,6 +405,7 @@ async def test_unavailable_read_family_cannot_probe_or_activate():
     assert engine.attribute_routes_for(VIN, attribute) == initial
     assert len(transport.calls) == before
 
+
 @pytest.mark.asyncio
 async def test_local_response_detail_isolated_from_storage_diagnostics_and_vehicle_scope():
     engine, transport, store = engine_for()
