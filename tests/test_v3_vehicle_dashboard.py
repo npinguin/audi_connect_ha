@@ -389,9 +389,7 @@ async def test_consumer_websocket_dispatch_with_native_ha_registry_and_permissio
         entity_id=trips.entity_id,
         limit=10001,
     )
-    assert (
-        not malformed["success"] and malformed["error"]["code"] == "invalid_format"
-    )
+    assert not malformed["success"] and malformed["error"]["code"] == "invalid_format"
     # The real dispatcher now receives the administrator's authenticated user
     # context. Both accounts exist, but the write is scoped by native entity ID.
     connection.user = User(
