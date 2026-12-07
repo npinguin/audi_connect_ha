@@ -470,9 +470,7 @@ async def test_command_evidence_is_redacted_bounded_and_kept_out_of_storage():
 @pytest.mark.asyncio
 async def test_engineering_and_restricted_evidence_mask_echoed_configured_secret():
     response = status()
-    response.data.update(
-        message="error private-password-value", capability="charging"
-    )
+    response.data.update(message="error private-password-value", capability="charging")
     engine, transport, store = engine_for(status(), response)
     engine.entry.data = {"password": "private-password-value"}
     await engine.poll()
