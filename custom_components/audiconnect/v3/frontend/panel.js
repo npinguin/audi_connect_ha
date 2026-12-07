@@ -501,8 +501,10 @@ class AudiConnectV3Panel extends HTMLElement {
   }
   executionRows(operations, records, family, selectedEntity) {
     const key = (row) => row.template || row.operation;
+    const byOperation = new Map(operations.map((op) => [op.operation, op]));
+    const search = this.searchText.toLowerCase();
     const matches = (row) => {
-      const op = operations.find((o) => o.operation === key(row));
+      const op = byOperation.get(key(row));
       const date = String(row.at || "").slice(0, 10);
       const status = row.http_status;
       return (
@@ -522,22 +524,21 @@ class AudiConnectV3Panel extends HTMLElement {
               (status >= 300 && status < 400)))) &&
         (!this.logFrom || date >= this.logFrom) &&
         (!this.logTo || (date && date <= this.logTo)) &&
-        (!this.searchText ||
-          JSON.stringify(row)
-            .toLowerCase()
-            .includes(this.searchText.toLowerCase()))
+        (!search || JSON.stringify(row).toLowerCase().includes(search))
       );
     };
     const detailed = this.engineeringHistory;
+    const executions = new Map();
+    for (const row of detailed) {
+      if (!executions.has(row.operation))
+        executions.set(row.operation, new Set());
+      executions.get(row.operation).add(row.at);
+    }
     return [
       ...detailed.filter(matches).map((record) => ({ record, detail: record })),
       ...records
         .filter(
-          (row) =>
-            matches(row) &&
-            !detailed.some(
-              (e) => e.operation === row.operation && e.at === row.at,
-            ),
+          (row) => matches(row) && !executions.get(row.operation)?.has(row.at),
         )
         .map((record) => ({ record, detail: null })),
     ].sort((a, b) =>
@@ -2124,10 +2125,10 @@ class AudiConnectV3Panel extends HTMLElement {
           color:inherit}
         textarea{font-family:var(--ha-font-family-code,monospace);font-size:var(--ha-font-size-m,14px);line-height:1.5;resize:vertical}
         .tool{min-width:0;flex:1;max-width:360px}
-        button{font:inherit;border:1px solid var(--divider-color,#cbd5e1);
+        button{font:inherit;min-height:44px;border:1px solid var(--divider-color,#cbd5e1);
           border-radius:8px;background:var(--card-background-color,white);
           color:inherit;padding:10px 15px;cursor:pointer;font-weight:650}
-        button.primary{background:var(--primary-color,#2366a6);border-color:var(--primary-color,#2366a6);color:white}
+        button.primary{background:var(--primary-color,#2366a6);border-color:var(--primary-color,#2366a6);color:var(--text-primary-color,#fff)}
         button:disabled{opacity:.42;cursor:not-allowed}
         .badge{display:inline-block;font-size:var(--ha-font-size-s,12px);border:1px solid var(--divider-color,#cbd5e1);
           border-radius:20px;padding:4px 9px;font-weight:700}
@@ -2181,7 +2182,7 @@ class AudiConnectV3Panel extends HTMLElement {
         @container(max-width:780px){.attribute-row{align-items:stretch;flex-direction:column}.attribute-row button{width:100%}}
         @container(max-width:780px){main{padding:18px 12px}.grid,.cards,.cap-grid{grid-template-columns:minmax(0,1fr)}h1{font-size:21px}.metrics .stat{font-size:21px}.metrics button{max-width:100%;overflow-wrap:anywhere}.line>label{min-width:0;max-width:100%}.finding{flex-wrap:wrap}}
       </style>
-      <main>
+      <main aria-busy="${this.loading ? "true" : "false"}">
         <div class="top">
           <div><div class="eyebrow">Audi Connect · Engineering</div>
             <h1>Engineering Workbench</h1>
@@ -2189,9 +2190,9 @@ class AudiConnectV3Panel extends HTMLElement {
           <div class="actions">${this.applicationContext ? "" : '<a href="/audiconnect-vehicles">Vehicle management</a>'}<button data-action="refresh" ${this.loading ? "disabled" : ""}>↻ Refresh</button></div>
         </div>
         <div class="toolbar">
-          <div class="tool" ${this.applicationContext ? "hidden" : ""}><label>Integration</label>
+          <div class="tool" ${this.applicationContext ? "hidden" : ""}><label for="entry">Integration</label>
             <select id="entry" ${this.loading ? "disabled" : ""}>${this.entries.map((v) => `<option value="${escapeHTML(v.entry_id)}" ${v.entry_id === this.selected ? "selected" : ""}>Audi Connect / ${escapeHTML(v.entry_id.slice(0, 8))}</option>`).join("")}</select></div>
-          <div class="tool" ${this.applicationContext ? "hidden" : ""}><label>Vehicle</label><select id="vehicle" ${this.loading ? "disabled" : ""}>
+          <div class="tool" ${this.applicationContext ? "hidden" : ""}><label for="vehicle">Vehicle</label><select id="vehicle" ${this.loading ? "disabled" : ""}>
             ${(item?.vehicles || [])
               .map(
                 (v) =>
@@ -2241,7 +2242,7 @@ class AudiConnectV3Panel extends HTMLElement {
         <div class="toolbar"><label for="entity-filter">Home Assistant entity</label><select id="entity-filter"><option value="">All entities</option>${entityLinks.flatMap((link) => (link.entity_ids.length ? link.entity_ids : [link.contract_key]).map((id) => `<option value="${escapeHTML(id)}" ${this.entityFilter === id ? "selected" : ""}>${escapeHTML(id)}${link.entity_ids.length ? "" : " (not registered)"}</option>`)).join("")}</select>${selectedEntity ? `<p class="helper">${escapeHTML(selectedEntity.capabilities.map(domainName).join(" · ") || "No capability mapping declared")} · ${selectedEntity.operations.length} linked API operations</p>` : ""}</div>
         </div></details>
         ${this.entityInspector(selectedEntity)}
-        ${this.error ? `<div class="error">${escapeHTML(this.error)}</div>` : ""}
+        ${this.error ? `<div class="error" role="alert">${escapeHTML(this.error)}</div>` : ""}
         ${
           car && this.pending
             ? `<section class="card" style="margin-bottom:18px">
@@ -2602,6 +2603,7 @@ class AudiConnectV3Panel extends HTMLElement {
               ${this.pending ? `<p class="warn">Testing paused: finish ${escapeHTML(this.actionName(this.pending.capability, this.pending.action))} above.</p>` : this.capabilityBlocked(this.controlCapability) ? `<p class="warn">Testing paused: inspect and acknowledge the previous uncertain command above.</p>` : ""}<button data-action="control-test" class="primary" ${!this.controlChoice || this.loading || this.controlDisabled || this.pending || this.capabilityBlocked(this.controlCapability) || group === "unsupported" || (group === "spin" && !this.spinConfigured) ? "disabled" : ""}>Send one test command</button>
               ${this.controlChoice.startsWith("user.") ? `<button data-action="share-definition" data-operation="${escapeHTML(this.controlChoice)}">Copy shareable definition</button>` : ""}
               <button data-action="control-select" ${this.loading || this.pending || selectedControl?.activation_allowed !== true ? "disabled" : ""}>Activate verified route</button>
+              ${selectedControl?.activation_reason ? `<p class="helper">${escapeHTML(selectedControl.activation_reason)}</p>` : ""}
               ${this.controlChoice.startsWith("user.") && selectedControl?.status === "not_tested" && !selectedControl.active ? `<button data-action="discard-route" data-operation="${escapeHTML(this.controlChoice)}" ${this.loading || this.pending ? "disabled" : ""}>Delete unused draft</button>` : ""}
               ${this.controlDisabled ? `<button data-action="control-enable" ${this.loading || this.pending ? "disabled" : ""}>Re-enable control</button>` : `<button data-action="control-disable" ${this.loading || this.pending ? "disabled" : ""}>Disable this control</button>`}
             </div>

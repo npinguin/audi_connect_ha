@@ -223,6 +223,9 @@ class CommandEngine:
             schema = native_climate_parameter_schema(operation, custom, vehicle)
             variants = verified.get(op, {})
             revision = operation_revision(operation) if variants else None
+            activation_reason = self.activation_block_reason(
+                profile, capability, action, op
+            )
             routes.append(
                 {
                     "id": op,
@@ -241,10 +244,8 @@ class CommandEngine:
                     "status": profile.control_results.get(op, "not_tested"),
                     "active": active == op,
                     "runtime_ready": runtime_ready(custom),
-                    "activation_allowed": self.activation_block_reason(
-                        profile, capability, action, op
-                    )
-                    is None,
+                    "activation_allowed": activation_reason is None,
+                    "activation_reason": activation_reason,
                     "parameter_bindings": custom.get("parameter_bindings", {}),
                     "request_mode": operation.get("request_mode"),
                     # Definition only; no resolved credentials.
@@ -280,7 +281,9 @@ class CommandEngine:
         async with self._actions:
             car = self.require_vehicle(vin)
             profile = self.profiles[car.vin.lower()]
-            blocked = self.activation_block_reason(profile, capability, aspect, operation)
+            blocked = self.activation_block_reason(
+                profile, capability, aspect, operation
+            )
             if blocked:
                 raise DevelopmentProfileError(blocked)
             profile.choose_working(capability, aspect, operation)

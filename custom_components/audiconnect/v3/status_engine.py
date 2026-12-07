@@ -1413,11 +1413,12 @@ class StatusEngine:
         )
         raw, matched_path = extract_first(response.data, mappings)
         field = matched_path or mappings[0]
+        attributes = attributes_for(profile)
         variant = get_read_variant(
-            attribute, operation, profile.attribute_custom, attributes_for(profile)
+            attribute, operation, profile.attribute_custom, attributes
         )
         family = variant["family"]
-        definition = attributes_for(profile)[attribute]
+        definition = attributes[attribute]
         value, issue = normalize_attribute_value(
             definition, raw, variant.get("conversion")
         )
@@ -1433,19 +1434,17 @@ class StatusEngine:
         if not isinstance(captured, str):
             captured = None
         if publish and issue and 200 <= response.status < 300:
-            active = profile.attribute_routes.get(attribute)
-            if active == operation or active is None:
-                record_invalid_observation(
-                    car,
-                    attribute,
-                    captured,
-                    response.observed_at,
-                    field,
-                    definition["job"],
-                    issue,
-                    family,
-                    profile=profile,
-                )
+            record_invalid_observation(
+                car,
+                attribute,
+                captured,
+                response.observed_at,
+                field,
+                definition["job"],
+                issue,
+                family,
+                profile=profile,
+            )
             value = None
         fresh = timestamp_is_fresh(captured, response.observed_at)
         if not 200 <= response.status < 300:

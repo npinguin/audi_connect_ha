@@ -101,19 +101,22 @@ async def test_read_mapping_lifecycle_and_permissions(ha_contract, monkeypatch):
     async def control_route():
         result = await request("control_routes", **control)
         assert result["success"]
-        return next(r for r in result["result"]["routes"] if r["id"] == control_operation)
+        return next(
+            r for r in result["result"]["routes"] if r["id"] == control_operation
+        )
 
     async def select_control():
         return await request(
             "select", capability="climate", aspect="start", operation=control_operation
         )
 
-    assert not (await control_route())["activation_allowed"]
+    route = await control_route()
+    assert not route["activation_allowed"] and route["activation_reason"]
     assert not (await select_control())["success"]
     for approval, expected_error in (
         ({}, "invalid_format"),
         ({"approval": "spin"}, "v3_control_test_failed"),
-        ({"approval": ""}, "v3_control_test_failed"),
+        ({"approval": ""}, "invalid_format"),
     ):
         denied = await request(
             "control_test",
@@ -198,8 +201,17 @@ async def test_read_mapping_lifecycle_and_permissions(ha_contract, monkeypatch):
         "review", sequence=tested_control["result"]["sequence"], result="worked"
     )
     assert reviewed["success"]
-    assert (await control_route())["activation_allowed"]
+    route = await control_route()
+    assert route["activation_allowed"] and route["activation_reason"] is None
     before_selection = len(transport.calls)
+    disabled = await request("control_disable", **control)
+    assert disabled["success"]
+    route = await control_route()
+    assert not route["activation_allowed"]
+    assert route["activation_reason"] == "Action is disabled"
+    assert not (await select_control())["success"]
+    enabled = await request("control_disable", **control, disabled=False)
+    assert enabled["success"]
     assert (await select_control())["success"]
     assert len(transport.calls) == before_selection
     with pytest.raises(RuntimeError, match="uncertain"):

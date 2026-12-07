@@ -262,17 +262,17 @@ main{max-width:1240px;margin:auto;padding:clamp(12px,3cqi,32px)}
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 header strong{font-size:1.35rem}
 .header-title{flex:1;min-width:0}.ha-menu-button{flex:0 0 44px;width:44px;height:44px;padding:0;border:0;background:transparent;display:grid;place-items:center}.ha-menu-button ha-icon{--mdc-icon-size:28px}
-button,select,a,input{font:inherit;min-height:42px;border:1px solid var(--divider-color);border-radius:10px;padding:9px 13px;color:var(--primary-text-color);background:var(--card-background-color)}
+button,select,a,input{font:inherit;min-height:44px;border:1px solid var(--divider-color);border-radius:10px;padding:9px 13px;color:var(--primary-text-color);background:var(--card-background-color)}
 button,select,a{cursor:pointer}a{display:inline-flex;align-items:center;text-decoration:none}
  button:disabled{opacity:.5;cursor:default}
 section{margin:12px 0 24px;min-width:0}h2{font-size:1.15rem;margin:0 0 12px}
 .muted,small,.label{color:var(--secondary-text-color)}.label{font-size:.86rem}
 .hero{display:grid;gap:12px;padding:18px;border:1px solid var(--divider-color);border-radius:20px;background:var(--card-background-color)}
 .hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}
-.hero-head>div{min-width:0}.hero-head h1{font-size:clamp(1.4rem,3vw,2rem);margin:4px 0;overflow-wrap:anywhere}
+.hero-head>div{min-width:0}.hero-head h1{font-size:clamp(1.4rem,3cqi,2rem);margin:4px 0;overflow-wrap:anywhere}
 .hero-head p{margin:5px 0;color:var(--secondary-text-color)}.hero-head select{max-width:45%;min-width:0}.hero-status{font-size:.9rem}
-.hero-footer{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;color:var(--secondary-text-color);gap:8px}.hero-footer button{border:0;padding:5px;min-height:36px}
-.vehicle-picture{border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--secondary-background-color);height:clamp(180px,34vw,300px)}
+.hero-footer{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;color:var(--secondary-text-color);gap:8px}.hero-footer button{border:0;padding:5px;min-height:44px}
+.vehicle-picture{border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--secondary-background-color);height:clamp(180px,34cqi,300px)}
 .vehicle-picture img{width:100%;height:100%;object-fit:contain}
 nav{display:flex;gap:8px;overflow:auto;padding:0 0 14px;scrollbar-width:thin}
 nav button{white-space:nowrap;flex:0 0 auto;font-weight:600;border:0;border-radius:24px;background:transparent}
@@ -285,7 +285,7 @@ nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--p
 .status-row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--divider-color);border-radius:0;text-align:left;padding:11px 0;background:transparent}
 .status-row:last-child{border:0}.status-value{margin-left:auto;text-align:right;overflow-wrap:anywhere;min-width:0}.status-value small{display:block}
 .total-range{color:var(--secondary-text-color);font-size:.9rem}
-.entity-value{border:0;background:transparent;padding:0;min-height:0;text-align:inherit;max-width:100%;overflow-wrap:anywhere}.entity-value:hover{text-decoration:underline}
+.entity-value{border:0;background:transparent;padding:0;min-height:24px;text-align:inherit;max-width:100%;overflow-wrap:anywhere}.entity-value:hover{text-decoration:underline}
 .shortcuts{display:flex;flex-wrap:wrap;gap:8px}.shortcuts button{flex:1 1 70px;min-width:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:14px 8px;border:1px solid var(--divider-color);background:var(--card-background-color);overflow-wrap:anywhere}
 .shortcuts ha-icon{--mdc-icon-size:26px}
 .disclosure{width:100%;text-align:left}.action{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}

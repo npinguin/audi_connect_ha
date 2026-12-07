@@ -82,8 +82,8 @@ class FakeStore:
         self.records.update(snapshot)
 
 
-def engine_for(*response_list):
-    registry = CapabilityRegistry(json.loads(CATALOG.read_text()))
+def engine_for(*response_list, catalog=CATALOG):
+    registry = CapabilityRegistry(json.loads(catalog.read_text()))
     transport = FakeTransport(response_list)
     storage = FakeStore()
     engine = V3Engine(
@@ -1036,6 +1036,47 @@ async def test_queued_engineering_command_rechecks_vehicle_after_lock():
         await task
     assert transport.request_count == 1
     assert profile.discovery._active is None
+
+
+@pytest.mark.asyncio
+async def test_protected_discovery_checks_current_consent_and_pin_before_dispatch():
+    import asyncio
+
+    from custom_components.audiconnect.v3.runtime import catalog_path
+
+    engine, transport, _ = engine_for(
+        V3Response(202, {}, datetime.now(UTC)), catalog=catalog_path()
+    )
+    await engine.discover()
+    route = "cariad.access.unlock"
+    engine.auth.service = SimpleNamespace(_spin="1234")
+
+    async def request(approval):
+        return await engine.approved_control_discovery(
+            VIN, "unlock", route, approval=approval, capability="access"
+        )
+
+    for wrong in (None, "non_spin", True):
+        with pytest.raises(ValueError, match="Explicit approval"):
+            await request(wrong)
+    async with engine.commands.exclusive():
+        queued = asyncio.create_task(request("spin"))
+        await asyncio.sleep(0)
+        engine.auth.service._spin = None
+    with pytest.raises(ValueError, match="S-PIN"):
+        await queued
+    assert transport.request_count == 0
+    engine.auth.service._spin = "1234"
+    result = await request("spin")
+    assert result["transport"] == "accepted_unconfirmed"
+    assert result["physical_result"] == "requires_user_confirmation"
+    assert transport.request_count == 1
+    family, method, path, kwargs = transport.calls[-1]
+    assert (family, method) == ("cariad", "POST")
+    assert path.endswith("/access/unlock")
+    assert kwargs["body"] == {"spin": "1234"}
+    assert kwargs["explicit_action"] is True
+    assert "1234" not in json.dumps(result)
 
 
 @pytest.mark.asyncio
