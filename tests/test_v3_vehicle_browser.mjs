@@ -531,21 +531,14 @@ function workbenchJourney() {
   };
   async function verify() {
     const calls = [];
-    panel._hass = { user: { is_admin: true }, language: "en" };
-    panel.api = async (name) => {
-      calls.push(name);
-      throw new Error("Unexpected navigation request: " + name);
-    };
-    panel.entries = [
+    const integrations = [
       {
         entry_id: "entry",
         poll_success: "2026-11-27T10:00:00Z",
         vehicles: [{ vin: "TESTVIN", model: "Q8", api_family: "cariad" }],
       },
     ];
-    panel.selected = "entry";
-    panel.vin = "TESTVIN";
-    panel.capabilityStatus = {
+    const coverage = {
       counts: {},
       rows: [
         {
@@ -567,7 +560,52 @@ function workbenchJourney() {
         },
       ],
     };
-    panel.render();
+    const operation = "cariad.selectivestatus.targeted";
+    let tested = false;
+    let active = "";
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+    panel.hass = {
+      user: { is_admin: true },
+      language: "en",
+      states: {},
+      callWS: async (message) => {
+        calls.push(message);
+        switch (message.type) {
+          case "audiconnect/v3/list":
+            return { integrations };
+          case "audiconnect/v3/status":
+            return coverage;
+          case "audiconnect/v3/api_results":
+            return { records: [] };
+          case "audiconnect/v3/attribute_routes":
+            return {
+              routes: [
+                {
+                  id: operation,
+                  family: "cariad",
+                  method: "GET",
+                  kind: "targeted_job",
+                  path: "/vehicle/v1/vehicles/{VIN}/selectivestatus?jobs=charging",
+                  result: tested ? "verified" : "not_tested",
+                  activation_allowed: tested,
+                },
+              ],
+              active,
+            };
+          case "audiconnect/v3/attribute_test":
+            tested = true;
+            return { result: "verified", value: 61 };
+          case "audiconnect/v3/attribute_activate":
+            active = operation;
+            return { active };
+          default:
+            throw new Error("Unexpected request: " + message.type);
+        }
+      },
+    };
+    await tick();
+    assert(calls.some((msg) => msg.type === "audiconnect/v3/status"), "Loaded status");
+    calls.length = 0;
     const root = panel.shadowRoot;
     const overflow = () => {
       const main = root.querySelector("main");
@@ -598,8 +636,9 @@ function workbenchJourney() {
     filter.open = true;
     const search = root.querySelector("#global-search");
     search.focus();
-    panel.capabilityStatus.counts = { observed_jobs: 1 };
-    panel.render();
+    coverage.counts = { observed_jobs: 1 };
+    root.querySelector("button[data-action='refresh']").click();
+    await tick();
     assert(
       root.querySelector(".context").open,
       "Filter disclosure survives update",
@@ -608,12 +647,12 @@ function workbenchJourney() {
       root.activeElement?.id === "global-search",
       "Filter focus survives update",
     );
+    calls.length = 0;
     for (const step of [2, 4, 5, 1]) {
       const nav = root.querySelector("nav");
       const next = nav.querySelector("button[data-action='step-" + step + "']");
       next.focus();
       next.click();
-      assert(panel.step === step, "Task navigation " + step);
       assert(overflow(), "Workbench step " + step + " overflow");
       assert(
         root.querySelector("nav [aria-current='page']")?.dataset.action ===
@@ -626,6 +665,22 @@ function workbenchJourney() {
       );
     }
     assert(calls.length === 0, "Navigation must not invoke OEM requests");
+    root.querySelector("nav button[data-action='step-2']").click();
+    root.querySelector("button[data-action='select-attribute'][data-attribute='stateOfCharge']").click();
+    await tick();
+    const activate = () => root.querySelector("button[data-action='read-activate']");
+    assert(activate()?.disabled, "Untested route cannot activate");
+    activate().click();
+    assert(!calls.some((msg) => msg.type === "audiconnect/v3/attribute_activate"), "Disabled action sends nothing");
+    root.querySelector("button[data-action='read-test']").click();
+    await tick();
+    assert(!activate()?.disabled, "Backend verified route enables activation");
+    assert(calls.filter((msg) => msg.type === "audiconnect/v3/attribute_test").length === 1, "One explicit test");
+    activate().click();
+    await tick();
+    const activation = calls.filter((msg) => msg.type === "audiconnect/v3/attribute_activate");
+    assert(activation.length === 1 && activation[0].operation === operation && activation[0].attribute === "stateOfCharge", "Activation targets selected attribute and route");
+    assert(overflow(), "Mapping editor fits panel");
     document.body.dataset.result = "PASS";
   }
   verify().catch((error) => {
