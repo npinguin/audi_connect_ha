@@ -453,17 +453,18 @@ async def test_command_evidence_is_redacted_bounded_and_kept_out_of_storage():
     records = engine.api_results_for(VIN)
     saved = store.records[VIN.lower()]
     assert "engineering_responses" not in saved and "engineering_history" not in saved
+    numbers = []
+
+    def capture_float(value):
+        numbers.append(float(value))
+        return float(value)
+
     for evidence in (saved, records, engine.diagnostics()):
         encoded = json.dumps(evidence)
         assert "targetTemperature_C" not in encoded
         assert "secret-value" not in encoded
         # Compare actual numeric JSON tokens, not incidental timestamp text.
-        numbers = []
-
-        def capture_float(value):
-            numbers.append(float(value))
-            return float(value)
-
+        numbers.clear()
         json.loads(encoded, parse_float=capture_float)
         assert 15.5 not in numbers
     row = next(row for row in records if row["operation"] == operation)
