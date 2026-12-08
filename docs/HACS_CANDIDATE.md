@@ -1,14 +1,14 @@
-# Audi Connect 3.0.0b72 — TEST candidate
+# Audi Connect 3.0.0b73 — TEST candidate
 
 Experimental HACS TEST. V2 remains the default and independent fallback; V3 and EU Data Act remain opt-in.
 
-- General cleanup of command eligibility, explicit consent, parameter validation, readback, API evidence and ownership.
-- Native Discovery coverage exposes 103 canonical attributes, 21 command functions and 46 read/identity references; the vehicle dashboard exposes the same evidence and other permitted native entities.
-- Container-responsive layout, accessible feedback, preserved disclosure state and more stable behavior-based regression tests.
-- Preserve existing native entity IDs, configuration, recorder history, permissions and command safeguards. No new cloud request is needed to inspect feature coverage.
+- Preserve correlated charging STOP timeout and recovery evidence across restart and upgrade. Historical evidence never authorizes an automatic retry. Previously lost evidence is not reconstructed.
+- Improve responsive native trip statistics cards, keeping labels above values and measurement units together.
+- Add missing Dutch, French and German dashboard state labels while preserving native entity states and Home Assistant translations.
+- Improve native parking map fallback and explain when the embedded map is unavailable; the Details action opens native Home Assistant More Info.
 
 ## Live test
 
-Back up Home Assistant, install this prerelease through HACS and fully restart Home Assistant. Check the installed and loaded version, existing native devices and entities, Discovery coverage attributes, Vehicle & Documents (Feature coverage and Other vehicle entities), normal vehicle tabs, permitted controls, settings, and trip history. Verify V2 fallback and rollback without deleting the integration. Test explicit commands only in safe conditions and verify physical readback independently; do not retry uncertain actions.
+Back up Home Assistant, install the prerelease through HACS and fully restart Home Assistant. Confirm installed and loaded versions, existing native entities, settings, trip history and permissions. Verify the parking map and compact trip cards on the actual HA frontend, and verify that new STOP recovery evidence survives restart without any replay. Retain the V2 fallback; do not delete the integration or repeat uncertain physical commands.
 
-This is an experimental TEST, not stable or upstream merge acceptance. Actual installed lifecycle, upgrade and rollback, OEM battery health, images, timer/source freshness, vehicle dossier and physical command acceptance remain open. No missing vehicle value or unverified control is claimed as supported.
+This is an experimental TEST, not stable or upstream merge acceptance. Actual HA lifecycle, upgrade and rollback, physical STOP, timer/source freshness, battery health, vehicle image availability and OEM dossier acceptance remain open. No new OEM functionality or physical command success is claimed.

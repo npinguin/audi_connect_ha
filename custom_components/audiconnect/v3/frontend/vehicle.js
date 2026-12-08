@@ -298,6 +298,7 @@ nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--p
 .table{overflow:auto}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--divider-color);text-align:left}
 .service-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}.service-form label{display:flex;flex-direction:column;gap:6px}.service-form input{width:100%;min-width:0;max-width:100%}
 .trip-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;margin:12px 0}.trip-summary>div{padding:10px;border:1px solid var(--divider-color);border-radius:10px;min-width:0}.trip-summary strong,.trip-summary small{display:block}.trip-summary strong{font-size:1.15rem;margin:4px 0}.trip-scroll{max-height:min(60vh,560px);overflow:auto;border:1px solid var(--divider-color);border-radius:10px;overscroll-behavior:contain}.trip-scroll th{position:sticky;top:0;background:var(--card-background-color);z-index:1}.trip-scroll th,.trip-scroll td{padding:9px 7px;font-variant-numeric:tabular-nums}.trip-scroll td:not(:first-child),.trip-scroll th:not(:first-child){text-align:right;white-space:nowrap}.trip-scroll td small{display:block;color:var(--secondary-text-color)}.trip-pages{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0}.trip-pages .actions{margin:0}.trip-pages select{width:auto}.trip-filter{margin-bottom:12px}.trip-scroll:focus-visible{outline:2px solid var(--primary-color)}@container(max-width:480px){.trip-scroll th,.trip-scroll td{font-size:.82rem;padding:8px 4px}.trip-pages button{padding:7px}.trip-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.trip-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}.trip-metrics .status-row{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:4px 0}.trip-metrics .status-value{margin:0;text-align:left;max-width:100%;white-space:nowrap;overflow-x:auto;overflow-wrap:normal;word-break:normal;font-size:1.15rem;font-weight:600}.trip-metrics .status-value small{font-size:.75rem;font-weight:400;white-space:normal;overflow-wrap:anywhere}.trip-metrics .status-row ha-icon{align-self:flex-end}
 #parking-map{margin:12px auto;max-width:640px}#parking-map>*{display:block;width:100%}.command-feedback{margin:10px 0}
 .climate-panel{text-align:center}.climate-panel svg{display:block;width:min(100%,260px);margin:0 auto}.climate-panel .actions,.climate-panel .editor{justify-content:center;margin:12px auto;max-width:360px}.climate-related{text-align:left;margin-top:20px;border-top:1px solid var(--divider-color)}.climate-related .actions,.climate-related .editor{margin:0;max-width:100%}
 .charge-level{display:grid;gap:8px;margin:14px 0}.charge-level strong{font-size:2.4rem}.charge-panel .actions{margin-top:16px}
@@ -1123,7 +1124,7 @@ class AudiVehiclePanel extends HTMLElement {
       esc(this.tr(label)) +
       "</h2>" +
       (compact
-        ? '<div class="trip-summary">' +
+        ? '<div class="trip-summary trip-metrics">' +
           content.map((row) => "<div>" + row + "</div>").join("") +
           "</div>"
         : content.join("")) +
@@ -2598,9 +2599,11 @@ class AudiVehiclePanel extends HTMLElement {
       "</p>" +
       fields.map((field) => this.domainRow(field)).join("") +
       (valid
-        ? '<div id="parking-map"></div><button data-entity="' +
+        ? '<div id="parking-map"><p class="muted" role="status">' +
+          esc(this.tr("Loading parking map…")) +
+          '</p></div><button data-entity="' +
           esc(row.entity_id) +
-          ('" data-details>' + esc(this.tr("Open parking map")) + "</button>")
+          ('" data-details>' + esc(this.tr("Details")) + "</button>")
         : "<p>" + esc(this.tr("Parking position unavailable.")) + "</p>") +
       "</section>"
     );
@@ -2608,42 +2611,57 @@ class AudiVehiclePanel extends HTMLElement {
   async mountMap() {
     const host = this.shadowRoot.getElementById?.("parking-map");
     const row = this.row("device_tracker.position");
-    if (
-      !host ||
-      !row ||
-      this.tab !== "Location" ||
-      typeof window.loadCardHelpers !== "function"
-    )
-      return;
+    if (!host || !row || this.tab !== "Location") return;
     const key = row.entity_id;
     const scope = this.scopeVersion;
     if (this.mapCard && this.mapKey === key) {
       this.mapCard.hass = this._hass;
-      if (this.mapCard.parentNode !== host) host.append(this.mapCard);
+      if (this.mapCard.parentNode !== host) host.replaceChildren(this.mapCard);
       return;
     }
     if (this.mapLoading) return;
     this.mapLoading = true;
     try {
-      const helpers = await window.loadCardHelpers();
+      const helpers = await window.loadCardHelpers?.();
       if (
         this.scopeVersion !== scope ||
         this.tab !== "Location" ||
         this.row("device_tracker.position")?.entity_id !== key
       )
         return;
-      const card = helpers.createCardElement({
+      const config = {
         type: "map",
         entities: [key],
         hours_to_show: 0,
         default_zoom: 15,
-      });
+      };
+      let card;
+      if (helpers?.createCardElement) {
+        card = helpers.createCardElement(config);
+      } else if (customElements.get("hui-map-card")) {
+        card = document.createElement("hui-map-card");
+        card.setConfig(config);
+      } else {
+        throw new Error("Native map unavailable");
+      }
       card.hass = this._hass;
       this.mapCard = card;
       this.mapKey = key;
-      this.shadowRoot.getElementById?.("parking-map")?.append(card);
+      this.shadowRoot.getElementById?.("parking-map")?.replaceChildren(card);
     } catch {
       // Native more-info remains available; do not send coordinates to another provider.
+      if (
+        this.scopeVersion === scope &&
+        this.tab === "Location" &&
+        this.row("device_tracker.position")?.entity_id === key
+      ) {
+        const currentHost = this.shadowRoot.getElementById?.("parking-map");
+        if (currentHost) {
+          currentHost.textContent = this.tr(
+            "Parking map unavailable. Use a Home Assistant map card.",
+          );
+        }
+      }
     } finally {
       this.mapLoading = false;
       if (
