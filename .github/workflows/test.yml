@@ -31,7 +31,14 @@ jobs:
           node --input-type=module --check < custom_components/audiconnect/v3/frontend/vehicle.js
           node --test tests/test_v3_workbench_ui.mjs tests/test_v3_vehicle_ui.mjs
 
-      - name: Consumer panel browser interaction and responsive layout
+      - name: Install WebKit test browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.57.0
+          npx playwright install --with-deps webkit
+
+      - name: Panel browser interaction and responsive layout
+        env:
+          AUDICONNECT_WEBKIT: "1"
         run: node --test tests/test_v3_vehicle_browser.mjs
 
   lint:

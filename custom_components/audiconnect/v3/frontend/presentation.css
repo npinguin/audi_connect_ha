@@ -27,7 +27,9 @@ td,th{padding:10px;border-bottom:1px solid var(--divider-color,#e2e8f0);text-ali
 .panel-load-status{margin:16px;color:var(--secondary-text-color)}
 /* Vehicle-specific layout. */
 :host(audiconnect-vehicle-panel) section{margin:12px 0 24px}
-:host(audiconnect-vehicle-panel) .actions{margin-top:auto}
+.actions{margin-top:auto}
+.editor{display:flex;gap:6px;align-items:center}
+.editor input,.editor select{min-width:0;flex:1;width:auto}
 :host(audiconnect-vehicle-panel) table{table-layout:fixed}
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 header strong{font-size:1.35rem}
@@ -76,8 +78,8 @@ header strong{font-size:1.35rem}
 /* Engineering-specific layouts. */
 :host(audiconnect-v3-panel){line-height:var(--ha-line-height-normal,1.6)}
 :host(audiconnect-v3-panel) p{line-height:1.5;color:var(--secondary-text-color,#64748b)}
-:host(audiconnect-v3-panel) h2{margin-bottom:18px}
-:host(audiconnect-v3-panel) :is(select,textarea,input){width:100%}
+input[type=checkbox]{min-height:0;padding:0}
+:host(audiconnect-v3-panel) :where(select,textarea,input){width:100%}
 :host(audiconnect-v3-panel) .actions{margin-top:15px}
 :host(audiconnect-v3-panel) .top .actions{margin:0;align-items:center}
 :host(audiconnect-v3-panel) table{font-size:var(--ha-font-size-m,14px)}
@@ -110,10 +112,10 @@ header strong{font-size:1.35rem}
         .cap-card .subline{line-height:1.45;margin-top:5px}
         .state{display:inline-flex;align-items:center;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:650;background:var(--secondary-background-color,#eee);white-space:normal;overflow-wrap:anywhere}
         .state.good{color:var(--success-color,#237647)} .state.warn{color:var(--warning-color,#a36100)} .state.bad{color:var(--error-color,#c62828)}
-        .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.metrics .card{padding:16px}.metrics .stat{font-size:26px}.metrics .summary{margin-top:4px}
+        .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.metrics .stat{font-size:26px}.metrics .summary{margin-top:4px}
         .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.section-head h2{margin:0}.cap-card:hover{border-color:var(--primary-color)}
         .cap-card .eyeline{justify-content:space-between}.cap-card .stat{font-size:22px}.cap-card .subline{font-size:13px}
-        .function-tabs{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}
+        .function-tabs{margin:16px 0}
         .compact{padding:14px 18px}.finding{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--divider-color)}
         @container(max-width:780px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.finding{align-items:flex-start}}
         .eyeline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -139,4 +141,4 @@ header strong{font-size:1.35rem}
 @container(max-width:780px){:host(audiconnect-v3-panel) main{padding:18px 12px}.grid,.cards,.cap-grid{grid-template-columns:minmax(0,1fr)}:host(audiconnect-v3-panel) h1{font-size:21px}.metrics .stat{font-size:21px}.metrics button{max-width:100%;overflow-wrap:anywhere}.line>label{min-width:0;max-width:100%}.finding{flex-wrap:wrap}}
       
 /* Named workbench layout utilities replace repeated static inline styles. */
-.section-space{margin-bottom:18px}.section-block{margin:18px 0}.space-top{margin-top:18px}.space-top-small{margin-top:12px}.space-top-large{margin-top:20px}.toolbar.flush{padding-top:0}.metric-caption{font-size:13px}.heading-caption{font-size:14px}.strong-summary{font-weight:700;padding:8px 0}.approval-line{display:flex!important;gap:8px;align-items:center}.approval-line input{width:auto!important}pre[data-evidence]{max-height:none;user-select:text}
+.section-space{margin-bottom:18px}.section-block{margin:18px 0}.space-top{margin-top:18px}.space-top-small{margin-top:12px}.space-top-large{margin-top:20px}.toolbar.flush{padding-top:0}.metric-caption{font-size:13px}.heading-caption{font-size:14px}.strong-summary{font-weight:700;padding:8px 0}.approval-line{display:flex!important;gap:8px;align-items:center} .approval-line input{width:auto}pre[data-evidence]{max-height:none;user-select:text}
