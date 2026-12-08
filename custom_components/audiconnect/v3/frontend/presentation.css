@@ -194,6 +194,7 @@ header strong {
 }
 .hero {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 18px;
   border: 1px solid var(--divider-color);
@@ -222,6 +223,19 @@ header strong {
 .hero-head select {
   max-width: 45%;
   min-width: 0;
+}
+@container (max-width:480px) {
+  .hero-head {
+    flex-direction: column;
+  }
+  .hero-head > div,
+  .hero-head select {
+    width: 100%;
+    max-width: 100%;
+  }
+  .hero-footer {
+    flex-wrap: wrap;
+  }
 }
 .hero-status {
   font-size: 0.9rem;
@@ -259,6 +273,7 @@ header strong {
 }
 .overview-layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
@@ -334,7 +349,9 @@ header strong {
   padding: 0;
   min-height: 24px;
   text-align: inherit;
+  min-width: 0;
   max-width: 100%;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 .entity-value:hover {

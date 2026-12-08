@@ -290,9 +290,25 @@ function browserJourney() {
         "Shared theme survives render",
       );
     };
-    const overflow = () =>
-      root.querySelector("main").scrollWidth <=
-      root.querySelector("main").clientWidth + 1;
+    const overflow = () => {
+      const main = root.querySelector("main");
+      if (main.scrollWidth <= main.clientWidth + 1) return true;
+      const bounds = main.getBoundingClientRect();
+      const offenders = [...main.querySelectorAll("*")]
+        .filter(
+          (el) =>
+            el.getBoundingClientRect().right > bounds.right + 1 ||
+            el.scrollWidth > el.clientWidth + 1,
+        )
+        .slice(0, 12)
+        .map(
+          (el) =>
+            el.tagName + "." + el.className + ": " + el.scrollWidth + "/" + el.clientWidth,
+        );
+      throw new Error(
+        "Panel overflow " + main.scrollWidth + "/" + main.clientWidth + ": " + offenders.join(", "),
+      );
+    };
     const tab = (key) => {
       root.querySelector("nav button[data-tab='" + key + "']").click();
       assert(overflow(), key + " overflow");
@@ -744,7 +760,7 @@ function browserJourney() {
     document.body.dataset.result = "FAIL";
     const out = document.createElement("pre");
     out.id = "browser-failure";
-    out.textContent = err.stack;
+    out.textContent = String(err) + "\n" + err.stack;
     document.body.append(out);
   });
 }
@@ -1110,7 +1126,7 @@ function workbenchJourney() {
     document.body.dataset.result = "FAIL";
     const out = document.createElement("pre");
     out.id = "browser-failure";
-    out.textContent = error.stack;
+    out.textContent = String(error) + "\n" + error.stack;
     document.body.append(out);
   });
 }
