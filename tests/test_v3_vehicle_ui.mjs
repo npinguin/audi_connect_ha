@@ -11,18 +11,43 @@ const panelLabels = JSON.parse(
 let Panel;
 class FakeElement {
   attachShadow() {
-    this.shadowRoot = { addEventListener() {}, innerHTML: "" };
+    this.shadowRoot = fakePanelRoot();
     return this.shadowRoot;
   }
   dispatchEvent(event) {
     this.event = event;
   }
 }
+const presentationSource = fs
+  .readFileSync("custom_components/audiconnect/v3/frontend/presentation.js", "utf8")
+  .replace("import.meta.url", '"https://test.invalid/presentation.js"')
+  .replace("export function", "function");
+const panelSource = (file) =>
+  presentationSource +
+  "\n" +
+  fs.readFileSync(file, "utf8").replace(/^import .*presentation\.js";\n/, "");
+function fakePanelRoot() {
+  const root = {
+    addEventListener() {},
+    getElementById() {
+      return null;
+    },
+    ownerDocument: {
+      createElement() {
+        return { addEventListener() {}, setAttribute() {} };
+      },
+    },
+    append(...children) {
+      this.content = children.at(-1);
+    },
+    get innerHTML() {
+      return this.content?.innerHTML || "";
+    },
+  };
+  return root;
+}
 vm.runInNewContext(
-  fs.readFileSync(
-    "custom_components/audiconnect/v3/frontend/vehicle.js",
-    "utf8",
-  ),
+  panelSource("custom_components/audiconnect/v3/frontend/vehicle.js"),
   {
     HTMLElement: FakeElement,
     URL,

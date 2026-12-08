@@ -256,12 +256,32 @@ function browserJourney() {
     panel.hass = hass;
     await tick();
     const root = panel.shadowRoot;
+    const stylesheet = root.querySelector('link[rel="stylesheet"]');
+    assert(stylesheet, "Shared stylesheet exists");
+    if (root.querySelector("main").parentElement.hidden)
+      await new Promise((resolve, reject) => {
+        stylesheet.addEventListener("load", resolve, { once: true });
+        stylesheet.addEventListener("error", reject, { once: true });
+      });
+    const main = root.querySelector("main");
+    const shell = main.parentElement;
+    assert(!shell.hidden, "Styled content is visible");
+    assert(
+      getComputedStyle(root.querySelector("button")).minHeight === "44px",
+      "Shared stylesheet is actually applied",
+    );
+    const retainedStyle = () => {
+      assert(root.querySelector('link[rel="stylesheet"]') === stylesheet, "Stylesheet survives render");
+      assert(root.querySelector("main").parentElement === shell, "Content shell survives render");
+      assert(!shell.hidden, "Content stays visible");
+    };
     const overflow = () =>
       root.querySelector("main").scrollWidth <=
       root.querySelector("main").clientWidth + 1;
     const tab = (key) => {
       root.querySelector("nav button[data-tab='" + key + "']").click();
       assert(overflow(), key + " overflow");
+      retainedStyle();
     };
     const menu = root.querySelector("header button[data-ha-menu]");
     let menuEvent;
@@ -690,6 +710,7 @@ function browserJourney() {
       !root.querySelector("a[href*='config_entry=']"),
       "Account admin link denied",
     );
+    retainedStyle();
     document.body.dataset.result = "PASS";
   }
   verify().catch((err) => {
@@ -836,6 +857,25 @@ function workbenchJourney() {
     );
     calls.length = 0;
     const root = panel.shadowRoot;
+    const stylesheet = root.querySelector('link[rel="stylesheet"]');
+    assert(stylesheet, "Shared stylesheet exists");
+    if (root.querySelector("main").parentElement.hidden)
+      await new Promise((resolve, reject) => {
+        stylesheet.addEventListener("load", resolve, { once: true });
+        stylesheet.addEventListener("error", reject, { once: true });
+      });
+    const main = root.querySelector("main");
+    const shell = main.parentElement;
+    assert(!shell.hidden, "Styled content is visible");
+    assert(
+      getComputedStyle(root.querySelector("button")).minHeight === "44px",
+      "Shared stylesheet is actually applied",
+    );
+    const retainedStyle = () => {
+      assert(root.querySelector('link[rel="stylesheet"]') === stylesheet, "Stylesheet survives render");
+      assert(root.querySelector("main").parentElement === shell, "Content shell survives render");
+      assert(!shell.hidden, "Content stays visible");
+    };
     const overflow = () => {
       const main = root.querySelector("main");
       return main.scrollWidth <= main.clientWidth + 1;
@@ -1022,6 +1062,7 @@ function workbenchJourney() {
       "Route selection and invalid approval never send a command",
     );
     assert(overflow(), "Control editor fits panel");
+    retainedStyle();
     document.body.dataset.result = "PASS";
   }
   verify().catch((error) => {
@@ -1055,18 +1096,10 @@ function fixture(width, theme, workspace) {
     (workbench
       ? "<audiconnect-v3-panel></audiconnect-v3-panel>"
       : "<audiconnect-vehicle-panel></audiconnect-vehicle-panel>") +
-    '<script src="' +
+    '<script type="module">import "' +
     (workbench ? workbenchPanelScript : panelScript) +
-    '"></script>' +
-    (workbench
-      ? ""
-      : "<script>(() => {\n" +
-        fs.readFileSync(
-          "custom_components/audiconnect/v3/frontend/panel.js",
-          "utf8",
-        ) +
-        "\n})();</script>") +
-    "<script>" +
+    '";' +
+    (workbench ? "" : 'import "' + workbenchPanelScript + '";') +
     (workbench ? workbenchScript : browserScript) +
     "</script></body></html>"
   );
@@ -1102,6 +1135,7 @@ for (const workspace of ["consumer", "workbench"])
               [
                 "--headless",
                 "--no-sandbox",
+                "--allow-file-access-from-files",
                 "--disable-dev-shm-usage",
                 "--disable-background-networking",
                 "--no-first-run",

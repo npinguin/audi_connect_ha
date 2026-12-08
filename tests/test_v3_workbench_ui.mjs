@@ -9,29 +9,51 @@ let archiveBlob;
 let revokedUrls = [];
 class FakeElement {
   attachShadow() {
-    this.shadowRoot = {
-      addEventListener() {},
-      innerHTML: "",
-      getElementById() {
-        return null;
-      },
-    };
+    this.shadowRoot = fakePanelRoot();
     return this.shadowRoot;
   }
 }
+const presentationSource = fs
+  .readFileSync("custom_components/audiconnect/v3/frontend/presentation.js", "utf8")
+  .replace("import.meta.url", '"https://test.invalid/presentation.js"')
+  .replace("export function", "function");
+const panelSource = (file) =>
+  presentationSource +
+  "\n" +
+  fs.readFileSync(file, "utf8").replace(/^import .*presentation\.js";\n/, "");
+function fakePanelRoot() {
+  const root = {
+    addEventListener() {},
+    getElementById() {
+      return null;
+    },
+    ownerDocument: {
+      createElement() {
+        return { addEventListener() {}, setAttribute() {} };
+      },
+    },
+    append(...children) {
+      this.content = children.at(-1);
+    },
+    get innerHTML() {
+      return this.content?.innerHTML || "";
+    },
+  };
+  return root;
+}
 vm.runInNewContext(
-  fs.readFileSync("custom_components/audiconnect/v3/frontend/panel.js", "utf8"),
+  panelSource("custom_components/audiconnect/v3/frontend/panel.js"),
   {
     HTMLElement: FakeElement,
     Blob,
-    URL: {
-      createObjectURL(blob) {
+    URL: class extends URL {
+      static createObjectURL(blob) {
         archiveBlob = blob;
         return "blob:test-archive";
-      },
-      revokeObjectURL(url) {
+      }
+      static revokeObjectURL(url) {
         revokedUrls.push(url);
-      },
+      }
     },
     setTimeout(callback) {
       callback();
