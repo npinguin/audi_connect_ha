@@ -828,7 +828,7 @@ async def ws_trip_history(hass, connection, msg):
 
 
 def _panel_module_url(frontend_dir: Path, filename: str = "panel.js") -> str:
-    """Invalidate the browser cache only when the packaged script changes."""
+    """Invalidate the browser cache when the packaged asset changes."""
     digest = sha256((frontend_dir / filename).read_bytes()).hexdigest()[:16]
     return f"/audiconnect_v3/{filename}?v={digest}"
 
@@ -894,9 +894,15 @@ async def async_setup_vehicle_dashboard(hass) -> None:
         workbench_url = await hass.async_add_executor_job(
             _panel_module_url, frontend_dir, "panel.js"
         )
+        presentation_url = await hass.async_add_executor_job(
+            _panel_module_url, frontend_dir, "presentation.css"
+        )
         await panel_custom.async_register_panel(
             hass,
-            config={"workbench_module_url": workbench_url},
+            config={
+                "workbench_module_url": workbench_url,
+                "presentation_url": presentation_url,
+            },
             webcomponent_name="audiconnect-vehicle-panel",
             frontend_url_path=_VEHICLE_PANEL,
             module_url=module_url,

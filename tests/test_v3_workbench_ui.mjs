@@ -9,29 +9,55 @@ let archiveBlob;
 let revokedUrls = [];
 class FakeElement {
   attachShadow() {
-    this.shadowRoot = {
-      addEventListener() {},
-      innerHTML: "",
-      getElementById() {
-        return null;
-      },
-    };
+    this.shadowRoot = fakePanelRoot();
     return this.shadowRoot;
   }
 }
+const presentationSource = fs
+  .readFileSync(
+    "custom_components/audiconnect/v3/frontend/presentation.js",
+    "utf8",
+  )
+  .replace("import.meta.url", '"https://test.invalid/presentation.js"')
+  .replace("export function", "function");
+const panelSource = (file) =>
+  presentationSource +
+  "\n" +
+  fs.readFileSync(file, "utf8").replace(/^import .*presentation\.js";\n/, "");
+function fakePanelRoot() {
+  const root = {
+    addEventListener() {},
+    getElementById() {
+      return null;
+    },
+    ownerDocument: {
+      createElement() {
+        return { addEventListener() {}, setAttribute() {} };
+      },
+    },
+    append(...children) {
+      this.stylesheet = children[0];
+      this.content = children.at(-1);
+    },
+    get innerHTML() {
+      return this.content?.innerHTML || "";
+    },
+  };
+  return root;
+}
 vm.runInNewContext(
-  fs.readFileSync("custom_components/audiconnect/v3/frontend/panel.js", "utf8"),
+  panelSource("custom_components/audiconnect/v3/frontend/panel.js"),
   {
     HTMLElement: FakeElement,
     Blob,
-    URL: {
-      createObjectURL(blob) {
+    URL: class extends URL {
+      static createObjectURL(blob) {
         archiveBlob = blob;
         return "blob:test-archive";
-      },
-      revokeObjectURL(url) {
+      }
+      static revokeObjectURL(url) {
         revokedUrls.push(url);
-      },
+      }
     },
     setTimeout(callback) {
       callback();
@@ -264,12 +290,14 @@ test("HA-native Workbench groups by the vehicle's API family", () => {
   };
   panel.apiFamily = "cariad";
   panel.render();
-  assert.match(panel.shadowRoot.innerHTML, /ha-font-family-body/);
+  const stylesheet = panel.shadowRoot.stylesheet;
+  assert.equal(stylesheet.rel, "stylesheet");
+  assert.equal(stylesheet.href, "https://test.invalid/presentation.css");
   assert.match(panel.shadowRoot.innerHTML, /Engineering Workbench/);
-  assert.match(panel.shadowRoot.innerHTML, /1 readable/);
   assert.match(panel.shadowRoot.innerHTML, /1 readable/);
   panel.apiFamily = "all";
   panel.render();
+  assert.equal(panel.shadowRoot.stylesheet, stylesheet);
   assert.match(panel.shadowRoot.innerHTML, /\/ 2 readable/);
 });
 

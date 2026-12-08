@@ -1,3 +1,4 @@
+import { renderPanelContent } from "./presentation.js";
 /* Audi Connect V3 — local administrator development panel (zero dependencies).
  * Uses authenticated Home Assistant WebSocket API. Never reads bearer tokens.
  * In a user-action test, HTTP success is not proof the physical car acted.
@@ -68,11 +69,6 @@ const stateTone = (value) =>
         : "neutral";
 const pill = (value, label) =>
   `<span class="state ${stateTone(value)}">${escapeHTML(label || friendly(value))}</span>`;
-
-const PRESENTATION_URL =
-  typeof document !== "undefined" && document.currentScript?.src
-    ? new URL("presentation.css", document.currentScript.src).href
-    : "/audiconnect_v3/presentation.css";
 
 class AudiConnectV3Panel extends HTMLElement {
   constructor() {
@@ -1860,9 +1856,9 @@ class AudiConnectV3Panel extends HTMLElement {
         : "<p>No execution recorded for this route.</p>";
     return `<div class="callout" data-copy-evidence><div class="actions"><b data-evidence-status>HTTP ${escapeHTML(detail.http_status ?? "—")} · ${escapeHTML(this.localTime(detail.at))}</b>${this.evidenceCopyButton("all", "Copy request &amp; response")}</div>
       <h3>Request sent</h3>
-      ${detail.request ? `${this.evidenceCopyButton("request", "Copy request")}<pre data-evidence="request" style="max-height:none;user-select:text">${json(detail.request.payload)}</pre>` : "<p>Actual request was not recorded for this execution.</p>"}
+      ${detail.request ? `${this.evidenceCopyButton("request", "Copy request")}<pre data-evidence="request">${json(detail.request.payload)}</pre>` : "<p>Actual request was not recorded for this execution.</p>"}
       <h3>${detail.operation === "graphql.inventory.vehicleList" ? "Response received · selected vehicle only" : "Response received"}</h3>
-      ${this.evidenceCopyButton("response", "Copy response")}<pre data-evidence="response" style="max-height:none;user-select:text">${json(detail.payload)}</pre>
+      ${this.evidenceCopyButton("response", "Copy response")}<pre data-evidence="response">${json(detail.payload)}</pre>
       <p class="helper" data-evidence-note>Masked JSON · ${detail.truncated || detail.request?.truncated ? "Size limit reached; partial evidence." : "Within local inspection limits."} ${detail.operation === "graphql.inventory.vehicleList" ? "Read-only inventory query; other vehicles excluded." : "HTTP acceptance is not physical confirmation."}</p>
     </div>`;
   }
@@ -2097,90 +2093,7 @@ class AudiConnectV3Panel extends HTMLElement {
       this.controlAction ? this.controlCapability : this.category,
     );
     const canActivateRead = chosen?.activation_allowed === true;
-    const bg = "var(--primary-background-color, #f8fafc)";
-    const body = "var(--primary-text-color, #111827)";
     const html = `
-      <style>
-        @import url("${PRESENTATION_URL}");
-        :host {display:block; container-type:inline-size; min-height:100%; background:${bg}; color:${body};
-          font-family:var(--ha-font-family-body,Roboto,Noto,sans-serif);font-size:var(--ha-font-size-m,16px);line-height:var(--ha-line-height-normal,1.6);}
-         *{box-sizing:border-box}
-        main{max-width:1240px;margin:auto;padding:clamp(12px,3cqi,32px)}
-        .eyebrow{letter-spacing:.12em;text-transform:uppercase;font-weight:700;
-          font-size:var(--ha-font-size-s,12px);color:var(--secondary-text-color,#64748b)}
-        h1{font-size:var(--ha-font-size-2xl,24px);margin:8px 0 4px;font-weight:750}
-        h2{font-size:var(--ha-font-size-xl,20px);margin:0 0 18px}
-        p{line-height:1.5;color:var(--secondary-text-color,#64748b)}
-        .top,.toolbar,.line{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-        .toolbar{justify-content:flex-start;padding:10px 0}.toolbar label{margin:0}.toolbar .tool{min-width:0;flex:1 1 200px}.filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}.filter-grid .toolbar{display:block}.filter-grid label{display:block;margin-bottom:6px}.context{margin:12px 0 18px}.context summary{cursor:pointer;font-weight:650;padding:10px 0}
-        .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:18px}
-        .card{border-radius:16px;background:var(--card-background-color,white);
-          border:1px solid var(--divider-color,#e2e8f0);padding:16px;min-width:0}
-        .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
-        .stat{font-size:20px;font-weight:700;margin-top:8px;overflow-wrap:anywhere}
-        label{font-size:var(--ha-font-size-m,14px);color:var(--secondary-text-color,#64748b);display:block;font-weight:700;margin-bottom:6px}
-        select,textarea,input{width:100%;font:inherit;padding:10px 12px;border:1px solid
-          var(--divider-color,#d1d5db);border-radius:8px;background:var(--card-background-color,white);
-          color:inherit}
-        textarea{font-family:var(--ha-font-family-code,monospace);font-size:var(--ha-font-size-m,14px);line-height:1.5;resize:vertical}
-        .tool{min-width:0;flex:1;max-width:360px}
-        button{font:inherit;min-height:44px;border:1px solid var(--divider-color,#cbd5e1);
-          border-radius:8px;background:var(--card-background-color,white);
-          color:inherit;padding:10px 15px;cursor:pointer;font-weight:650}
-        button.primary{background:var(--primary-color,#2366a6);border-color:var(--primary-color,#2366a6);color:var(--text-primary-color,#fff)}
-        button:disabled{opacity:.42;cursor:not-allowed}
-        .badge{display:inline-block;font-size:var(--ha-font-size-s,12px);border:1px solid var(--divider-color,#cbd5e1);
-          border-radius:20px;padding:4px 9px;font-weight:700}
-        .route{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 0;
-          border-bottom:1px solid var(--divider-color,#e2e8f0);font-size:var(--ha-font-size-m,14px)}
-        code{overflow-wrap:anywhere;font-family:var(--ha-font-family-code,monospace)}
-        .summary{font-size:var(--ha-font-size-m,14px);margin-top:12px}
-        .error{padding:12px;border:1px solid #d97706;border-radius:9px;margin:14px 0}
-        .warn{border-left:3px solid #d97706;padding:12px;background:var(--secondary-background-color,#f8fafc)}
-        .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}.top .actions{margin:0;align-items:center}.top a{color:inherit;text-decoration:none;border:1px solid var(--divider-color);border-radius:10px;padding:9px 13px}
-        pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--secondary-background-color,#f8fafc);
-          padding:14px;border-radius:9px;font-size:var(--ha-font-size-m,14px);max-height:340px;overflow:auto}
-        .foot{font-size:var(--ha-font-size-m,14px);margin-top:25px}
-        .cap-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
-        .cap-card{width:100%;padding:16px;text-align:left}
-        .cap-card b{font-size:var(--ha-font-size-l,16px)}
-        .cap-card .subline{line-height:1.45;margin-top:5px}
-        .state{display:inline-flex;align-items:center;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:650;background:var(--secondary-background-color,#eee);white-space:normal;overflow-wrap:anywhere}
-        .state.good{color:var(--success-color,#237647)} .state.warn{color:var(--warning-color,#a36100)} .state.bad{color:var(--error-color,#c62828)}
-        .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.metrics .card{padding:16px}.metrics .stat{font-size:26px}.metrics .summary{margin-top:4px}
-        .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.section-head h2{margin:0}.cap-card:hover{border-color:var(--primary-color)}
-        .cap-card .eyeline{justify-content:space-between}.cap-card .stat{font-size:22px}.cap-card .subline{font-size:13px}.cap-card b{font-size:16px}
-        .function-tabs{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}.function-tabs button.current{border-color:var(--primary-color);color:var(--primary-color)}
-        .compact{padding:14px 18px}.muted{color:var(--secondary-text-color)}.finding{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--divider-color)}
-        .steps{display:flex;gap:8px;overflow:auto;flex-wrap:nowrap;padding:0 0 14px;scrollbar-width:thin}.steps button{white-space:nowrap;flex:0 0 auto;text-align:center;min-width:0;border:0;border-radius:24px;background:transparent}.steps button.current{background:var(--primary-text-color);color:var(--primary-background-color);box-shadow:none}
-        @container(max-width:780px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.finding{align-items:flex-start}}
-        .eyeline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-        .callout{background:var(--secondary-background-color,#f8fafc);padding:15px;border-radius:9px}
-        .attribute-row{display:flex;justify-content:space-between;align-items:center;gap:16px;
-          border-top:1px solid var(--divider-color,#e2e8f0);padding:11px 0}
-        .attribute-row button{text-align:center;flex:0 0 auto;overflow-wrap:anywhere}
-        .helper{font-size:var(--ha-font-size-m,14px);margin:9px 0;color:var(--secondary-text-color,#64748b)}
-        .coverage-table{overflow-x:auto;min-width:0;max-width:100%}.entity-link{font-size:12px;max-width:100%;overflow-wrap:anywhere;text-align:left;white-space:normal;padding:4px 7px;margin:2px;color:var(--primary-color)}
-        table{width:100%;border-collapse:collapse;font-size:var(--ha-font-size-m,14px)}
-        th{text-align:left;font-weight:700;color:var(--secondary-text-color,#64748b);
-          padding:11px 10px;position:sticky;top:0;background:var(--card-background-color,white);
-          border-bottom:1px solid var(--divider-color,#d1d5db)}
-        td{padding:11px 10px;vertical-align:top;border-bottom:1px solid var(--divider-color,#e2e8f0)}
-        .subline{font-size:var(--ha-font-size-m,14px);color:var(--secondary-text-color);margin-top:5px;line-height:1.5}
-        .coverage-note{font-size:var(--ha-font-size-m,14px);margin:10px 0 0}
-        .family-toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0}
-        .family-toolbar select{width:auto;min-width:min(100%,240px);max-width:100%}
-        .discovery-summary{padding:16px;border-radius:12px;background:var(--secondary-background-color,#f3f6f9);margin:14px 0 18px}
-        .family-hint{color:var(--secondary-text-color);font-size:var(--ha-font-size-m,14px)}
-         .record{border-top:1px solid var(--divider-color);padding:12px 0}
-        .record summary{cursor:pointer;font-weight:600}
-        .definition-row{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,3fr);align-items:center;gap:8px;margin:6px 0}
-        .definition-row label{margin:0}
-        @container(max-width:600px){.definition-row{grid-template-columns:1fr}}
-        .family-select{width:280px;max-width:100%}
-        @container(max-width:780px){.attribute-row{align-items:stretch;flex-direction:column}.attribute-row button{width:100%}}
-        @container(max-width:780px){main{padding:18px 12px}.grid,.cards,.cap-grid{grid-template-columns:minmax(0,1fr)}h1{font-size:21px}.metrics .stat{font-size:21px}.metrics button{max-width:100%;overflow-wrap:anywhere}.line>label{min-width:0;max-width:100%}.finding{flex-wrap:wrap}}
-      </style>
       <main aria-busy="${this.loading ? "true" : "false"}">
         <div class="top">
           <div><div class="eyebrow">Audi Connect · Engineering</div>
@@ -2218,7 +2131,7 @@ class AudiConnectV3Panel extends HTMLElement {
         </nav>
         <details class="context card" ${this.step !== 1 || this.searchText || this.capabilityFilter || this.entityFilter ? "open" : ""}>
           <summary>Search and filter engineering evidence</summary><div class="filter-grid">
-        <div class="toolbar" style="padding-top:0"><label for="global-search">Search capabilities, entities and API fields</label><input id="global-search" type="search" value="${escapeHTML(this.searchText)}" placeholder="e.g. model, charging, media.longName"></div>
+        <div class="toolbar flush"><label for="global-search">Search capabilities, entities and API fields</label><input id="global-search" type="search" value="${escapeHTML(this.searchText)}" placeholder="e.g. model, charging, media.longName"></div>
         <div class="toolbar"><label for="capability-filter">Capability</label><select id="capability-filter"><option value="">All capabilities</option>${[
           ...new Set(
             rows
@@ -2244,7 +2157,7 @@ class AudiConnectV3Panel extends HTMLElement {
         ${this.error ? `<div class="error" role="alert">${escapeHTML(this.error)}</div>` : ""}
         ${
           car && this.pending
-            ? `<section class="card" style="margin-bottom:18px">
+            ? `<section class="card section-space">
           <div class="warn"><b>Pending engineering test: ${escapeHTML(this.actionName(this.pending.capability, this.pending.action))}</b>
             <p>Route: ${escapeHTML(this.pending.operation)} · HTTP ${escapeHTML(this.pending.http_status ?? "not observed")} · ${escapeHTML(this.localTime(this.pending.started_at * 1000))}</p><p>Check the actual result on the car. Worked or Did not work closes this test; Not sure keeps it pending. No review sends another command. Normal controls for this capability and other engineering tests are paused until review.</p>
             <div class="actions">
@@ -2261,7 +2174,7 @@ class AudiConnectV3Panel extends HTMLElement {
             ? this.unresolvedCommands()
                 .map(
                   (command) =>
-                    `<section class="card warn" style="margin-bottom:18px"><b>${escapeHTML(friendly(command.capability))} · ${this.reviewRequired(command) ? "review required" : "last command outcome uncertain"}</b><p>Previous command: <b>${escapeHTML(command.operation)}</b> · ${escapeHTML(command.state)} ${command.http_status ? "· HTTP " + escapeHTML(command.http_status) : ""} · ${escapeHTML(this.localTime(command.started_at * 1000))}</p><p>Other capabilities remain available. Read-only polling and query experiments remain available. ${this.reviewRequired(command) ? "Inspect the actual vehicle before acknowledging uncertainty." : "Check the vehicle; you can retry explicitly after the short cooldown. No review required."} No command is replayed or marked successful.</p><button data-action="review-normal" data-command="${escapeHTML(command.command_id)}" ${this.loading ? "disabled" : ""}>${this.reviewRequired(command) ? "I inspected the vehicle — acknowledge uncertainty" : "Dismiss warning after checking vehicle"}</button></section>`,
+                    `<section class="card warn section-space"><b>${escapeHTML(friendly(command.capability))} · ${this.reviewRequired(command) ? "review required" : "last command outcome uncertain"}</b><p>Previous command: <b>${escapeHTML(command.operation)}</b> · ${escapeHTML(command.state)} ${command.http_status ? "· HTTP " + escapeHTML(command.http_status) : ""} · ${escapeHTML(this.localTime(command.started_at * 1000))}</p><p>Other capabilities remain available. Read-only polling and query experiments remain available. ${this.reviewRequired(command) ? "Inspect the actual vehicle before acknowledging uncertainty." : "Check the vehicle; you can retry explicitly after the short cooldown. No review required."} No command is replayed or marked successful.</p><button data-action="review-normal" data-command="${escapeHTML(command.command_id)}" ${this.loading ? "disabled" : ""}>${this.reviewRequired(command) ? "I inspected the vehicle — acknowledge uncertainty" : "Dismiss warning after checking vehicle"}</button></section>`,
                 )
                 .join("")
             : ""
@@ -2300,14 +2213,14 @@ class AudiConnectV3Panel extends HTMLElement {
                   Number(!!identitySummary.powertrain);
                 return `<button class="cap-card card" data-action="open-capability" data-capability="${escapeHTML(cap)}">
                 <div class="eyeline"><b>${escapeHTML(domainName(cap))}</b><span>›</span></div>
-                <div class="stat">${isIdentity ? knownIdentity : rr.length} <span class="muted" style="font-size:13px">/ ${isIdentity ? "3 identity fields" : ar.length + " readable"}</span></div>
+                <div class="stat">${isIdentity ? knownIdentity : rr.length} <span class="muted metric-caption">/ ${isIdentity ? "3 identity fields" : ar.length + " readable"}</span></div>
                 <div class="subline">${isIdentity ? (identitySummary.last_known ? "Last-known manufacturer model" : identitySummary.manufacturer_model ? "Manufacturer model observed" : "Manufacturer model missing") : ca.filter((r) => r.enabled).length + " / " + ca.length + " controls enabled"}</div>
                 ${isIdentity && identitySummary.powertrain ? `<div class="subline">Powertrain: ${escapeHTML(friendly(identitySummary.powertrain))} · ${identitySummary.oem_drivetrain ? "OEM inventory present" : "Reconciled telemetry"}</div>` : ""}
                 <div class="subline">${issues ? pill("mapping_pending", issues + " to review") : pill("neutral", "No reported findings")}</div>
               </button>`;
               })
               .join("")}</div>
-            <section class="card" style="margin:18px 0">
+            <section class="card section-block">
               <div class="section-head"><h2>Next actions</h2><button data-action="step-4">All findings</button></div>
               ${
                 nextActions
@@ -2320,14 +2233,14 @@ class AudiConnectV3Panel extends HTMLElement {
               }
               <p class="muted">Historical tests and mapping observations remain in API Log.</p>
             </section>
-            <section class="card compact" style="margin:18px 0"><div class="section-head"><h2>Trip archive</h2><button data-action="download-trip-archive" ${this.loading ? "disabled" : ""}>Download trip archive (JSON)</button></div><p>All locally observed completed trips, including private trip times and consumption. No new Audi request. Keep the file private.</p></section>
+            <section class="card compact section-block"><div class="section-head"><h2>Trip archive</h2><button data-action="download-trip-archive" ${this.loading ? "disabled" : ""}>Download trip archive (JSON)</button></div><p>All locally observed completed trips, including private trip times and consumption. No new Audi request. Keep the file private.</p></section>
             <section class="card compact"><div class="section-head"><h2>Home Assistant</h2><button data-action="step-4">Details</button></div><div>${escapeHTML(projection.registered ?? "—")} registered · ${escapeHTML(projection.projected ?? "—")} projected <span class="muted">· account scope</span></div></section>
           </section>`
               : ""
           }
           ${
             this.step === 4
-              ? `<section class="card" data-view="evidence" style="margin-bottom:18px">
+              ? `<section class="card section-space" data-view="evidence">
             <div class="section-head"><h2>API Log</h2><span class="muted">${escapeHTML(family.toUpperCase())}</span></div>
             ${this.step === 4 ? this.sourceDiscovery(families, family) : ""}
             <details><summary>All findings · ${findings.length}</summary>${findings.map((f, i) => `<div class="finding"><div><b>${escapeHTML(friendly(f.reason))}</b><div class="subline">${escapeHTML(f.operation || f.attribute || "Vehicle")}</div></div><button data-action="inspect-finding" data-index="${i}">Review</button></div>`).join("")}</details>
@@ -2338,7 +2251,7 @@ class AudiConnectV3Panel extends HTMLElement {
               .join(
                 " · ",
               )}</p><p>${escapeHTML(counts.v2_attribute_inventory ?? 0)} historical attributes · ${escapeHTML(counts.v2_control_inventory ?? 0)} historical controls · ${escapeHTML(counts.observed_jobs ?? 0)} observed jobs</p></details>
-            <div style="margin-top:20px"></div>
+            <div class="space-top-large"></div>
             <h2>API operations · validation matrix</h2>
             ${this.focusOperation ? `<div class="callout">Focused on ${escapeHTML(this.focusOperation)} <button data-action="clear-operation">Show all operations</button></div>` : ""}
             <p>Tested, active, schema validity and physical confirmation are independent. HTTP 2xx/207 alone is not proof of a working command or complete mapping.</p>
@@ -2373,7 +2286,7 @@ class AudiConnectV3Panel extends HTMLElement {
               }</tbody>
             </table></div>
             <details>
-              <summary style="cursor:pointer;font-weight:700;padding:8px 0">
+              <summary class="strong-summary">
                 Technical evidence — ${escapeHTML(filteredRows.length)} selected-family records
               </summary>
               <div class="coverage-table"><table>
@@ -2403,7 +2316,7 @@ class AudiConnectV3Panel extends HTMLElement {
           }
           ${
             this.step === 2
-              ? `<section class="card" data-view="capabilities" style="margin-bottom:18px">
+              ? `<section class="card section-space" data-view="capabilities">
             <div class="section-head"><h2>${escapeHTML(this.category === "vehicle_identity" ? "Vehicle Identity" : domainName(this.category))}</h2><button data-action="step-1">‹ Overview</button></div>
             <p>Select a capability and inspect its sources, data and controls.</p>
             <label>Capability domain</label>
@@ -2466,8 +2379,8 @@ class AudiConnectV3Panel extends HTMLElement {
                 </select>
               </div>
             </div>
-            <div style="display:${this.functionMode === "controls" ? "none" : "block"}">
-            <h2>Vehicle data <span class="muted" style="font-size:14px">· ${visibleAttributes.length} functions</span></h2>
+            <div ${this.functionMode === "controls" ? "hidden" : ""}>
+            <h2>Vehicle data <span class="muted heading-caption">· ${visibleAttributes.length} functions</span></h2>
             <details><summary>Add a vehicle-local sensor / capability group</summary>
               <p>Illustrative JSON only: replace the example job and paths with an observed Audi response. Save creates a draft, not an active sensor. Test and activate explicitly.</p>
               ${this.definitionFields("new-attribute", this.initialNewAttribute, { capture_path: null, conversion: null })}
@@ -2490,8 +2403,8 @@ class AudiConnectV3Panel extends HTMLElement {
                 : "";
             })()}
             </div>
-            <div style="display:${this.functionMode === "data" ? "none" : "block"}">
-            <h2 style="margin-top:20px">Vehicle controls <span class="muted" style="font-size:14px">· ${groupActions.length} functions</span></h2>
+            <div ${this.functionMode === "data" ? "hidden" : ""}>
+            <h2 class="space-top-large">Vehicle controls <span class="muted heading-caption">· ${groupActions.length} functions</span></h2>
             <div class="function-tabs">${[
               ["read_only", "All controls"],
               ["non_spin", "Without S-PIN"],
@@ -2536,7 +2449,7 @@ class AudiConnectV3Panel extends HTMLElement {
           }
           ${
             this.step === 3 && this.attribute
-              ? `<section class="card" style="margin-bottom:18px">
+              ? `<section class="card section-space">
             <div class="section-head"><div><div class="eyebrow">${escapeHTML(selectedDomain)} · Read-only data</div><h2>${escapeHTML(selectedAttribute?.metadata?.name || friendly(selectedAttribute?.entity_key || this.attribute))}</h2></div><button data-action="step-2">‹ Capabilities</button></div>
             <p>Test the selected read-only route, then activate it for polling if eligible.</p><div class="subline">HA entities: ${this.entityLinks(selectedAttribute?.entity_ids) || "No registered entity"}</div>
             <label>API route</label>
@@ -2548,7 +2461,7 @@ class AudiConnectV3Panel extends HTMLElement {
               ${escapeHTML(r.family)} · ${escapeHTML(r.kind)} [${escapeHTML(r.result)}]</option>`,
               )
               .join("")}</select>
-            <div class="callout" style="margin-top:13px">
+            <div class="callout space-top-small">
               ${pill(chosen?.result)} ${this.readChoice && this.readChoice === this.readActive ? pill("neutral", "Active for polling") : ""} ${this.readChoice && this.readChoice === this.readDraft ? pill("neutral", "Saved candidate") : ""}
               <details><summary>Route details</summary><code>${escapeHTML(chosen?.path || "No mapped path yet")}</code><div class="helper">Active: ${escapeHTML(this.readActive || "none")} · Draft: ${escapeHTML(this.readDraft || "none")}</div></details>
             </div>
@@ -2560,13 +2473,13 @@ class AudiConnectV3Panel extends HTMLElement {
               <button data-action="read-activate" ${!canActivateRead || this.loading ? "disabled" : ""}>Activate for polling</button>
               ${this.readDisabled ? `<button data-action="read-enable" ${this.loading ? "disabled" : ""}>Resume automatic discovery</button>` : `<button data-action="read-disable" ${this.loading ? "disabled" : ""}>Disable data mapping</button>`}
             </div>
-            <details open style="margin-top:18px"><summary>Advanced · define another API path and response mapping</summary>
+            <details open class="space-top"><summary>Advanced · define another API path and response mapping</summary>
               <p>Only safe relative CARIAD GET paths. JSON definitions are for engineering cases; no credentials, tokens or external URLs.</p>
               ${this.definitionFields("read", this.initialReadRoute, { capture_path: null, conversion: null })}
               <div class="actions"><button data-action="read-add-test" class="primary" ${this.loading ? "disabled" : ""}>Save &amp; test GET</button>
               <button data-action="read-add" ${this.loading ? "disabled" : ""}>Save template only</button></div>
             </details>
-            <div class="callout" style="margin-top:18px">
+            <div class="callout space-top">
               <b>Latest saved response for this route</b>
               <div>${escapeHTML(lastSelectedResult?.at || "Never executed")} · HTTP ${escapeHTML(lastSelectedResult?.http_status ?? "-")} · ${escapeHTML(lastSelectedResult?.result || "not tested")}</div>
               ${this.step === 3 && this.attribute && !this.controlAction ? this.responseInspector(activeRoute) : ""}
@@ -2576,13 +2489,13 @@ class AudiConnectV3Panel extends HTMLElement {
           }
           ${
             this.step === 3 && this.controlAction
-              ? `<section class="card" style="margin-bottom:18px">
+              ? `<section class="card section-space">
             <div class="section-head"><div><div class="eyebrow">${escapeHTML(selectedDomain)} · Vehicle control</div><h2>${escapeHTML(this.actionName(this.controlCapability, this.controlAction))}</h2></div><button data-action="step-2">‹ Capabilities</button></div>
             <p>Test one command, confirm what happened on the car, then activate the verified route.</p>${this.controlCapability === "charging" && this.controlAction === "set_charge_mode" ? `<p>Test manual and timer separately. Verify the selected setting actually changed on the car or in myAudi before recording success. An HTTP success or an already-selected mode is not proof of a change.</p>` : ""}
             <div class="warn">Before testing: be physically present, understand the action, and verify the result on the vehicle or myAudi. ${escapeHTML(this.controlRequirement)}</div>
-            <label for="control-route" style="margin-top:16px">API-family executor / route</label>
+            <label for="control-route" class="space-top">API-family executor / route</label>
             <select id="control-route">${this.controlRoutes.map((r) => `<option value="${escapeHTML(r.id)}" ${this.controlChoice === r.id ? "selected" : ""}>${escapeHTML(r.family.toUpperCase())} · ${escapeHTML(r.id)} [${escapeHTML(r.status)}]</option>`).join("")}</select>
-            <div class="callout" style="margin-top:12px">
+            <div class="callout space-top-small">
               ${pill(selectedControl?.status, selectedControl?.status === "worked" ? "Physically verified" : friendly(selectedControl?.status))} ${pill("neutral", selectedControl?.active ? "Active" : "Inactive")}
               <details><summary>Route details</summary><code>${escapeHTML(selectedControl?.path || "No route available")}</code></details>
             </div>
@@ -2594,8 +2507,8 @@ class AudiConnectV3Panel extends HTMLElement {
               ${Object.keys(selectedControl.parameter_schema || {}).length ? this.parameterFields(selectedControl) : '<textarea id="control-parameters" rows="3">{}</textarea>'}`
                 : ""
             }
-            <label style="display:flex;gap:8px;align-items:center">
-              <input id="control-approval" type="checkbox" style="width:auto">
+            <label class="approval-line">
+              <input id="control-approval" type="checkbox">
               I approve this exact action on the selected car and will verify its effect.
             </label>
             <div class="actions">
@@ -2606,13 +2519,13 @@ class AudiConnectV3Panel extends HTMLElement {
               ${this.controlChoice.startsWith("user.") && selectedControl?.status === "not_tested" && !selectedControl.active ? `<button data-action="discard-route" data-operation="${escapeHTML(this.controlChoice)}" ${this.loading || this.pending ? "disabled" : ""}>Delete unused draft</button>` : ""}
               ${this.controlDisabled ? `<button data-action="control-enable" ${this.loading || this.pending ? "disabled" : ""}>Re-enable control</button>` : `<button data-action="control-disable" ${this.loading || this.pending ? "disabled" : ""}>Disable this control</button>`}
             </div>
-            <details open style="margin-top:18px">
+            <details open class="space-top">
               <summary>Advanced · Add an alternative command template</summary>
               <p>System variables: <code>{VIN}</code> is filled from this car. <code>{SPIN}</code> is filled securely from the configured Audi account, only for Access Lock/Unlock using <code>{"spin":"{SPIN}"}</code>. Do not enter or save a real S-PIN.</p>
               ${this.definitionFields("control", this.initialControlRoute)}
               <div class="actions"><button data-action="control-add" ${this.loading || this.pending ? "disabled" : ""}>Save alternative route · no command sent</button></div>
             </details>
-            <div class="callout" style="margin-top:18px">
+            <div class="callout space-top">
               <b>Last control execution</b>
               <div>${escapeHTML(lastSelectedResult?.at || "Never executed")} · HTTP ${escapeHTML(lastSelectedResult?.http_status ?? "-")} · ${escapeHTML(lastSelectedResult?.result || "not tested")}</div>
               ${this.step === 3 && this.controlAction ? `<h3>Home Assistant entities</h3>${this.entityLinks(controlActions.find((r) => r.capability === this.controlCapability && r.action === this.controlAction)?.entity_ids) || "No registered entity"}${this.responseInspector(activeRoute)}` : ""}
@@ -2623,7 +2536,7 @@ class AudiConnectV3Panel extends HTMLElement {
           }
           ${
             this.step === 4
-              ? `<section class="card" style="margin-bottom:18px">
+              ? `<section class="card section-space">
             <div class="eyebrow">Read-only discovery</div>
             <h2>Scan read-only functions · ${escapeHTML(family === "all" ? vehicleFamily.toUpperCase() : family.toUpperCase())}</h2>
             <p>${scanFamily === "ownersmanual" ? "One public VIN-specific entry check. No browser session, vehicle metadata, image retrieval or automatic activation is claimed. Open the official manual from the Vehicle tab when browser verification is required." : applicableFamily ? "Scan reviewed read-only operations. No vehicle commands or automatic activation." : "This source has no applicable manual scan. Inspect its discovery evidence above; automatic collection follows its normal cadence."}</p>
@@ -2642,7 +2555,7 @@ class AudiConnectV3Panel extends HTMLElement {
           }
           ${
             this.step === 3 && !this.attribute && !this.controlAction
-              ? `<section class="card" style="margin-bottom:18px">
+              ? `<section class="card section-space">
             <div class="section-head"><h2>Configure &amp; test</h2><button data-action="step-2">‹ Capabilities</button></div>
             <label>Vehicle Identity · API operation<select id="identity-operation"><option value="">Choose a source</option>${identityOps.map((o) => `<option value="${escapeHTML(o.operation)}" ${this.identityOperation === o.operation ? "selected" : ""}>${escapeHTML(o.operation)}</option>`).join("")}</select></label>
             ${
@@ -2661,7 +2574,7 @@ class AudiConnectV3Panel extends HTMLElement {
           }
           ${
             this.step === 4
-              ? `<section class="card" style="margin-bottom:18px">
+              ? `<section class="card section-space">
             <div class="eyebrow">Engineering / API evidence</div>
             <h2>Last result and response by API route</h2>
             <p>Inspect the latest masked JSON from existing requests, including command responses. Detailed responses are session-only; restricted diagnostics previews survive a restart.</p>
@@ -2721,7 +2634,7 @@ class AudiConnectV3Panel extends HTMLElement {
     const filter = root.querySelector?.(".context");
     const filterOpen = sameContext && filter ? filter.open : null;
     const navScroll = root.querySelector?.("nav")?.scrollLeft || 0;
-    root.innerHTML = html;
+    renderPanelContent(this, html, this._panel?.config?.presentation_url);
     this._renderedHTML = html;
     this._renderContext = context;
     const nav = root.querySelector?.("nav");

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -256,12 +257,62 @@ function browserJourney() {
     panel.hass = hass;
     await tick();
     const root = panel.shadowRoot;
-    const overflow = () =>
-      root.querySelector("main").scrollWidth <=
-      root.querySelector("main").clientWidth + 1;
+    const stylesheet = root.querySelector('link[rel="stylesheet"]');
+    assert(stylesheet, "Shared stylesheet exists");
+    if (root.querySelector("main").parentElement.hidden)
+      await new Promise((resolve, reject) => {
+        stylesheet.addEventListener("load", resolve, { once: true });
+        stylesheet.addEventListener("error", reject, { once: true });
+      });
+    const main = root.querySelector("main");
+    const shell = main.parentElement;
+    assert(!shell.hidden, "Styled content is visible");
+    assert(
+      getComputedStyle(root.querySelector("button")).minHeight === "44px",
+      "Shared stylesheet is actually applied",
+    );
+    assert(
+      getComputedStyle(panel).fontFamily === "monospace",
+      "Home Assistant font theme is actually applied",
+    );
+    const retainedStyle = () => {
+      assert(
+        root.querySelector('link[rel="stylesheet"]') === stylesheet,
+        "Stylesheet survives render",
+      );
+      assert(
+        root.querySelector("main").parentElement === shell,
+        "Content shell survives render",
+      );
+      assert(!shell.hidden, "Content stays visible");
+      assert(
+        getComputedStyle(panel).fontFamily === "monospace",
+        "Shared theme survives render",
+      );
+    };
+    const overflow = () => {
+      const main = root.querySelector("main");
+      if (main.scrollWidth <= main.clientWidth + 1) return true;
+      const bounds = main.getBoundingClientRect();
+      const offenders = [...main.querySelectorAll("*")]
+        .filter(
+          (el) =>
+            el.getBoundingClientRect().right > bounds.right + 1 ||
+            el.scrollWidth > el.clientWidth + 1,
+        )
+        .slice(0, 12)
+        .map(
+          (el) =>
+            `${el.tagName}.${el.className}: ${el.scrollWidth}/${el.clientWidth}`,
+        );
+      throw new Error(
+        `Panel overflow ${main.scrollWidth}/${main.clientWidth}: ${offenders.join(", ")}`,
+      );
+    };
     const tab = (key) => {
       root.querySelector("nav button[data-tab='" + key + "']").click();
       assert(overflow(), key + " overflow");
+      retainedStyle();
     };
     const menu = root.querySelector("header button[data-ha-menu]");
     let menuEvent;
@@ -690,13 +741,26 @@ function browserJourney() {
       !root.querySelector("a[href*='config_entry=']"),
       "Account admin link denied",
     );
+    retainedStyle();
+    const resident = { ...panel._hass, connected: true };
+    panel.hass = { ...resident, connected: false };
+    retainedStyle();
+    panel.hass = resident;
+    await tick();
+    await tick();
+    retainedStyle();
+    assert(panel.current(), "Vehicle is restored after reconnect");
+    assert(
+      !root.querySelector("nav button[data-tab='Engineering']"),
+      "Reconnect does not restore revoked admin access",
+    );
     document.body.dataset.result = "PASS";
   }
   verify().catch((err) => {
     document.body.dataset.result = "FAIL";
     const out = document.createElement("pre");
     out.id = "browser-failure";
-    out.textContent = err.stack;
+    out.textContent = String(err) + "\n" + err.stack;
     document.body.append(out);
   });
 }
@@ -836,6 +900,39 @@ function workbenchJourney() {
     );
     calls.length = 0;
     const root = panel.shadowRoot;
+    const stylesheet = root.querySelector('link[rel="stylesheet"]');
+    assert(stylesheet, "Shared stylesheet exists");
+    if (root.querySelector("main").parentElement.hidden)
+      await new Promise((resolve, reject) => {
+        stylesheet.addEventListener("load", resolve, { once: true });
+        stylesheet.addEventListener("error", reject, { once: true });
+      });
+    const main = root.querySelector("main");
+    const shell = main.parentElement;
+    assert(!shell.hidden, "Styled content is visible");
+    assert(
+      getComputedStyle(root.querySelector("button")).minHeight === "44px",
+      "Shared stylesheet is actually applied",
+    );
+    assert(
+      getComputedStyle(panel).fontFamily === "monospace",
+      "Home Assistant font theme is actually applied",
+    );
+    const retainedStyle = () => {
+      assert(
+        root.querySelector('link[rel="stylesheet"]') === stylesheet,
+        "Stylesheet survives render",
+      );
+      assert(
+        root.querySelector("main").parentElement === shell,
+        "Content shell survives render",
+      );
+      assert(!shell.hidden, "Content stays visible");
+      assert(
+        getComputedStyle(panel).fontFamily === "monospace",
+        "Shared theme survives render",
+      );
+    };
     const overflow = () => {
       const main = root.querySelector("main");
       return main.scrollWidth <= main.clientWidth + 1;
@@ -1022,13 +1119,14 @@ function workbenchJourney() {
       "Route selection and invalid approval never send a command",
     );
     assert(overflow(), "Control editor fits panel");
+    retainedStyle();
     document.body.dataset.result = "PASS";
   }
   verify().catch((error) => {
     document.body.dataset.result = "FAIL";
     const out = document.createElement("pre");
     out.id = "browser-failure";
-    out.textContent = error.stack;
+    out.textContent = String(error) + "\n" + error.stack;
     document.body.append(out);
   });
 }
@@ -1039,14 +1137,18 @@ const workbenchPanelScript = pathToFileURL(
   path.resolve("custom_components/audiconnect/v3/frontend/panel.js"),
 ).href;
 
-function fixture(width, theme, workspace) {
+function fixture(width, theme, workspace, assetBase) {
   const workbench = workspace === "workbench";
+  const vehicleURL = assetBase ? assetBase + "/vehicle.js" : panelScript;
+  const workbenchURL = assetBase
+    ? assetBase + "/panel.js"
+    : workbenchPanelScript;
   return (
     '<!doctype html><html><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     "<style>html,body{margin:0;font:16px sans-serif}body{width:" +
     width +
-    "px;max-width:100vw;" +
+    "px;max-width:100vw;--ha-font-family-body:monospace;" +
     (theme === "light"
       ? "--primary-text-color:#13171b;--secondary-text-color:#4b5563;--primary-background-color:#f5f6f7;--secondary-background-color:#ffffff;--card-background-color:#ffffff;--divider-color:#d4d8de;--primary-color:#285b89;--text-primary-color:#ffffff;background:#f5f6f7"
       : "--primary-text-color:#f4f4f4;--secondary-text-color:#b9c2cc;--primary-background-color:#13171b;--secondary-background-color:#20262c;--card-background-color:#20262c;--divider-color:#3d4650;--primary-color:#729fcf;--text-primary-color:#10161c;background:#13171b") +
@@ -1055,18 +1157,10 @@ function fixture(width, theme, workspace) {
     (workbench
       ? "<audiconnect-v3-panel></audiconnect-v3-panel>"
       : "<audiconnect-vehicle-panel></audiconnect-vehicle-panel>") +
-    '<script src="' +
-    (workbench ? workbenchPanelScript : panelScript) +
-    '"></script>' +
-    (workbench
-      ? ""
-      : "<script>(() => {\n" +
-        fs.readFileSync(
-          "custom_components/audiconnect/v3/frontend/panel.js",
-          "utf8",
-        ) +
-        "\n})();</script>") +
-    "<script>" +
+    '<script type="module">import "' +
+    (workbench ? workbenchURL : vehicleURL) +
+    '";' +
+    (workbench ? "" : 'import "' + workbenchURL + '";') +
     (workbench ? workbenchScript : browserScript) +
     "</script></body></html>"
   );
@@ -1102,6 +1196,7 @@ for (const workspace of ["consumer", "workbench"])
               [
                 "--headless",
                 "--no-sandbox",
+                "--allow-file-access-from-files",
                 "--disable-dev-shm-usage",
                 "--disable-background-networking",
                 "--no-first-run",
@@ -1128,3 +1223,87 @@ for (const workspace of ["consumer", "workbench"])
         },
       );
     }
+
+// Same functional journeys and panel widths in WebKit, using real same-origin assets.
+if (process.env.AUDICONNECT_WEBKIT === "1") {
+  const { webkit } = await import("playwright");
+  const assets = path.resolve("custom_components/audiconnect/v3/frontend");
+  for (const workspace of ["consumer", "workbench"])
+    for (const [width, viewport] of [
+      [390, 390],
+      [768, 768],
+      [1280, 1280],
+      [390, 1280],
+      [768, 1280],
+    ])
+      for (const theme of ["dark", "light"])
+        test(
+          workspace +
+            " panel in WebKit at " +
+            width +
+            "px in " +
+            viewport +
+            "px viewport (" +
+            theme +
+            ")",
+          async () => {
+            const server = createServer((request, response) => {
+              const route = new URL(request.url, "http://127.0.0.1").pathname;
+              if (route === "/") {
+                response.setHeader("Content-Type", "text/html; charset=utf-8");
+                response.end(fixture(width, theme, workspace, "/assets"));
+                return;
+              }
+              const filename = route.slice("/assets/".length);
+              if (
+                route.startsWith("/assets/") &&
+                [
+                  "vehicle.js",
+                  "panel.js",
+                  "presentation.js",
+                  "presentation.css",
+                ].includes(filename)
+              ) {
+                response.setHeader(
+                  "Content-Type",
+                  filename.endsWith(".css") ? "text/css" : "text/javascript",
+                );
+                response.end(fs.readFileSync(path.join(assets, filename)));
+                return;
+              }
+              response.writeHead(404).end();
+            });
+            await new Promise((resolve) =>
+              server.listen(0, "127.0.0.1", resolve),
+            );
+            let browser;
+            try {
+              browser = await webkit.launch();
+              const page = await browser.newPage({
+                viewport: { width: viewport, height: 900 },
+              });
+              await page.goto("http://127.0.0.1:" + server.address().port);
+              await page.waitForFunction(
+                () => document.body.dataset.result !== "PENDING",
+                undefined,
+                { timeout: 10000 },
+              );
+              const result = await page
+                .locator("body")
+                .getAttribute("data-result");
+              assert.equal(
+                result,
+                "PASS",
+                await page.evaluate(
+                  () =>
+                    document.querySelector("#browser-failure")?.textContent ||
+                    "",
+                ),
+              );
+            } finally {
+              await browser?.close();
+              await new Promise((resolve) => server.close(resolve));
+            }
+          },
+        );
+}

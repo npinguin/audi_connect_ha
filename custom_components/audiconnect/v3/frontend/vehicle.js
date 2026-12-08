@@ -1,3 +1,4 @@
+import { renderPanelContent } from "./presentation.js";
 /* Audi Connect — normal user vehicle experience. Native HA state and actions only. */
 const esc = (value) =>
   String(value ?? "").replace(
@@ -258,67 +259,6 @@ function actionsFor(row, state) {
     ].filter(Boolean);
   return [];
 }
-const PRESENTATION_URL =
-  typeof document !== "undefined" && document.currentScript?.src
-    ? new URL("presentation.css", document.currentScript.src).href
-    : "/audiconnect_v3/presentation.css";
-const PANEL_STYLE = `
-@import url("${PRESENTATION_URL}");
-:host{display:block;container-type:inline-size;color:var(--primary-text-color);background:var(--primary-background-color);min-height:100%;font-family:var(--paper-font-body1_-_font-family,inherit)}
-*{box-sizing:border-box}
-main{max-width:1240px;margin:auto;padding:clamp(12px,3cqi,32px)}
-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
-header strong{font-size:1.35rem}
-.header-title{flex:1;min-width:0}.ha-menu-button{flex:0 0 44px;width:44px;height:44px;padding:0;border:0;background:transparent;display:grid;place-items:center}.ha-menu-button ha-icon{--mdc-icon-size:28px}
-button,select,a,input{font:inherit;min-height:44px;border:1px solid var(--divider-color);border-radius:10px;padding:9px 13px;color:var(--primary-text-color);background:var(--card-background-color)}
-button,select,a{cursor:pointer}a{display:inline-flex;align-items:center;text-decoration:none}
- button:disabled{opacity:.5;cursor:default}
-section{margin:12px 0 24px;min-width:0}h2{font-size:1.15rem;margin:0 0 12px}
-.muted,small,.label{color:var(--secondary-text-color)}.label{font-size:.86rem}
-.hero{display:grid;gap:12px;padding:18px;border:1px solid var(--divider-color);border-radius:20px;background:var(--card-background-color)}
-.hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}
-.hero-head>div{min-width:0}.hero-head h1{font-size:clamp(1.4rem,3cqi,2rem);margin:4px 0;overflow-wrap:anywhere}
-.hero-head p{margin:5px 0;color:var(--secondary-text-color)}.hero-head select{max-width:45%;min-width:0}.hero-status{font-size:.9rem}
-.hero-footer{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;color:var(--secondary-text-color);gap:8px}.hero-footer button{border:0;padding:5px;min-height:44px}
-.vehicle-picture{border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--secondary-background-color);height:clamp(180px,34cqi,300px)}
-.vehicle-picture img{width:100%;height:100%;object-fit:contain}
-nav{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 14px}
-nav button{white-space:nowrap;flex:0 0 auto;font-weight:600;border:0;border-radius:24px;background:transparent}
-button[aria-pressed=true],button[data-selection=active]{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
-.settings-button{border:0;background:transparent}
-.overview-layout{display:grid;gap:18px;align-items:start}.overview-layout>div{min-width:0}.overview-layout>div>section:first-child{margin-top:0}
-.energy-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}
-.energy,.status-card{background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:16px;padding:16px;min-width:0;overflow-wrap:anywhere}
-.energy{display:flex;flex-direction:column;gap:9px}.energy strong{font-size:1.8rem}.energy ha-icon{--mdc-icon-size:18px}
-.status-row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--divider-color);border-radius:0;text-align:left;padding:11px 0;background:transparent}
-.status-row:last-child{border:0}.status-value{margin-left:auto;text-align:right;overflow-wrap:anywhere;min-width:0}.status-value small{display:block}
-.feature-coverage .status-row>span,.feature-coverage .status-row>small{min-width:0;overflow-wrap:anywhere}.feature-coverage .status-row>small{margin-left:auto;text-align:right}
-.feature-coverage summary,.other-vehicle-entities summary{cursor:pointer;padding:10px 0;font-weight:600;overflow-wrap:anywhere}
-.total-range{color:var(--secondary-text-color);font-size:.9rem}
-.entity-value{border:0;background:transparent;padding:0;min-height:24px;text-align:inherit;max-width:100%;overflow-wrap:anywhere}.entity-value:hover{text-decoration:underline}
-.shortcuts{display:flex;flex-wrap:wrap;gap:8px}.shortcuts button{flex:1 1 70px;min-width:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:14px 8px;border:1px solid var(--divider-color);background:var(--card-background-color);overflow-wrap:anywhere}
-.shortcuts ha-icon{--mdc-icon-size:26px}
-.disclosure{width:100%;text-align:left}.action{max-width:100%;overflow-wrap:anywhere}.action[data-selection=requested],.action[aria-busy=true]{border:2px solid var(--primary-color);color:var(--primary-color)}.action[aria-busy=true]{opacity:.75}
-.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.editor{display:flex;gap:6px;align-items:center}.editor input,.editor select{min-width:0;flex:1;width:auto}
-.meter{height:7px;background:var(--divider-color);border-radius:7px;overflow:hidden}.meter span{display:block;height:100%;background:var(--primary-color);border-radius:7px}
-.electric .meter span{background:#64c99b}.fuel .meter span{background:#7da7d9}
-.message{padding:12px;border-left:3px solid var(--primary-color);background:var(--card-background-color)}
-.table{min-width:0}table{width:100%;table-layout:fixed;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--divider-color);text-align:left;overflow-wrap:anywhere}
-.service-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}.service-form label{display:flex;flex-direction:column;gap:6px}.service-form input{width:100%;min-width:0;max-width:100%}
-.trip-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;margin:12px 0}.trip-summary>div{padding:10px;border:1px solid var(--divider-color);border-radius:10px;min-width:0}.trip-summary strong,.trip-summary small{display:block}.trip-summary strong{font-size:1.15rem;margin:4px 0}.trip-scroll{min-width:0;border:1px solid var(--divider-color);border-radius:10px}.trip-scroll th{background:var(--card-background-color)}.trip-scroll th,.trip-scroll td{padding:9px 7px;font-variant-numeric:tabular-nums}.trip-scroll td:not(:first-child),.trip-scroll th:not(:first-child){text-align:right;overflow-wrap:anywhere}.trip-scroll td small{display:block;color:var(--secondary-text-color)}.trip-pages{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0}.trip-pages .actions{margin:0}.trip-pages select{width:auto}.trip-filter{margin-bottom:12px}.trip-scroll:focus-visible{outline:2px solid var(--primary-color)}@container(max-width:480px){.trip-scroll th,.trip-scroll td{font-size:.82rem;padding:8px 4px}.trip-pages button{padding:7px}.trip-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.trip-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}.trip-metrics .status-row{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:4px 0}.trip-metrics .status-value{margin:0;text-align:left;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:1.15rem;font-weight:600}.trip-metrics .status-value small{font-size:.75rem;font-weight:400;white-space:normal;overflow-wrap:anywhere}.trip-metrics .status-row ha-icon{align-self:flex-end}
-.last-trip .trip-summary{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}.last-trip .trip-summary>div{border:0;padding:4px 0}.last-trip .entity-value{display:block;text-align:left;white-space:normal;overflow-wrap:anywhere}.last-trip .trip-energy{border-top:1px solid var(--divider-color);padding-top:10px}.trip-summary strong{overflow-wrap:anywhere}.trip-unit-selector{margin:12px 0}.trip-scroll details summary{cursor:pointer;white-space:normal}.trip-scroll details small{white-space:normal}
-#parking-map{margin:12px auto;max-width:640px}#parking-map>*{display:block;width:100%}.command-feedback{margin:10px 0}
-.climate-panel{text-align:center}.climate-panel svg{display:block;width:min(100%,260px);margin:0 auto}.climate-panel .actions,.climate-panel .editor{justify-content:center;margin:12px auto;max-width:360px}.climate-related{text-align:left;margin-top:20px;border-top:1px solid var(--divider-color)}.climate-related .actions,.climate-related .editor{margin:0;max-width:100%}
-.charge-level{display:grid;gap:8px;margin:14px 0}.charge-level strong{font-size:2.4rem}.charge-panel .actions{margin-top:16px}
-.charge-settings{border-top:1px solid var(--divider-color);margin-top:20px;padding-top:12px}.charge-settings h3{font-size:1rem;margin:0 0 8px}
-.editor button{flex-shrink:0;white-space:nowrap}
-.domain-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--divider-color)}.domain-row:last-child{border:0}.domain-row>div:first-child{flex:1 1 170px;min-width:0}.domain-row p{margin:4px 0;color:var(--secondary-text-color);overflow-wrap:anywhere}.domain-row .actions{margin:0;min-width:0;max-width:100%}.domain-row .editor{max-width:100%}.domain-row .command-feedback{flex-basis:100%;margin:0}.domain-row>button{margin-left:auto}
-.domain-section h2{margin-bottom:4px}.status-card details summary{cursor:pointer;padding:10px 0;font-weight:600}
-.attention{font-weight:600;color:var(--warning-color,var(--primary-text-color))}
-@container(min-width:900px){.overview-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hero:has(.vehicle-picture){grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:center}.hero:has(.vehicle-picture) .hero-head{flex-direction:column}.hero:has(.vehicle-picture) .hero-head select{max-width:100%}.hero-footer{grid-column:1/-1}}
-@container(max-width:600px){.status-row .action{max-width:100%}.editor{flex-wrap:wrap}.editor button{width:100%}}
-`;
 class AudiVehiclePanel extends HTMLElement {
   constructor() {
     super();
@@ -453,6 +393,7 @@ class AudiVehiclePanel extends HTMLElement {
           "audiconnect-v3-panel",
         );
         this.engineeringElement.applicationContext = context;
+        this.engineeringElement.panel = this._panel;
       }
       if (this.engineeringElement.parentNode !== host)
         host.replaceChildren(this.engineeringElement);
@@ -1943,7 +1884,7 @@ class AudiVehiclePanel extends HTMLElement {
         )
         .join("") +
       (vin
-        ? '<div class="status-row"><span>VIN</span><span class="status-value" style="user-select:text;overflow-wrap:anywhere">' +
+        ? '<div class="status-row"><span>VIN</span><span class="status-value vin-value">' +
           esc(vin) +
           "</span></div>"
         : "") +
@@ -3643,15 +3584,13 @@ class AudiVehiclePanel extends HTMLElement {
           ) +
           "</p></section>");
     const html =
-      "<style>" +
-      PANEL_STYLE +
-      ('</style><main><header><button class="ha-menu-button" data-ha-menu aria-label="' +
-        esc(this.tr("Home Assistant menu")) +
-        '" title="' +
-        esc(this.tr("Home Assistant menu")) +
-        '"><ha-icon icon="mdi:chevron-left"></ha-icon></button><div class="header-title"><strong>Audi Connect</strong><div class="muted">' +
-        esc(this.tr("My garage")) +
-        "</div></div>") +
+      '<main><header><button class="ha-menu-button" data-ha-menu aria-label="' +
+      esc(this.tr("Home Assistant menu")) +
+      '" title="' +
+      esc(this.tr("Home Assistant menu")) +
+      '"><ha-icon icon="mdi:chevron-left"></ha-icon></button><div class="header-title"><strong>Audi Connect</strong><div class="muted">' +
+      esc(this.tr("My garage")) +
+      "</div></div>" +
       (vehicle
         ? '<button class="settings-button" data-tab="Settings" aria-label="' +
           esc(this.tr("Settings")) +
@@ -3700,7 +3639,7 @@ class AudiVehiclePanel extends HTMLElement {
           : 0;
       this._disclosureContext = context;
       this._renderedTripArchive = this.archive;
-      root.innerHTML = html;
+      renderPanelContent(this, html, this._panel?.config?.presentation_url);
       const tripList = root.querySelector?.(".trip-scroll");
       if (tripList) tripList.scrollTop = tripScroll;
       for (const detail of root.querySelectorAll?.(
