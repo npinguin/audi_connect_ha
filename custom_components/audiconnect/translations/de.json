@@ -507,10 +507,28 @@
         "name": "Gemeldete Fahrzeugaktivität"
       },
       "v3_primary_engine_type": {
-        "name": "Primärer Antriebstyp"
+        "name": "Primärer Antriebstyp",
+        "state": {
+          "gasoline": "Benzin",
+          "petrol": "Benzin",
+          "diesel": "Diesel",
+          "cng": "CNG",
+          "lpg": "LPG",
+          "electric": "Elektrisch",
+          "none": "Keine"
+        }
       },
       "v3_secondary_engine_type": {
-        "name": "Sekundärer Antriebstyp"
+        "name": "Sekundärer Antriebstyp",
+        "state": {
+          "gasoline": "Benzin",
+          "petrol": "Benzin",
+          "diesel": "Diesel",
+          "cng": "CNG",
+          "lpg": "LPG",
+          "electric": "Elektrisch",
+          "none": "Keine"
+        }
       },
       "v3_primary_engine_range": {
         "name": "Primäre Antriebsreichweite"
@@ -522,7 +540,13 @@
         "name": "Primärer Antriebsfüllstand"
       },
       "v3_car_type": {
-        "name": "Fahrzeugtyp"
+        "name": "Fahrzeugtyp",
+        "state": {
+          "combustion": "Verbrenner",
+          "electric": "Elektrisch",
+          "hybrid": "Hybrid",
+          "phev": "Plug-in-Hybrid"
+        }
       },
       "v3_secondary_engine_range_percent": {
         "name": "Sekundärer Antriebsfüllstand"
@@ -606,7 +630,14 @@
         "name": "Aktive Ladetimer"
       },
       "v3_vehicle_data_freshness": {
-        "name": "Aktualität der Fahrzeugdaten"
+        "name": "Aktualität der Fahrzeugdaten",
+        "state": {
+          "fresh": "Aktuell",
+          "partial": "Teilweise",
+          "delayed": "Verzögert",
+          "stale": "Veraltet",
+          "unknown": "Unbekannt"
+        }
       },
       "v3_vehicle_data_age": {
         "name": "Alter der neuesten Fahrzeugdaten"
@@ -705,16 +736,37 @@
         "name": "Discovery-Bewertung"
       },
       "v3_integration_status": {
-        "name": "Integrationsstatus"
+        "name": "Integrationsstatus",
+        "state": {
+          "initializing": "Initialisierung",
+          "operational": "Betriebsbereit",
+          "degraded": "Eingeschränkt",
+          "rate_limited": "Anfragelimit",
+          "authentication_required": "Authentifizierung erforderlich",
+          "cloud_unavailable": "Cloud nicht verfügbar",
+          "error": "Fehler"
+        }
       },
       "v3_last_error": {
         "name": "Letzter Fehler"
       },
       "v3_door_status": {
-        "name": "Türstatus"
+        "name": "Türstatus",
+        "state": {
+          "open": "Offen",
+          "closed": "Geschlossen",
+          "stale": "Zuletzt bekannt",
+          "unknown_data": "Unbekannt"
+        }
       },
       "v3_window_status": {
-        "name": "Fensterstatus"
+        "name": "Fensterstatus",
+        "state": {
+          "open": "Offen",
+          "closed": "Geschlossen",
+          "stale": "Zuletzt bekannt",
+          "unknown_data": "Unbekannt"
+        }
       },
       "v3_electric_range": {
         "name": "Elektrische Reichweite"

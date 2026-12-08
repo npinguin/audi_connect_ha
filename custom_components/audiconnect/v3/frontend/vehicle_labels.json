@@ -884,5 +884,57 @@
     "Parkeerkaart niet beschikbaar. Gebruik een Home Assistant-kaart.",
     "Carte indisponible. Utilisez une carte Home Assistant.",
     "Parkkarte nicht verfügbar. Verwenden Sie eine Home Assistant-Karte."
-  ]
+  ],
+  "Fuel efficiency": [
+    "Brandstofefficiëntie",
+    "Efficacité carburant",
+    "Kraftstoffeffizienz"
+  ],
+  "Electric efficiency": [
+    "Elektrische efficiëntie",
+    "Efficacité électrique",
+    "Elektrische Effizienz"
+  ],
+  "All trips": ["Alle ritten", "Tous les trajets", "Alle Fahrten"],
+  "Custom period": [
+    "Aangepaste periode",
+    "Période personnalisée",
+    "Eigener Zeitraum"
+  ],
+  "Average speed": [
+    "Gemiddelde snelheid",
+    "Vitesse moyenne",
+    "Durchschnittsgeschwindigkeit"
+  ],
+  "Start odometer": [
+    "Begin kilometerstand",
+    "Kilométrage de départ",
+    "Kilometerstand Beginn"
+  ],
+  "End odometer": [
+    "Eind kilometerstand",
+    "Kilométrage final",
+    "Kilometerstand Ende"
+  ],
+  "Zero-emission distance": [
+    "Emissievrije afstand",
+    "Distance sans émission",
+    "Emissionsfreie Strecke"
+  ],
+  "Last reported charging state": [
+    "Laatst gemelde laadstatus",
+    "Dernier état de charge signalé",
+    "Zuletzt gemeldeter Ladezustand"
+  ],
+  "Front left": ["Linksvoor", "Avant gauche", "Vorne links"],
+  "Front right": ["Rechtsvoor", "Avant droit", "Vorne rechts"],
+  "Rear left": ["Linksachter", "Arrière gauche", "Hinten links"],
+  "Rear right": ["Rechtsachter", "Arrière droite", "Hinten rechts"],
+  "Trunk": ["Kofferbak", "Coffre", "Kofferraum"],
+  "Bonnet": ["Motorkap", "Capot", "Motorhaube"],
+  "Sunroof": ["Schuifdak", "Toit ouvrant", "Schiebedach"],
+  "Roof cover": ["Dakafdekking", "Cache de toit", "Dachabdeckung"],
+  "Source": ["Bron", "Source", "Quelle"],
+  "open": ["Open", "Ouvert", "Offen"],
+  "unknown": ["Onbekend", "Inconnu", "Unbekannt"]
 }

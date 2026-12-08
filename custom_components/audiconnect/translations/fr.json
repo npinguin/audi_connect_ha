@@ -380,10 +380,28 @@
         "name": "Activité signalée du véhicule"
       },
       "v3_primary_engine_type": {
-        "name": "Type de motorisation principale"
+        "name": "Type de motorisation principale",
+        "state": {
+          "gasoline": "Essence",
+          "petrol": "Essence",
+          "diesel": "Diesel",
+          "cng": "GNV",
+          "lpg": "GPL",
+          "electric": "Électrique",
+          "none": "Aucun"
+        }
       },
       "v3_secondary_engine_type": {
-        "name": "Type de motorisation secondaire"
+        "name": "Type de motorisation secondaire",
+        "state": {
+          "gasoline": "Essence",
+          "petrol": "Essence",
+          "diesel": "Diesel",
+          "cng": "GNV",
+          "lpg": "GPL",
+          "electric": "Électrique",
+          "none": "Aucun"
+        }
       },
       "v3_primary_engine_range": {
         "name": "Autonomie de la motorisation principale"
@@ -395,7 +413,13 @@
         "name": "Niveau d’énergie principal"
       },
       "v3_car_type": {
-        "name": "Type de véhicule"
+        "name": "Type de véhicule",
+        "state": {
+          "combustion": "Thermique",
+          "electric": "Électrique",
+          "hybrid": "Hybride",
+          "phev": "Hybride rechargeable"
+        }
       },
       "v3_secondary_engine_range_percent": {
         "name": "Niveau d’énergie secondaire"
@@ -479,7 +503,14 @@
         "name": "Minuteurs de recharge activés"
       },
       "v3_vehicle_data_freshness": {
-        "name": "Fraîcheur des données du véhicule"
+        "name": "Fraîcheur des données du véhicule",
+        "state": {
+          "fresh": "Actuel",
+          "partial": "Partiel",
+          "delayed": "Retardé",
+          "stale": "Périmé",
+          "unknown": "Inconnu"
+        }
       },
       "v3_vehicle_data_age": {
         "name": "Âge des dernières données du véhicule"
@@ -578,16 +609,37 @@
         "name": "Évaluation de la découverte"
       },
       "v3_integration_status": {
-        "name": "État de l’intégration"
+        "name": "État de l’intégration",
+        "state": {
+          "initializing": "Initialisation",
+          "operational": "Opérationnel",
+          "degraded": "Dégradé",
+          "rate_limited": "Limite de requêtes",
+          "authentication_required": "Authentification requise",
+          "cloud_unavailable": "Cloud indisponible",
+          "error": "Erreur"
+        }
       },
       "v3_last_error": {
         "name": "Dernière erreur"
       },
       "v3_door_status": {
-        "name": "État des portes"
+        "name": "État des portes",
+        "state": {
+          "open": "Ouvert",
+          "closed": "Fermé",
+          "stale": "Dernière valeur connue",
+          "unknown_data": "Inconnu"
+        }
       },
       "v3_window_status": {
-        "name": "État des vitres"
+        "name": "État des vitres",
+        "state": {
+          "open": "Ouvert",
+          "closed": "Fermé",
+          "stale": "Dernière valeur connue",
+          "unknown_data": "Inconnu"
+        }
       },
       "v3_electric_range": {
         "name": "Autonomie électrique"

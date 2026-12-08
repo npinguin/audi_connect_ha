@@ -1299,3 +1299,121 @@ test("HA menu works independently of vehicle data and emits no API call", () => 
   assert.equal(panel.event.type, "hass-toggle-menu");
   assert.equal(calls.length, 0);
 });
+
+test("trip preferences convert rates and totals without changing exports", () => {
+  const { panel, calls } = fixture();
+  panel._hass.language = "en";
+  panel.tab = "Trips & Consumption";
+  const trip = {
+    timestamp: "2026-11-27T10:00:00Z",
+    mileage: 100,
+    totalFuelConsumption: 5,
+    totalElectricConsumption: 20,
+    averageFuelConsumption: 5,
+    averageElectricEngineConsumption: 20,
+    startMileage: 1000,
+    overallMileage: 1100,
+  };
+  const csv = panel.tripCSV([trip]);
+  assert.match(panel.tripRows([trip]), /5 L\/100 km/);
+  panel.setTripUnit("fuel", "km/L");
+  panel.setTripUnit("electric", "km/kWh");
+  assert.match(panel.tripRows([trip]), /20 km\/L/);
+  assert.match(panel.tripRows([trip]), /5 km\/kWh/);
+  assert.match(panel.tripRows([trip]), /1,100 km/);
+  const state = { state: "5", attributes: { unit_of_measurement: "L/100 km" } };
+  assert.equal(
+    panel.tripEntityValue(
+      { key: "sensor.last_trip_average_fuel_consumption" },
+      state,
+    ),
+    "20 km/L",
+  );
+  assert.equal(panel.tripValue(0, "L/100 km"), "—");
+  assert.equal(panel.tripValue(0, "L"), "0 L");
+  assert.equal(panel.tripValue(null, "L/100 km"), "—");
+  panel.setTripUnit("fuel", "mpg US");
+  assert.equal(panel.tripValue(5, "L/100 km"), "47.043 mpg US");
+  assert.equal(panel.tripValue(3.785411784, "L"), "1 gal US");
+  panel.setTripUnit("fuel", "mpg UK");
+  assert.equal(panel.tripValue(5, "L/100 km"), "56.496 mpg UK");
+  assert.equal(panel.tripValue(4.54609, "L"), "1 gal UK");
+  panel.setTripUnit("electric", "mi/kWh");
+  assert.equal(panel.tripValue(20, "kWh/100 km"), "3.107 mi/kWh");
+  const totals = panel.archiveTotals({
+    total: 1,
+    metrics: {
+      totalFuelConsumption: { sum: 5, reported_count: 1 },
+      totalElectricConsumption: { sum: 20, reported_count: 1 },
+    },
+    efficiency: {
+      totalFuelConsumption: {
+        per_100_km: 5,
+        distance_km: 100,
+        reported_count: 1,
+      },
+      totalElectricConsumption: {
+        per_100_km: 20,
+        distance_km: 100,
+        reported_count: 1,
+      },
+    },
+  });
+  assert.match(totals, /56.496 mpg UK/);
+  assert.match(totals, /3.107 mi\/kWh/);
+  assert.match(totals, /1.1 gal UK/);
+  for (const scope of ["shortterm_trip", "longterm_trip"])
+    assert.equal(
+      panel.tripEntityValue(
+        { key: "sensor." + scope + "_average_fuel_consumption" },
+        state,
+      ),
+      "56.496 mpg UK",
+    );
+  assert.equal(panel.tripCSV([trip]), csv);
+  assert.equal(calls.length, 0);
+  panel._hass.user.id = "other-user";
+  panel._hass.config = { unit_system: { length: "mi" } };
+  assert.equal(panel.tripUnits().fuel, "mpg US");
+  assert.equal(panel.tripUnits().electric, "mi/kWh");
+});
+
+test("native access details reuse summary attributes without duplicating entities", () => {
+  const { panel, calls } = fixture();
+  panel._hass.language = "de";
+  const summary = {
+    key: "sensor.door_status",
+    entity_id: "sensor.doors",
+    name: "Doors",
+    control: false,
+  };
+  const door = {
+    key: "binary_sensor.left_front_door_open",
+    entity_id: "binary_sensor.door",
+    name: "Left front door",
+    control: false,
+  };
+  panel.current().entities.push(summary, door);
+  panel._hass.states[summary.entity_id] = {
+    state: "stale",
+    attributes: {
+      components: { frontLeft: "closed", frontRight: "open" },
+      api_family: "cariad",
+      vehicle_freshness: "stale",
+      vehicle_captured: "2026-11-27T10:00:00Z",
+    },
+  };
+  panel._hass.states[door.entity_id] = { state: "off", attributes: {} };
+  const html = panel.accessStatus([summary, door]).html;
+  assert.match(html, /Vorne rechts/);
+  assert.notEqual(panelLabels.open[2], "Open");
+  assert.ok(html.includes(panelLabels.open[2]));
+  assert.match(html, /cariad/);
+  assert.doesNotMatch(html, /Vorne links/);
+  assert.equal(
+    (html.match(/data-entity="binary_sensor.door"/g) || []).length,
+    1,
+  );
+  assert.match(html, /data-entity="sensor.doors"/);
+  assert.equal(calls.length, 0);
+});

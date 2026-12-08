@@ -2080,3 +2080,121 @@ async def test_stop_notification_uses_native_ha_translations(
     notify.reset_mock()
     await engine._recover_charging_stop(VIN, original)
     notify.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_registered_trip_entities_remain_native_when_provider_has_no_data(
+    monkeypatch,
+):
+    from homeassistant.helpers import entity_registry as er
+    from custom_components.audiconnect.v3.ha_platforms import setup
+    from custom_components.audiconnect.v3.product_contract import trip_metric_contracts
+
+    engine, _, _ = engine_for()
+    await engine.discover()
+    car = engine.require_vehicle(VIN)
+    assert not car.trips and not car.trip_history
+    retained = (
+        "trip_history",
+        "last_trip",
+        "shortterm_current",
+        "longterm_current",
+        *trip_metric_contracts(),
+    )
+    registered = [
+        SimpleNamespace(
+            domain="sensor",
+            platform="audiconnect",
+            unique_id=f"{VIN.lower()}_sensor_{key}",
+        )
+        for key in retained
+    ]
+    monkeypatch.setattr(er, "async_get", lambda hass: None)
+    monkeypatch.setattr(
+        er, "async_entries_for_config_entry", lambda registry, entry_id: registered
+    )
+    coordinator = SimpleNamespace(
+        engine=engine,
+        hass=SimpleNamespace(),
+        async_add_listener=lambda cb: None,
+        last_update_success=True,
+    )
+    entry = SimpleNamespace(
+        entry_id="example",
+        runtime_data=SimpleNamespace(v3=engine, coordinator=coordinator),
+        async_on_unload=lambda cb: None,
+    )
+    entities = []
+    setup("sensor", entry, entities.extend)
+    by_id = {entity.unique_id: entity for entity in entities}
+    for row in registered:
+        entity = by_id[row.unique_id]
+        assert entity.device_info["identifiers"] == {("audiconnect", VIN.lower())}
+        assert not entity.available
+        assert entity.native_value is None
+
+
+def test_native_engine_type_preserves_state_and_translates_existing_values():
+    from custom_components.audiconnect.v3.entities import V3ReadOnlySensor
+    from custom_components.audiconnect.v3.historical_catalog import ATTRIBUTES
+
+    engine, _, _ = engine_for()
+    car = V3Vehicle(VIN, "Audi", "Q5", "q5", "DE")
+    car.readings["primary_engine_type"] = {
+        "value": "gasoline",
+        "status": "verified",
+        "family": "cariad",
+        "captured": datetime.now(UTC).isoformat(),
+    }
+    sensor = V3ReadOnlySensor(
+        SimpleNamespace(engine=engine, last_update_success=True),
+        car,
+        ATTRIBUTES["primary_engine_type"],
+    )
+    assert sensor.native_value == "gasoline"
+    assert sensor.device_class == "enum"
+    assert "gasoline" in sensor.options and "electric" in sensor.options
+    assert sensor.unique_id == VIN.lower() + "_sensor_primary_engine_type"
+    assert sensor.entity_description.translation_key == "v3_primary_engine_type"
+    translations = json.loads(
+        (
+            CATALOG.parents[2] / "custom_components/audiconnect/translations/de.json"
+        ).read_text()
+    )
+    assert (
+        translations["entity"]["sensor"]["v3_primary_engine_type"]["state"]["gasoline"]
+        == "Benzin"
+    )
+
+
+def test_read_only_native_charge_modes_and_departure_timers_are_inspectable():
+    from custom_components.audiconnect.v3.entities import V3ReadOnlySensor
+    from custom_components.audiconnect.v3.historical_catalog import ATTRIBUTES
+
+    engine, _, _ = engine_for()
+    car = V3Vehicle(VIN, "Audi", "Q5", "q5", "DE")
+    car.readings["availableChargeModes"] = {
+        "value": None,
+        "status": "invalid_value",
+        "reason": "conflicting_source_values",
+        "family": "cariad",
+        "discovered_options": ["manual", "timer"],
+    }
+    car.readings["departure_climate_timers_detail"] = {
+        "value": {"items": [{"id": 1, "enabled": False}]},
+        "status": "readable_but_stale",
+        "family": "cariad",
+    }
+    coordinator = SimpleNamespace(engine=engine, last_update_success=True)
+    charge = V3ReadOnlySensor(coordinator, car, ATTRIBUTES["chargingState"])
+    timer = V3ReadOnlySensor(
+        coordinator, car, ATTRIBUTES["climatisation_timer_enabled_count"]
+    )
+    modes = charge.extra_state_attributes["available_charge_modes"]
+    assert modes["data"] is None
+    assert modes["last_known_advertised_modes"] == ["manual", "timer"]
+    assert modes["availability_reason"] == "conflicting_source_values"
+    assert modes["vehicle_freshness"] == "unknown"
+    assert timer.extra_state_attributes["departure_climate_timers"]["data"] == {
+        "items": [{"id": 1, "enabled": False}]
+    }
