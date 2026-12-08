@@ -7,8 +7,7 @@ on:
 
 jobs:
   pytest:
-    # Playwright 1.57 WebKit supports Ubuntu 24.04, not Ubuntu 26.04.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
@@ -32,15 +31,20 @@ jobs:
           node --input-type=module --check < custom_components/audiconnect/v3/frontend/vehicle.js
           node --test tests/test_v3_workbench_ui.mjs tests/test_v3_vehicle_ui.mjs
 
-      - name: Install WebKit test browser
-        run: |
-          npm install --no-save --no-package-lock playwright@1.57.0
-          npx playwright install --with-deps webkit
-
       - name: Panel browser interaction and responsive layout
-        env:
-          AUDICONNECT_WEBKIT: "1"
-        run: node --test tests/test_v3_vehicle_browser.mjs
+        timeout-minutes: 15
+        run: |
+          # Use the pinned browser image; no runner-side apt or browser installation.
+          docker run --rm --init --ipc=host \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -e AUDICONNECT_WEBKIT=1 \
+            -v "$GITHUB_WORKSPACE:/work" -w /work \
+            mcr.microsoft.com/playwright:v1.57.0-noble \
+            bash -ec '
+              npm install --no-save --no-package-lock playwright@1.57.0
+              export AUDICONNECT_BROWSER="$(node -p "require(\"playwright\").chromium.executablePath()")"
+              node --test tests/test_v3_vehicle_browser.mjs
+            '
 
   lint:
     runs-on: ubuntu-latest

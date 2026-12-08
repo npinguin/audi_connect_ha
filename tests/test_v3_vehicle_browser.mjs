@@ -285,6 +285,10 @@ function browserJourney() {
         "Content shell survives render",
       );
       assert(!shell.hidden, "Content stays visible");
+      assert(
+        getComputedStyle(panel).fontFamily === "monospace",
+        "Shared theme survives render",
+      );
     };
     const overflow = () =>
       root.querySelector("main").scrollWidth <=
@@ -722,6 +726,18 @@ function browserJourney() {
       "Account admin link denied",
     );
     retainedStyle();
+    const resident = { ...panel._hass, connected: true };
+    panel.hass = { ...resident, connected: false };
+    retainedStyle();
+    panel.hass = resident;
+    await tick();
+    await tick();
+    retainedStyle();
+    assert(panel.current(), "Vehicle is restored after reconnect");
+    assert(
+      !root.querySelector("nav button[data-tab='Engineering']"),
+      "Reconnect does not restore revoked admin access",
+    );
     document.body.dataset.result = "PASS";
   }
   verify().catch((err) => {
@@ -896,6 +912,10 @@ function workbenchJourney() {
         "Content shell survives render",
       );
       assert(!shell.hidden, "Content stays visible");
+      assert(
+        getComputedStyle(panel).fontFamily === "monospace",
+        "Shared theme survives render",
+      );
     };
     const overflow = () => {
       const main = root.querySelector("main");
