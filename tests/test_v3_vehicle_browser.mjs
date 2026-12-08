@@ -303,10 +303,10 @@ function browserJourney() {
         .slice(0, 12)
         .map(
           (el) =>
-            el.tagName + "." + el.className + ": " + el.scrollWidth + "/" + el.clientWidth,
+            `${el.tagName}.${el.className}: ${el.scrollWidth}/${el.clientWidth}`,
         );
       throw new Error(
-        "Panel overflow " + main.scrollWidth + "/" + main.clientWidth + ": " + offenders.join(", "),
+        `Panel overflow ${main.scrollWidth}/${main.clientWidth}: ${offenders.join(", ")}`,
       );
     };
     const tab = (key) => {
