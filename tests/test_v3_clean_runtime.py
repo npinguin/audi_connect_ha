@@ -2157,6 +2157,44 @@ def test_native_engine_type_preserves_state_and_translates_existing_values():
     assert sensor.unique_id == VIN.lower() + "_sensor_primary_engine_type"
     assert sensor.entity_description.translation_key == "v3_primary_engine_type"
     translations = json.loads(
-        (CATALOG.parents[2] / "custom_components/audiconnect/translations/de.json").read_text()
+        (
+            CATALOG.parents[2] / "custom_components/audiconnect/translations/de.json"
+        ).read_text()
     )
-    assert translations["entity"]["sensor"]["v3_primary_engine_type"]["state"]["gasoline"] == "Benzin"
+    assert (
+        translations["entity"]["sensor"]["v3_primary_engine_type"]["state"]["gasoline"]
+        == "Benzin"
+    )
+
+
+def test_read_only_native_charge_modes_and_departure_timers_are_inspectable():
+    from custom_components.audiconnect.v3.entities import V3ReadOnlySensor
+    from custom_components.audiconnect.v3.historical_catalog import ATTRIBUTES
+
+    engine, _, _ = engine_for()
+    car = V3Vehicle(VIN, "Audi", "Q5", "q5", "DE")
+    car.readings["availableChargeModes"] = {
+        "value": None,
+        "status": "invalid_value",
+        "reason": "conflicting_source_values",
+        "family": "cariad",
+        "discovered_options": ["manual", "timer"],
+    }
+    car.readings["departure_climate_timers_detail"] = {
+        "value": {"items": [{"id": 1, "enabled": False}]},
+        "status": "readable_but_stale",
+        "family": "cariad",
+    }
+    coordinator = SimpleNamespace(engine=engine, last_update_success=True)
+    charge = V3ReadOnlySensor(coordinator, car, ATTRIBUTES["chargingState"])
+    timer = V3ReadOnlySensor(
+        coordinator, car, ATTRIBUTES["climatisation_timer_enabled_count"]
+    )
+    modes = charge.extra_state_attributes["available_charge_modes"]
+    assert modes["data"] is None
+    assert modes["last_known_advertised_modes"] == ["manual", "timer"]
+    assert modes["availability_reason"] == "conflicting_source_values"
+    assert modes["vehicle_freshness"] == "unknown"
+    assert timer.extra_state_attributes["departure_climate_timers"]["data"] == {
+        "items": [{"id": 1, "enabled": False}]
+    }

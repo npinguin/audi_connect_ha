@@ -441,7 +441,10 @@ function browserJourney() {
       throw new Error("Lovelace helpers unavailable");
     };
     await panel.mountMap();
-    assert(root.querySelector("hui-map-card"), "Registered native map fallback");
+    assert(
+      root.querySelector("hui-map-card"),
+      "Registered native map fallback",
+    );
     assert(
       mapConfig.entities[0] === "device_tracker.car",
       "Native fallback is scoped",

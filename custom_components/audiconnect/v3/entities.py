@@ -1266,7 +1266,9 @@ class V3ReadOnlySensor(V3BaseEntity, SensorEntity):
             if options:
                 details["available_charge_modes"] = {
                     "data": options.get("value"),
-                    "last_known_advertised_modes": options.get("discovered_options", []),
+                    "last_known_advertised_modes": options.get(
+                        "discovered_options", []
+                    ),
                     **reading_freshness_attributes(options),
                 }
         if self.attribute.get("entity_key") == "charging_timer_enabled_count":

@@ -1579,20 +1579,71 @@ class AudiVehiclePanel extends HTMLElement {
         const aggregate = members.filter((row) =>
           /^binary_sensor\.any_/.test(row.key),
         );
-        const individual = members.filter((row) => !aggregate.includes(row));
-        const primary = aggregate.length ? aggregate : members;
-        const details = aggregate.length ? individual : [];
+        const summary = members.find((row) =>
+          /^sensor\.(door|window)_status$/.test(row.key),
+        );
+        const primary = summary
+          ? [summary]
+          : aggregate.length
+            ? aggregate
+            : members;
+        const details = members.filter((row) => !primary.includes(row));
+        // Reuse the native aggregate's already normalized component attributes.
+        // Prefer a separately exposed native entity wherever one exists.
+        const attrs = summary ? this.state(summary)?.attributes : null;
+        const side = summary?.key === "sensor.door_status" ? "door" : "window";
+        const components = [
+          ["frontLeft", "Front left", "left_front_" + side + "_open"],
+          ["frontRight", "Front right", "right_front_" + side + "_open"],
+          ["rearLeft", "Rear left", "left_rear_" + side + "_open"],
+          ["rearRight", "Rear right", "right_rear_" + side + "_open"],
+          ["trunk", "Trunk", "trunk_open"],
+          ["bonnet", "Bonnet", "hood_open"],
+          ["sunRoof", "Sunroof", "sun_roof"],
+          ["roofCover", "Roof cover", "roof_cover"],
+        ];
+        const reported = {
+          ...attrs?.components,
+          ...attrs?.roof_components,
+        };
+        const componentHTML = components
+          .filter(
+            ([key, , native]) =>
+              typeof reported[key] === "string" &&
+              !rows.some((row) => row.key === "binary_sensor." + native),
+          )
+          .map(
+            ([key, label]) =>
+              '<div class="status-row"><span>' +
+              esc(this.tr(label)) +
+              '</span><span class="status-value">' +
+              esc(this.tr(reported[key])) +
+              "</span></div>",
+          )
+          .join("");
+        const evidence = attrs?.api_family
+          ? '<p class="muted">' +
+            esc(this.tr("Source")) +
+            ": " +
+            esc(attrs.api_family) +
+            (this.observationLabel(this.state(summary))
+              ? " · " + esc(this.observationLabel(this.state(summary)))
+              : "") +
+            "</p>"
+          : "";
         return (
           '<section class="status-card"><h2>' +
           esc(this.tr(label)) +
           "</h2>" +
           primary.map((row) => this.domainRow(row)).join("") +
-          (details.length
+          (details.length || componentHTML || evidence
             ? '<details data-disclosure="' +
               esc(label) +
               '"><summary>' +
               esc(this.tr("Details")) +
               "</summary>" +
+              evidence +
+              componentHTML +
               details.map((row) => this.domainRow(row)).join("") +
               "</details>"
             : "") +
@@ -2237,11 +2288,13 @@ class AudiVehiclePanel extends HTMLElement {
         ([, row]) =>
           row &&
           this.state(row) &&
-          !(inactive &&
+          !(
+            inactive &&
             [
               "sensor.remaining_charging_time",
               "sensor.charging_complete_time",
-            ].includes(row.key)),
+            ].includes(row.key)
+          ),
       );
     const details = this.ordered(rows, [
       "sensor.active_charging_profile_name",
@@ -2315,7 +2368,11 @@ class AudiVehiclePanel extends HTMLElement {
           esc(this.tr(reported.last_reported_state ? "On" : "Off")) +
           (reported.last_known_captured
             ? " · " +
-              esc(new Date(reported.last_known_captured).toLocaleString(this._hass?.language))
+              esc(
+                new Date(reported.last_known_captured).toLocaleString(
+                  this._hass?.language,
+                ),
+              )
             : "") +
           "</p>"
         : "") +
@@ -2782,7 +2839,9 @@ class AudiVehiclePanel extends HTMLElement {
           ([kind, units]) =>
             "<label>" +
             esc(
-              this.tr(kind === "fuel" ? "Fuel efficiency" : "Electric efficiency"),
+              this.tr(
+                kind === "fuel" ? "Fuel efficiency" : "Electric efficiency",
+              ),
             ) +
             '<select data-trip-unit="' +
             kind +
@@ -2888,7 +2947,9 @@ class AudiVehiclePanel extends HTMLElement {
           (details
             ? '<details data-disclosure="trip-' +
               esc(
-                [trip.timestamp, trip.startMileage, trip.overallMileage].join(":"),
+                [trip.timestamp, trip.startMileage, trip.overallMileage].join(
+                  ":",
+                ),
               ) +
               '"><summary>' +
               date +

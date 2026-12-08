@@ -925,5 +925,16 @@
     "Laatst gemelde laadstatus",
     "Dernier état de charge signalé",
     "Zuletzt gemeldeter Ladezustand"
-  ]
+  ],
+  "Front left": ["Linksvoor", "Avant gauche", "Vorne links"],
+  "Front right": ["Rechtsvoor", "Avant droit", "Vorne rechts"],
+  "Rear left": ["Linksachter", "Arrière gauche", "Hinten links"],
+  "Rear right": ["Rechtsachter", "Arrière droite", "Hinten rechts"],
+  "Trunk": ["Kofferbak", "Coffre", "Kofferraum"],
+  "Bonnet": ["Motorkap", "Capot", "Motorhaube"],
+  "Sunroof": ["Schuifdak", "Toit ouvrant", "Schiebedach"],
+  "Roof cover": ["Dakafdekking", "Cache de toit", "Dachabdeckung"],
+  "Source": ["Bron", "Source", "Quelle"],
+  "open": ["Open", "Ouvert", "Offen"],
+  "unknown": ["Onbekend", "Inconnu", "Unbekannt"]
 }

@@ -543,7 +543,15 @@
       "name": "Primary engine type",
       "unit": null,
       "device_class": "enum",
-      "options": ["gasoline", "petrol", "diesel", "cng", "lpg", "electric", "none"],
+      "options": [
+        "gasoline",
+        "petrol",
+        "diesel",
+        "cng",
+        "lpg",
+        "electric",
+        "none"
+      ],
       "state_class": null,
       "precision": null,
       "category": null,
@@ -554,7 +562,15 @@
       "name": "Secondary engine type",
       "unit": null,
       "device_class": "enum",
-      "options": ["gasoline", "petrol", "diesel", "cng", "lpg", "electric", "none"],
+      "options": [
+        "gasoline",
+        "petrol",
+        "diesel",
+        "cng",
+        "lpg",
+        "electric",
+        "none"
+      ],
       "state_class": null,
       "precision": null,
       "category": null,
