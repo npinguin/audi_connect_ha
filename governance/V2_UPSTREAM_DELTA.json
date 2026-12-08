@@ -113,7 +113,7 @@
     {
       "path": "custom_components/audiconnect/manifest.json",
       "upstream_blob": "e14c95959d9ec094693d93b45ecf9aa533d28f57",
-      "development_blob": "0919ad154191a825c36972ad3bf902839487487d"
+      "development_blob": "2af6c7a1af76d615445134a21c146b39217b31c6"
     },
     {
       "path": "custom_components/audiconnect/number.py",
@@ -138,7 +138,7 @@
     {
       "path": "custom_components/audiconnect/strings.json",
       "upstream_blob": "ee7cade4b7e3141848bb82a0ce70df5a40437801",
-      "development_blob": "4959c1c31e2591fe547173eec9eb36dc64928fdb"
+      "development_blob": "512b4e6ed11bbb62bb3f4531f2ecbbc309077fab"
     },
     {
       "path": "custom_components/audiconnect/switch.py",
@@ -148,12 +148,12 @@
     {
       "path": "custom_components/audiconnect/translations/de.json",
       "upstream_blob": "5966797c9b391cb63a5304d095c6b7ae45148726",
-      "development_blob": "ba5b3ee63abd864337a6178236216665851b943f"
+      "development_blob": "0f8246ffe312389a7febfe1c9251d9ae66243b35"
     },
     {
       "path": "custom_components/audiconnect/translations/en.json",
       "upstream_blob": "ee7cade4b7e3141848bb82a0ce70df5a40437801",
-      "development_blob": "4959c1c31e2591fe547173eec9eb36dc64928fdb"
+      "development_blob": "512b4e6ed11bbb62bb3f4531f2ecbbc309077fab"
     },
     {
       "path": "custom_components/audiconnect/translations/fi.json",
@@ -163,7 +163,7 @@
     {
       "path": "custom_components/audiconnect/translations/fr.json",
       "upstream_blob": "0a282e073671f34cea7d2002c5865b2a585a4855",
-      "development_blob": "0fc2f843c6bc389d79dd10e782f18190f140fa41"
+      "development_blob": "0d6b1bf529a613cf50dde35cd7b0c33149aa0278"
     },
     {
       "path": "custom_components/audiconnect/translations/nb.json",
@@ -173,7 +173,7 @@
     {
       "path": "custom_components/audiconnect/translations/nl.json",
       "upstream_blob": "125b1002d7779c52500131af5d1e1e80ced6a7f4",
-      "development_blob": "61600da036ba1b43b8c6faa79bef90a9a400b13d"
+      "development_blob": "a7ec8e3a5d10831aa25ae1b5301fcfa5fcf04e25"
     },
     {
       "path": "custom_components/audiconnect/translations/pt-BR.json",

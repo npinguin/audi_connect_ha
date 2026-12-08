@@ -537,10 +537,28 @@
         "name": "Vehicle reported activity"
       },
       "v3_primary_engine_type": {
-        "name": "Primary engine type"
+        "name": "Primary engine type",
+        "state": {
+          "gasoline": "Gasoline",
+          "petrol": "Petrol",
+          "diesel": "Diesel",
+          "cng": "CNG",
+          "lpg": "LPG",
+          "electric": "Electric",
+          "none": "None"
+        }
       },
       "v3_secondary_engine_type": {
-        "name": "Secondary engine type"
+        "name": "Secondary engine type",
+        "state": {
+          "gasoline": "Gasoline",
+          "petrol": "Petrol",
+          "diesel": "Diesel",
+          "cng": "CNG",
+          "lpg": "LPG",
+          "electric": "Electric",
+          "none": "None"
+        }
       },
       "v3_primary_engine_range": {
         "name": "Primary engine range"
@@ -552,7 +570,13 @@
         "name": "Primary engine level"
       },
       "v3_car_type": {
-        "name": "Vehicle type"
+        "name": "Vehicle type",
+        "state": {
+          "combustion": "Combustion",
+          "electric": "Electric",
+          "hybrid": "Hybrid",
+          "phev": "Plug-in hybrid"
+        }
       },
       "v3_secondary_engine_range_percent": {
         "name": "Secondary engine level"
@@ -636,7 +660,14 @@
         "name": "Charging timers enabled"
       },
       "v3_vehicle_data_freshness": {
-        "name": "Vehicle data freshness"
+        "name": "Vehicle data freshness",
+        "state": {
+          "fresh": "Fresh",
+          "partial": "Partial",
+          "delayed": "Delayed",
+          "stale": "Stale",
+          "unknown": "Unknown"
+        }
       },
       "v3_vehicle_data_age": {
         "name": "Latest vehicle data age"
@@ -735,16 +766,37 @@
         "name": "Discovery assessment"
       },
       "v3_integration_status": {
-        "name": "Integration status"
+        "name": "Integration status",
+        "state": {
+          "initializing": "Initializing",
+          "operational": "Operational",
+          "degraded": "Degraded",
+          "rate_limited": "Rate limited",
+          "authentication_required": "Authentication required",
+          "cloud_unavailable": "Cloud unavailable",
+          "error": "Error"
+        }
       },
       "v3_last_error": {
         "name": "Last error"
       },
       "v3_door_status": {
-        "name": "Door status"
+        "name": "Door status",
+        "state": {
+          "open": "Open",
+          "closed": "Closed",
+          "stale": "Last known",
+          "unknown_data": "Unknown"
+        }
       },
       "v3_window_status": {
-        "name": "Window status"
+        "name": "Window status",
+        "state": {
+          "open": "Open",
+          "closed": "Closed",
+          "stale": "Last known",
+          "unknown_data": "Unknown"
+        }
       },
       "v3_electric_range": {
         "name": "Electric range"

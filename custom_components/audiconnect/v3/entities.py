@@ -1094,6 +1094,20 @@ class V3ReadOnlySensor(V3BaseEntity, SensorEntity):
         if contract.get("precision") is not None:
             self._attr_suggested_display_precision = contract["precision"]
 
+    @property
+    def options(self):
+        # Localize existing vocabulary states in native Home Assistant.
+        # Preserve unexpected OEM tokens rather than changing the public value.
+        options = self._semantic_contract.get("options")
+        if options is None:
+            return None
+        value = self.native_value
+        return (
+            [*options, value]
+            if isinstance(value, str) and value not in options
+            else list(options)
+        )
+
     def _display_history(self, reading):
         return self._allow_last_known and (
             not self._semantic_contract.get("require_valid_observation")
@@ -1205,6 +1219,7 @@ class V3ReadOnlySensor(V3BaseEntity, SensorEntity):
             "climatisation_timer_enabled_count": (
                 "climate_timers_detail",
                 "ventilation_timers_detail",
+                "departure_climate_timers_detail",
             ),
             "charging_state": (
                 "charging_requests_detail",
@@ -1244,6 +1259,18 @@ class V3ReadOnlySensor(V3BaseEntity, SensorEntity):
                 else None
             )
             details["preferred_charge_mode_captured"] = preferred.get("captured")
+        if self.attribute.get("entity_key") == "charging_state":
+            # Inspect advertised modes even when no executable select exists.
+            # These are observations only; never use them as a second write gate.
+            options = self.vehicle.readings.get("availableChargeModes", {})
+            if options:
+                details["available_charge_modes"] = {
+                    "data": options.get("value"),
+                    "last_known_advertised_modes": options.get(
+                        "discovered_options", []
+                    ),
+                    **reading_freshness_attributes(options),
+                }
         if self.attribute.get("entity_key") == "charging_timer_enabled_count":
             details.update(
                 {
