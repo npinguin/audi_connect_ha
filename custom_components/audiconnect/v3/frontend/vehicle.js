@@ -3584,13 +3584,13 @@ class AudiVehiclePanel extends HTMLElement {
           ) +
           "</p></section>");
     const html =
-      ('<main><header><button class="ha-menu-button" data-ha-menu aria-label="' +
-        esc(this.tr("Home Assistant menu")) +
-        '" title="' +
-        esc(this.tr("Home Assistant menu")) +
-        '"><ha-icon icon="mdi:chevron-left"></ha-icon></button><div class="header-title"><strong>Audi Connect</strong><div class="muted">' +
-        esc(this.tr("My garage")) +
-        "</div></div>") +
+      '<main><header><button class="ha-menu-button" data-ha-menu aria-label="' +
+      esc(this.tr("Home Assistant menu")) +
+      '" title="' +
+      esc(this.tr("Home Assistant menu")) +
+      '"><ha-icon icon="mdi:chevron-left"></ha-icon></button><div class="header-title"><strong>Audi Connect</strong><div class="muted">' +
+      esc(this.tr("My garage")) +
+      "</div></div>" +
       (vehicle
         ? '<button class="settings-button" data-tab="Settings" aria-label="' +
           esc(this.tr("Settings")) +

@@ -272,8 +272,14 @@ function browserJourney() {
       "Shared stylesheet is actually applied",
     );
     const retainedStyle = () => {
-      assert(root.querySelector('link[rel="stylesheet"]') === stylesheet, "Stylesheet survives render");
-      assert(root.querySelector("main").parentElement === shell, "Content shell survives render");
+      assert(
+        root.querySelector('link[rel="stylesheet"]') === stylesheet,
+        "Stylesheet survives render",
+      );
+      assert(
+        root.querySelector("main").parentElement === shell,
+        "Content shell survives render",
+      );
       assert(!shell.hidden, "Content stays visible");
     };
     const overflow = () =>
@@ -873,8 +879,14 @@ function workbenchJourney() {
       "Shared stylesheet is actually applied",
     );
     const retainedStyle = () => {
-      assert(root.querySelector('link[rel="stylesheet"]') === stylesheet, "Stylesheet survives render");
-      assert(root.querySelector("main").parentElement === shell, "Content shell survives render");
+      assert(
+        root.querySelector('link[rel="stylesheet"]') === stylesheet,
+        "Stylesheet survives render",
+      );
+      assert(
+        root.querySelector("main").parentElement === shell,
+        "Content shell survives render",
+      );
       assert(!shell.hidden, "Content stays visible");
     };
     const overflow = () => {
@@ -1084,7 +1096,9 @@ const workbenchPanelScript = pathToFileURL(
 function fixture(width, theme, workspace, assetBase) {
   const workbench = workspace === "workbench";
   const vehicleURL = assetBase ? assetBase + "/vehicle.js" : panelScript;
-  const workbenchURL = assetBase ? assetBase + "/panel.js" : workbenchPanelScript;
+  const workbenchURL = assetBase
+    ? assetBase + "/panel.js"
+    : workbenchPanelScript;
   return (
     '<!doctype html><html><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -1171,36 +1185,81 @@ if (process.env.AUDICONNECT_WEBKIT === "1") {
   const { webkit } = await import("playwright");
   const assets = path.resolve("custom_components/audiconnect/v3/frontend");
   for (const workspace of ["consumer", "workbench"])
-    for (const [width, viewport] of [[390,390],[768,768],[1280,1280],[390,1280],[768,1280]])
+    for (const [width, viewport] of [
+      [390, 390],
+      [768, 768],
+      [1280, 1280],
+      [390, 1280],
+      [768, 1280],
+    ])
       for (const theme of ["dark", "light"])
-        test(workspace + " panel in WebKit at " + width + "px in " + viewport + "px viewport (" + theme + ")", async () => {
-          const server = createServer((request, response) => {
-            const route = new URL(request.url, "http://127.0.0.1").pathname;
-            if (route === "/") {
-              response.setHeader("Content-Type", "text/html; charset=utf-8");
-              response.end(fixture(width, theme, workspace, "/assets"));
-              return;
+        test(
+          workspace +
+            " panel in WebKit at " +
+            width +
+            "px in " +
+            viewport +
+            "px viewport (" +
+            theme +
+            ")",
+          async () => {
+            const server = createServer((request, response) => {
+              const route = new URL(request.url, "http://127.0.0.1").pathname;
+              if (route === "/") {
+                response.setHeader("Content-Type", "text/html; charset=utf-8");
+                response.end(fixture(width, theme, workspace, "/assets"));
+                return;
+              }
+              const filename = route.slice("/assets/".length);
+              if (
+                route.startsWith("/assets/") &&
+                [
+                  "vehicle.js",
+                  "panel.js",
+                  "presentation.js",
+                  "presentation.css",
+                ].includes(filename)
+              ) {
+                response.setHeader(
+                  "Content-Type",
+                  filename.endsWith(".css") ? "text/css" : "text/javascript",
+                );
+                response.end(fs.readFileSync(path.join(assets, filename)));
+                return;
+              }
+              response.writeHead(404).end();
+            });
+            await new Promise((resolve) =>
+              server.listen(0, "127.0.0.1", resolve),
+            );
+            let browser;
+            try {
+              browser = await webkit.launch();
+              const page = await browser.newPage({
+                viewport: { width: viewport, height: 900 },
+              });
+              await page.goto("http://127.0.0.1:" + server.address().port);
+              await page.waitForFunction(
+                () => document.body.dataset.result !== "PENDING",
+                undefined,
+                { timeout: 10000 },
+              );
+              const result = await page
+                .locator("body")
+                .getAttribute("data-result");
+              assert.equal(
+                result,
+                "PASS",
+                await page.evaluate(
+                  () =>
+                    document.querySelector("#browser-failure")?.textContent ||
+                    "",
+                ),
+              );
+            } finally {
+              await browser?.close();
+              await new Promise((resolve) => server.close(resolve));
             }
-            const filename = route.slice("/assets/".length);
-            if (route.startsWith("/assets/") && ["vehicle.js","panel.js","presentation.js","presentation.css"].includes(filename)) {
-              response.setHeader("Content-Type", filename.endsWith(".css") ? "text/css" : "text/javascript");
-              response.end(fs.readFileSync(path.join(assets, filename)));
-              return;
-            }
-            response.writeHead(404).end();
-          });
-          await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-          let browser;
-          try {
-            browser = await webkit.launch();
-            const page = await browser.newPage({ viewport: { width: viewport, height: 900 } });
-            await page.goto("http://127.0.0.1:" + server.address().port);
-            await page.waitForFunction(() => document.body.dataset.result !== "PENDING", undefined, { timeout: 10000 });
-            const result = await page.locator("body").getAttribute("data-result");
-            assert.equal(result, "PASS", await page.evaluate(() => document.querySelector("#browser-failure")?.textContent || ""));
-          } finally {
-            await browser?.close();
-            await new Promise((resolve) => server.close(resolve));
-          }
-        });
+          },
+        );
 }

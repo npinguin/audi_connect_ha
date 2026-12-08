@@ -14,7 +14,10 @@ class FakeElement {
   }
 }
 const presentationSource = fs
-  .readFileSync("custom_components/audiconnect/v3/frontend/presentation.js", "utf8")
+  .readFileSync(
+    "custom_components/audiconnect/v3/frontend/presentation.js",
+    "utf8",
+  )
   .replace("import.meta.url", '"https://test.invalid/presentation.js"')
   .replace("export function", "function");
 const panelSource = (file) =>

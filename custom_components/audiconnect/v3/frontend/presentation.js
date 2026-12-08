@@ -1,7 +1,11 @@
 /* Common native DOM lifecycle for both Audi Connect panels. */
 const DEFAULT_STYLESHEET = new URL("presentation.css", import.meta.url).href;
 
-export function renderPanelContent(panel, html, stylesheet = DEFAULT_STYLESHEET) {
+export function renderPanelContent(
+  panel,
+  html,
+  stylesheet = DEFAULT_STYLESHEET,
+) {
   if (!panel._panelContent) {
     const root = panel.shadowRoot;
     const doc = root.ownerDocument;
