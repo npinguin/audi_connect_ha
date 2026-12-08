@@ -306,10 +306,28 @@
         "name": "Gemelde voertuigactiviteit"
       },
       "v3_primary_engine_type": {
-        "name": "Primair aandrijvingstype"
+        "name": "Primair aandrijvingstype",
+        "state": {
+          "gasoline": "Benzine",
+          "petrol": "Benzine",
+          "diesel": "Diesel",
+          "cng": "CNG",
+          "lpg": "LPG",
+          "electric": "Elektrisch",
+          "none": "Geen"
+        }
       },
       "v3_secondary_engine_type": {
-        "name": "Secundair aandrijvingstype"
+        "name": "Secundair aandrijvingstype",
+        "state": {
+          "gasoline": "Benzine",
+          "petrol": "Benzine",
+          "diesel": "Diesel",
+          "cng": "CNG",
+          "lpg": "LPG",
+          "electric": "Elektrisch",
+          "none": "Geen"
+        }
       },
       "v3_primary_engine_range": {
         "name": "Primair rijbereik"
@@ -321,7 +339,13 @@
         "name": "Primair energieniveau"
       },
       "v3_car_type": {
-        "name": "Voertuigtype"
+        "name": "Voertuigtype",
+        "state": {
+          "combustion": "Verbranding",
+          "electric": "Elektrisch",
+          "hybrid": "Hybride",
+          "phev": "Plug-inhybride"
+        }
       },
       "v3_secondary_engine_range_percent": {
         "name": "Secundair energieniveau"
@@ -405,7 +429,14 @@
         "name": "Actieve laadtimers"
       },
       "v3_vehicle_data_freshness": {
-        "name": "Actualiteit voertuiggegevens"
+        "name": "Actualiteit voertuiggegevens",
+        "state": {
+          "fresh": "Actueel",
+          "partial": "Gedeeltelijk",
+          "delayed": "Vertraagd",
+          "stale": "Verouderd",
+          "unknown": "Onbekend"
+        }
       },
       "v3_vehicle_data_age": {
         "name": "Leeftijd recentste voertuiggegevens"
@@ -504,16 +535,37 @@
         "name": "Discoverybeoordeling"
       },
       "v3_integration_status": {
-        "name": "Integratiestatus"
+        "name": "Integratiestatus",
+        "state": {
+          "initializing": "Initialiseren",
+          "operational": "Operationeel",
+          "degraded": "Beperkt",
+          "rate_limited": "Aanvraaglimiet",
+          "authentication_required": "Authenticatie vereist",
+          "cloud_unavailable": "Cloud niet beschikbaar",
+          "error": "Fout"
+        }
       },
       "v3_last_error": {
         "name": "Laatste fout"
       },
       "v3_door_status": {
-        "name": "Deurstatus"
+        "name": "Deurstatus",
+        "state": {
+          "open": "Open",
+          "closed": "Gesloten",
+          "stale": "Laatst bekend",
+          "unknown_data": "Onbekend"
+        }
       },
       "v3_window_status": {
-        "name": "Raamstatus"
+        "name": "Raamstatus",
+        "state": {
+          "open": "Open",
+          "closed": "Gesloten",
+          "stale": "Laatst bekend",
+          "unknown_data": "Onbekend"
+        }
       },
       "v3_electric_range": {
         "name": "Elektrisch rijbereik"

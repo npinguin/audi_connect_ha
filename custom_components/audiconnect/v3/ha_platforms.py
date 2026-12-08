@@ -190,14 +190,18 @@ def setup(platform: str, entry: Any, async_add_entities: Any) -> None:
 
             if platform in ("sensor", "binary_sensor"):
                 if platform == "sensor":
-                    if getattr(car, "trip_history", ()):
+                    if retained("trip_history") or getattr(car, "trip_history", ()):
                         add_once(f"{vin}:trip_history", V3TripHistorySensor)
                     for key in trip_metric_contracts():
-                        if trip_metric_value(car, key) is not None:
+                        if retained(key) or trip_metric_value(car, key) is not None:
                             add_once(
                                 f"{vin}:trip_metric:{key}", V3TripMetricSensor, key
                             )
-                    for key in car.trips:
+                    trip_keys = dict.fromkeys(car.trips)
+                    for key in ("last_trip", "shortterm_current", "longterm_current"):
+                        if retained(key):
+                            trip_keys[key] = None
+                    for key in trip_keys:
                         tag = f"{vin}:{key}"
                         if tag not in seen:
                             seen.add(tag)

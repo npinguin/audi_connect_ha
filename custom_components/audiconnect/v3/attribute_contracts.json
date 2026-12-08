@@ -115,7 +115,8 @@
     "car_type": {
       "name": "Vehicle type",
       "unit": null,
-      "device_class": null,
+      "device_class": "enum",
+      "options": ["combustion", "electric", "hybrid", "phev"],
       "state_class": null,
       "precision": null,
       "category": null,
@@ -541,7 +542,8 @@
     "primary_engine_type": {
       "name": "Primary engine type",
       "unit": null,
-      "device_class": null,
+      "device_class": "enum",
+      "options": ["gasoline", "petrol", "diesel", "cng", "lpg", "electric", "none"],
       "state_class": null,
       "precision": null,
       "category": null,
@@ -551,7 +553,8 @@
     "secondary_engine_type": {
       "name": "Secondary engine type",
       "unit": null,
-      "device_class": null,
+      "device_class": "enum",
+      "options": ["gasoline", "petrol", "diesel", "cng", "lpg", "electric", "none"],
       "state_class": null,
       "precision": null,
       "category": null,
