@@ -936,5 +936,32 @@
   "Roof cover": ["Dakafdekking", "Cache de toit", "Dachabdeckung"],
   "Source": ["Bron", "Source", "Quelle"],
   "open": ["Open", "Ouvert", "Offen"],
-  "unknown": ["Onbekend", "Inconnu", "Unbekannt"]
+  "unknown": ["Onbekend", "Inconnu", "Unbekannt"],
+  "No fuel consumed": [
+    "Geen brandstof verbruikt",
+    "Aucun carburant consommé",
+    "Kein Kraftstoff verbraucht"
+  ],
+  "No electricity consumed": [
+    "Geen elektriciteit verbruikt",
+    "Aucune électricité consommée",
+    "Kein Strom verbraucht"
+  ],
+  "Requested": ["Aangevraagd", "Demandé", "Angefordert"],
+  "Unconfirmed": ["Niet bevestigd", "Non confirmé", "Nicht bestätigt"],
+  "Action failed or unconfirmed": [
+    "Actie mislukt of niet bevestigd",
+    "Action échouée ou non confirmée",
+    "Aktion fehlgeschlagen oder unbestätigt"
+  ],
+  "Applied on next start": [
+    "Bij volgende start",
+    "Au prochain démarrage",
+    "Beim nächsten Start"
+  ],
+  "Trip history": [
+    "Ritgeschiedenis",
+    "Historique des trajets",
+    "Fahrtenverlauf"
+  ]
 }

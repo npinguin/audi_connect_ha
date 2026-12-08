@@ -1844,7 +1844,10 @@ def diagnostic_telemetry(vehicle, registry):
                 "attribute": row["attribute"],
                 "family": row["family"],
                 **sample(row["attribute"], row),
+                # Selection is recorded at receipt; current selection is
+                # reported independently in attributes/state_of_charge_projection.
                 "selected": row["selected"],
+                "selection_context": "at_receipt",
             }
             for row in getattr(vehicle, "charging_observations", ())
             if row["family"] in registry.families

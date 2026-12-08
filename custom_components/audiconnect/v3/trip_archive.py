@@ -121,7 +121,7 @@ def merge_history(*groups):
     ]
 
 
-_SCOPES = (
+TRIP_SCOPES = (
     "last_trip",
     "shortterm_current",
     "longterm_current",
@@ -136,7 +136,7 @@ def merge_snapshots(*groups):
     for group in groups:
         if not isinstance(group, Mapping):
             continue
-        for key in _SCOPES:
+        for key in TRIP_SCOPES:
             row = clean_trip(
                 group.get(key),
                 allow_longterm=key == "longterm_current" or key == "longterm_reset",
