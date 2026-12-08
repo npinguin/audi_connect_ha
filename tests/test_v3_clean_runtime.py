@@ -2099,6 +2099,8 @@ async def test_registered_trip_entities_remain_native_when_provider_has_no_data(
         "last_trip",
         "shortterm_current",
         "longterm_current",
+        "shortterm_reset",
+        "longterm_reset",
         *trip_metric_contracts(),
     )
     registered = [

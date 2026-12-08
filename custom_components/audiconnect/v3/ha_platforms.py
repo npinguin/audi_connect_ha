@@ -44,6 +44,7 @@ from .command_policy import supported_charge_modes
 from .parking import geocoding_endpoint
 from .custom_attributes import attributes_for
 from .attribute_contracts import semantic_value_issue
+from .trip_archive import TRIP_SCOPES
 from .product_contract import (
     CORE_STATUS_KINDS,
     control_buttons,
@@ -198,7 +199,7 @@ def setup(platform: str, entry: Any, async_add_entities: Any) -> None:
                                 f"{vin}:trip_metric:{key}", V3TripMetricSensor, key
                             )
                     trip_keys = dict.fromkeys(car.trips)
-                    for key in ("last_trip", "shortterm_current", "longterm_current"):
+                    for key in TRIP_SCOPES:
                         if retained(key):
                             trip_keys[key] = None
                     for key in trip_keys:

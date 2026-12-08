@@ -936,5 +936,15 @@
   "Roof cover": ["Dakafdekking", "Cache de toit", "Dachabdeckung"],
   "Source": ["Bron", "Source", "Quelle"],
   "open": ["Open", "Ouvert", "Offen"],
-  "unknown": ["Onbekend", "Inconnu", "Unbekannt"]
+  "unknown": ["Onbekend", "Inconnu", "Unbekannt"],
+  "No fuel consumed": [
+    "Geen brandstof verbruikt",
+    "Aucun carburant consommé",
+    "Kein Kraftstoff verbraucht"
+  ],
+  "No electricity consumed": [
+    "Geen elektriciteit verbruikt",
+    "Aucune électricité consommée",
+    "Kein Strom verbraucht"
+  ]
 }
