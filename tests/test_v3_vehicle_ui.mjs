@@ -1409,7 +1409,10 @@ test("native access details reuse summary attributes without duplicating entitie
   assert.match(html, /Offen/);
   assert.match(html, /cariad/);
   assert.doesNotMatch(html, /Vorne links/);
-  assert.equal((html.match(/data-entity="binary_sensor.door"/g) || []).length, 1);
+  assert.equal(
+    (html.match(/data-entity="binary_sensor.door"/g) || []).length,
+    1,
+  );
   assert.match(html, /data-entity="sensor.doors"/);
   assert.equal(calls.length, 0);
 });
