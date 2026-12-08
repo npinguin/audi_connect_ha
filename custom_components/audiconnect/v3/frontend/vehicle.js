@@ -298,7 +298,7 @@ nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--p
 .table{overflow:auto}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--divider-color);text-align:left}
 .service-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}.service-form label{display:flex;flex-direction:column;gap:6px}.service-form input{width:100%;min-width:0;max-width:100%}
 .trip-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;margin:12px 0}.trip-summary>div{padding:10px;border:1px solid var(--divider-color);border-radius:10px;min-width:0}.trip-summary strong,.trip-summary small{display:block}.trip-summary strong{font-size:1.15rem;margin:4px 0}.trip-scroll{max-height:min(60vh,560px);overflow:auto;border:1px solid var(--divider-color);border-radius:10px;overscroll-behavior:contain}.trip-scroll th{position:sticky;top:0;background:var(--card-background-color);z-index:1}.trip-scroll th,.trip-scroll td{padding:9px 7px;font-variant-numeric:tabular-nums}.trip-scroll td:not(:first-child),.trip-scroll th:not(:first-child){text-align:right;white-space:nowrap}.trip-scroll td small{display:block;color:var(--secondary-text-color)}.trip-pages{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0}.trip-pages .actions{margin:0}.trip-pages select{width:auto}.trip-filter{margin-bottom:12px}.trip-scroll:focus-visible{outline:2px solid var(--primary-color)}@container(max-width:480px){.trip-scroll th,.trip-scroll td{font-size:.82rem;padding:8px 4px}.trip-pages button{padding:7px}.trip-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.trip-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}.trip-metrics .status-row{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:4px 0}.trip-metrics .status-value{margin:0;text-align:left;overflow-wrap:normal;word-break:normal;font-size:1.15rem;font-weight:600}.trip-metrics .status-value small{font-size:.75rem;font-weight:400;overflow-wrap:anywhere}.trip-metrics .status-row ha-icon{align-self:flex-end}
+.trip-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}.trip-metrics .status-row{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:4px 0}.trip-metrics .status-value{margin:0;text-align:left;max-width:100%;white-space:nowrap;overflow-x:auto;overflow-wrap:normal;word-break:normal;font-size:1.15rem;font-weight:600}.trip-metrics .status-value small{font-size:.75rem;font-weight:400;white-space:normal;overflow-wrap:anywhere}.trip-metrics .status-row ha-icon{align-self:flex-end}
 #parking-map{margin:12px auto;max-width:640px}#parking-map>*{display:block;width:100%}.command-feedback{margin:10px 0}
 .climate-panel{text-align:center}.climate-panel svg{display:block;width:min(100%,260px);margin:0 auto}.climate-panel .actions,.climate-panel .editor{justify-content:center;margin:12px auto;max-width:360px}.climate-related{text-align:left;margin-top:20px;border-top:1px solid var(--divider-color)}.climate-related .actions,.climate-related .editor{margin:0;max-width:100%}
 .charge-level{display:grid;gap:8px;margin:14px 0}.charge-level strong{font-size:2.4rem}.charge-panel .actions{margin-top:16px}
@@ -2611,12 +2611,7 @@ class AudiVehiclePanel extends HTMLElement {
   async mountMap() {
     const host = this.shadowRoot.getElementById?.("parking-map");
     const row = this.row("device_tracker.position");
-    if (
-      !host ||
-      !row ||
-      this.tab !== "Location"
-    )
-      return;
+    if (!host || !row || this.tab !== "Location") return;
     const key = row.entity_id;
     const scope = this.scopeVersion;
     if (this.mapCard && this.mapKey === key) {
