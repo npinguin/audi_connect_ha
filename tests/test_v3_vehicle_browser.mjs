@@ -35,6 +35,13 @@ function browserJourney() {
     ["sensor.service_overview", "sensor.service", "Service"],
     ["sensor.local_dealer", "sensor.dealer", "Dealer"],
     ["sensor.vehicle_data_freshness", "sensor.freshness", "Freshness"],
+    ["sensor.discovery_coverage", "sensor.coverage", "Discovery coverage"],
+    ["sensor.custom_attribute", "sensor.local_voltage", "Local voltage"],
+    [
+      "binary_sensor.custom_attribute",
+      "binary_sensor.local_flag",
+      "Local flag",
+    ],
   ].map(([key, entity_id, name, control = false]) => ({
     key,
     entity_id,
@@ -75,10 +82,19 @@ function browserJourney() {
   };
   let isAdmin = true;
   let mapConfig;
+  let mapMounts = 0;
+  customElements.define(
+    "test-audi-map",
+    class extends HTMLElement {
+      connectedCallback() {
+        mapMounts++;
+      }
+    },
+  );
   window.loadCardHelpers = async () => ({
     createCardElement: (config) => {
       mapConfig = config;
-      return document.createElement("div");
+      return document.createElement("test-audi-map");
     },
   });
   const hass = {
@@ -136,6 +152,37 @@ function browserJourney() {
         dealer_city: "Test city",
       }),
       "sensor.freshness": read("fresh"),
+      "sensor.coverage": read("60", {
+        feature_coverage: {
+          attributes: {
+            stateOfCharge: { capability: "charging", status: "verified" },
+            batteryHealth: { capability: "charging", status: "not_tested" },
+          },
+          read_operations: {
+            "ownersmanual.session.entry": {
+              result: "not_tested",
+              http_status: null,
+            },
+          },
+        },
+        jobs: {
+          batterySupport: {
+            status: "inconclusive",
+            schema_inventory: "error_only",
+          },
+        },
+        controls: [
+          {
+            capability: "charging",
+            action: "stop",
+            dispatch_ready: false,
+            dispatch_reason: "No eligible route",
+            physical: "not_tested",
+          },
+        ],
+      }),
+      "sensor.local_voltage": read("12.6", { unit_of_measurement: "V" }),
+      "binary_sensor.local_flag": read("unknown"),
     },
     callWS: async (msg) => {
       calls.push(msg);
@@ -221,8 +268,8 @@ function browserJourney() {
     const columns =
       getComputedStyle(layout).gridTemplateColumns.split(" ").length;
     assert(
-      columns === (window.innerWidth >= 900 ? 2 : 1),
-      "Responsive overview columns",
+      columns === (panel.clientWidth >= 900 ? 2 : 1),
+      "Responsive overview follows panel width, not viewport width",
     );
     assert(root.querySelector("button[data-tab='Settings']"), "Settings gear");
     assert(overflow(), "Overview overflow");
@@ -263,6 +310,45 @@ function browserJourney() {
       rescue?.target === "_blank" && rescue.rel.includes("noreferrer"),
       "Official rescue PDF is an explicit external link",
     );
+    const coverage = root.querySelector(".feature-coverage");
+    coverage.querySelector("summary").click();
+    assert(coverage.open, "Native feature coverage is accessible");
+    for (const detail of coverage.querySelectorAll("details"))
+      detail.querySelector("summary").click();
+    assert(
+      coverage.textContent.includes("batteryHealth") &&
+        coverage.textContent.includes("ownersmanual.session.entry") &&
+        coverage.textContent.includes("No eligible route") &&
+        coverage.textContent.includes("batterySupport") &&
+        coverage.textContent.includes("error only"),
+      "Missing reads and blocked controls remain discoverable",
+    );
+    const other = root.querySelector(".other-vehicle-entities");
+    other.querySelector("summary").click();
+    assert(other.open, "Unlisted native entities remain discoverable");
+    other.querySelector("[data-entity='sensor.local_voltage']").click();
+    assert(
+      moreInfo === "sensor.local_voltage",
+      "Local entity uses native more-info",
+    );
+    assert(
+      other.textContent.includes("Local flag"),
+      "Unlisted binary entity visible",
+    );
+    panel.hass = {
+      ...hass,
+      states: {
+        ...hass.states,
+        "sensor.local_voltage": read("12.7", { unit_of_measurement: "V" }),
+      },
+    };
+    assert(
+      root.querySelector(".feature-coverage").open &&
+        root.querySelector(".other-vehicle-entities").open &&
+        root.querySelector('[data-disclosure="feature-reads"]').open,
+      "Expanded feature details survive native state changes",
+    );
+    assert(overflow(), "Expanded feature coverage fits panel");
     assert(calls.length === start, "Inspection must not dispatch");
     tab("Charging");
     assert(root.querySelector(".charge-panel"), "Specialized charging");
@@ -330,6 +416,10 @@ function browserJourney() {
       "Native map uses only selected entity",
     );
     assert(root.textContent.includes("Not live driving GPS"), "Parking truth");
+    const mounts = mapMounts;
+    assert(mounts > 0, "Native map mounted");
+    await panel.mountMap();
+    assert(mapMounts === mounts, "Unchanged native map remains mounted");
     tab("Trips & Consumption");
     await tick();
     assert(
@@ -495,6 +585,13 @@ function browserJourney() {
       !root.querySelector("button[data-service='unlock']"),
       "Read-only resident cannot dispatch lock",
     );
+    tab("Vehicle & Documents");
+    assert(
+      !root.querySelector(".feature-coverage") &&
+        !root.querySelector(".other-vehicle-entities") &&
+        !root.textContent.includes("Local voltage"),
+      "Denied diagnostic and local entities are not displayed",
+    );
     root.querySelector("button[data-tab='Settings']").click();
     assert(
       !root.querySelector("a[href*='config_entry=']"),
@@ -505,6 +602,7 @@ function browserJourney() {
   verify().catch((err) => {
     document.body.dataset.result = "FAIL";
     const out = document.createElement("pre");
+    out.id = "browser-failure";
     out.textContent = err.stack;
     document.body.append(out);
   });
@@ -517,22 +615,25 @@ function workbenchJourney() {
   };
   async function verify() {
     const calls = [];
-    panel._hass = { user: { is_admin: true }, language: "en" };
-    panel.api = async (name) => {
-      calls.push(name);
-      throw new Error("Unexpected navigation request: " + name);
-    };
-    panel.entries = [
+    const integrations = [
       {
         entry_id: "entry",
         poll_success: "2026-11-27T10:00:00Z",
         vehicles: [{ vin: "TESTVIN", model: "Q8", api_family: "cariad" }],
       },
     ];
-    panel.selected = "entry";
-    panel.vin = "TESTVIN";
-    panel.capabilityStatus = {
+    const coverage = {
       counts: {},
+      unresolved_commands: [
+        {
+          operation: "cariad.climate.window_heating_start",
+          capability: "climate",
+          command_id: "cmd1",
+          state: "uncertain",
+          started_at: 1794500000,
+          review_required: false,
+        },
+      ],
       rows: [
         {
           capability: "charging",
@@ -549,17 +650,120 @@ function workbenchJourney() {
           action: "stop",
           api_family: "cariad",
           enabled: true,
+          candidate_count: 1,
           physical_evidence: "not_verified",
         },
       ],
     };
-    panel.render();
+    const operation = "cariad.selectivestatus.targeted";
+    let tested = false;
+    let active = "";
+    const controlRoute = "cariad.charging.stop";
+    let controlAllowed = false;
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+    panel.hass = {
+      user: { is_admin: true },
+      language: "en",
+      states: {},
+      callWS: async (message) => {
+        calls.push(message);
+        switch (message.type) {
+          case "audiconnect/v3/list":
+            return { integrations };
+          case "audiconnect/v3/status":
+            return coverage;
+          case "audiconnect/v3/api_results":
+            return {
+              records: [
+                {
+                  operation,
+                  family: "cariad",
+                  method: "GET",
+                  http_status: 200,
+                  at: "2026-11-27T10:00:00Z",
+                  preview: { value: 61 },
+                },
+              ],
+            };
+          case "audiconnect/v3/review_normal_command":
+            coverage.unresolved_commands = [];
+            return { reviewed: true };
+          case "audiconnect/v3/control_routes":
+            return {
+              routes: [
+                {
+                  id: controlRoute,
+                  family: "cariad",
+                  method: "POST",
+                  path: "/vehicle/v1/vehicles/{VIN}/charging/stop",
+                  approval_group: "non_spin",
+                  status: "worked",
+                  runtime_ready: true,
+                  activation_allowed: controlAllowed,
+                  activation_reason: controlAllowed
+                    ? null
+                    : "Route is not applicable",
+                },
+              ],
+              binding: { status: "local_verified" },
+              active: "",
+            };
+          case "audiconnect/v3/select":
+            return { active: controlRoute };
+          case "audiconnect/v3/attribute_routes":
+            return {
+              routes: [
+                {
+                  id: operation,
+                  family: "cariad",
+                  method: "GET",
+                  kind: "targeted_job",
+                  path: "/vehicle/v1/vehicles/{VIN}/selectivestatus?jobs=charging",
+                  result: tested ? "verified" : "not_tested",
+                  activation_allowed: tested,
+                },
+              ],
+              active,
+            };
+          case "audiconnect/v3/attribute_test":
+            tested = true;
+            return { result: "verified", value: 61 };
+          case "audiconnect/v3/attribute_activate":
+            active = operation;
+            return { active };
+          default:
+            throw new Error("Unexpected request: " + message.type);
+        }
+      },
+    };
+    await tick();
+    assert(
+      calls.some((msg) => msg.type === "audiconnect/v3/status"),
+      "Loaded status",
+    );
+    calls.length = 0;
     const root = panel.shadowRoot;
     const overflow = () => {
       const main = root.querySelector("main");
       return main.scrollWidth <= main.clientWidth + 1;
     };
     assert(overflow(), "Workbench overview overflow");
+    assert(
+      root.querySelector("#entry").labels.length === 1 &&
+        root.querySelector("#vehicle").labels.length === 1,
+      "Vehicle selection has accessible labels",
+    );
+    assert(
+      root.querySelector("main").getAttribute("aria-busy") === "false",
+      "Loaded state is announced",
+    );
+    const metrics = root.querySelector(".metrics");
+    assert(metrics, "Workbench metrics");
+    assert(
+      getComputedStyle(metrics).gridTemplateColumns.split(" ").length ===
+        (panel.clientWidth <= 780 ? 2 : 4),
+      "Workbench metrics follow panel width, not viewport width",
+    );
     assert(
       root.textContent.includes("0 fresh · 1 last known"),
       "Freshness is independent",
@@ -577,8 +781,9 @@ function workbenchJourney() {
     filter.open = true;
     const search = root.querySelector("#global-search");
     search.focus();
-    panel.capabilityStatus.counts = { observed_jobs: 1 };
-    panel.render();
+    coverage.counts = { observed_jobs: 1 };
+    root.querySelector("button[data-action='refresh']").click();
+    await tick();
     assert(
       root.querySelector(".context").open,
       "Filter disclosure survives update",
@@ -587,13 +792,24 @@ function workbenchJourney() {
       root.activeElement?.id === "global-search",
       "Filter focus survives update",
     );
+    calls.length = 0;
     for (const step of [2, 4, 5, 1]) {
       const nav = root.querySelector("nav");
       const next = nav.querySelector("button[data-action='step-" + step + "']");
       next.focus();
       next.click();
-      assert(panel.step === step, "Task navigation " + step);
       assert(overflow(), "Workbench step " + step + " overflow");
+      if (step === 4) {
+        const record = root.querySelector("details.record");
+        assert(record && !record.open, "API log details initially folded");
+        record.querySelector("summary").click();
+        assert(record.open, "Full evidence available on demand");
+        assert(
+          record.querySelector("pre").textContent.includes("61"),
+          "Evidence retained",
+        );
+        record.querySelector("summary").click();
+      }
       assert(
         root.querySelector("nav [aria-current='page']")?.dataset.action ===
           "step-" + step,
@@ -605,11 +821,120 @@ function workbenchJourney() {
       );
     }
     assert(calls.length === 0, "Navigation must not invoke OEM requests");
+    root.querySelector("nav button[data-action='step-2']").click();
+    root
+      .querySelector(
+        "button[data-action='select-attribute'][data-attribute='stateOfCharge']",
+      )
+      .click();
+    await tick();
+    const activate = () =>
+      root.querySelector("button[data-action='read-activate']");
+    assert(activate()?.disabled, "Untested route cannot activate");
+    activate().click();
+    assert(
+      !calls.some((msg) => msg.type === "audiconnect/v3/attribute_activate"),
+      "Disabled action sends nothing",
+    );
+    root.querySelector("button[data-action='read-test']").click();
+    await tick();
+    assert(!activate()?.disabled, "Backend verified route enables activation");
+    assert(
+      calls.filter((msg) => msg.type === "audiconnect/v3/attribute_test")
+        .length === 1,
+      "One explicit test",
+    );
+    activate().click();
+    await tick();
+    const activation = calls.filter(
+      (msg) => msg.type === "audiconnect/v3/attribute_activate",
+    );
+    assert(
+      activation.length === 1 &&
+        activation[0].operation === operation &&
+        activation[0].attribute === "stateOfCharge",
+      "Activation targets selected attribute and route",
+    );
+    assert(overflow(), "Mapping editor fits panel");
+    assert(
+      root.textContent.includes("last command outcome uncertain") &&
+        root.textContent.includes("No review required") &&
+        root.textContent.includes("cariad.climate.window_heating_start"),
+      "Backend warning does not block read-only mapping",
+    );
+    root.querySelector("button[data-action='review-normal']").click();
+    await tick();
+    const reviewed = calls.filter(
+      (msg) => msg.type === "audiconnect/v3/review_normal_command",
+    );
+    assert(
+      reviewed.length === 1 && reviewed[0].command_id === "cmd1",
+      "Only the selected warning is acknowledged",
+    );
+    assert(
+      !root.querySelector("button[data-action='review-normal']"),
+      "Acknowledged warning disappears after backend refresh",
+    );
+    assert(
+      !calls.some((msg) => msg.type === "audiconnect/v3/control_test"),
+      "Acknowledgment does not dispatch a vehicle command",
+    );
+    root.querySelector("nav button[data-action='step-2']").click();
+    root
+      .querySelector(
+        "button[data-action='select-control'][data-control='stop']",
+      )
+      .click();
+    await tick();
+    const select = () =>
+      root.querySelector("button[data-action='control-select']");
+    assert(select()?.disabled, "Backend blocks even previously verified route");
+    assert(
+      root.textContent.includes("Route is not applicable"),
+      "Backend activation reason is visible",
+    );
+    select().click();
+    assert(
+      !calls.some((msg) => msg.type === "audiconnect/v3/select"),
+      "Disabled route does not activate",
+    );
+    const testButton = root.querySelector("button[data-action='control-test']");
+    assert(testButton.getBoundingClientRect().height >= 44, "Touch target");
+    testButton.click();
+    await tick();
+    assert(
+      root
+        .querySelector('[role="alert"]')
+        ?.textContent.includes("Approve this exact vehicle control"),
+      "Missing approval is announced",
+    );
+    controlAllowed = true;
+    root.querySelector("button[data-action='refresh']").click();
+    await tick();
+    assert(!select()?.disabled, "Eligible route can activate");
+    select().click();
+    await tick();
+    const selection = calls.filter(
+      (msg) => msg.type === "audiconnect/v3/select",
+    );
+    assert(
+      selection.length === 1 &&
+        selection[0].capability === "charging" &&
+        selection[0].aspect === "stop" &&
+        selection[0].operation === controlRoute,
+      "Activation targets the chosen control",
+    );
+    assert(
+      !calls.some((msg) => msg.type === "audiconnect/v3/control_test"),
+      "Route selection and invalid approval never send a command",
+    );
+    assert(overflow(), "Control editor fits panel");
     document.body.dataset.result = "PASS";
   }
   verify().catch((error) => {
     document.body.dataset.result = "FAIL";
     const out = document.createElement("pre");
+    out.id = "browser-failure";
     out.textContent = error.stack;
     document.body.append(out);
   });
@@ -655,10 +980,23 @@ function fixture(width, theme, workspace) {
 }
 
 for (const workspace of ["consumer", "workbench"])
-  for (const width of [390, 768, 1280])
+  for (const [width, viewport] of [
+    [390, 390],
+    [768, 768],
+    [1280, 1280],
+    [390, 1280],
+    [768, 1280],
+  ])
     for (const theme of ["dark", "light"]) {
       test(
-        workspace + " panel in Chromium at " + width + "px (" + theme + ")",
+        workspace +
+          " panel in Chromium at " +
+          width +
+          "px in " +
+          viewport +
+          "px viewport (" +
+          theme +
+          ")",
         () => {
           const directory = fs.mkdtempSync(
             path.join(os.tmpdir(), "audi-browser-"),
@@ -674,7 +1012,7 @@ for (const workspace of ["consumer", "workbench"])
                 "--disable-dev-shm-usage",
                 "--disable-background-networking",
                 "--no-first-run",
-                "--window-size=" + width + ",900",
+                "--window-size=" + viewport + ",900",
                 "--virtual-time-budget=3000",
                 "--dump-dom",
                 pathToFileURL(file).href,
@@ -687,8 +1025,9 @@ for (const workspace of ["consumer", "workbench"])
             assert.equal(
               body?.[1],
               "PASS",
-              result.stdout.match(/<pre>[\s\S]*?<\/pre>/)?.[0] ||
-                "Browser result unavailable",
+              result.stdout.match(
+                /<pre id="browser-failure">[\s\S]*?<\/pre>/,
+              )?.[0] || "Browser result unavailable",
             );
           } finally {
             fs.rmSync(directory, { recursive: true, force: true });

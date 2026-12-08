@@ -15,7 +15,8 @@ from typing import Any
 from aiohttp import ClientError
 
 from .quota import optional_budget_available
-from .action_discovery import approval_group
+from .action_discovery import approval_group, validate_approval
+from .development_profiles import DevelopmentProfileError
 from .auth import configured_spin
 from .command_journal import (
     CommandRecord,
@@ -27,6 +28,7 @@ from .command_journal import (
 from .operation_revision import operation_revision
 from .command_parameters import (
     map_parameters,
+    parameter_schema,
     runtime_ready,
     native_climate_parameter_schema,
     climate_variant,
@@ -51,6 +53,7 @@ from .vehicle import V3Vehicle
 
 
 _LOGGER = logging.getLogger(__name__)
+_INTERNAL_TEST = object()
 
 
 class CommandEngine:
@@ -94,34 +97,27 @@ class CommandEngine:
         profile = self.profiles[car.vin.lower()]
         route = profile.custom.get(ident, {})
         op = profile.registry.operations[ident]
-        # Fixed-body controls cannot silently discard caller-supplied parameters.
-        if op.get("request_mode") in (
-            "bodyless",
-            "json",
-            "secure_spin",
-            "mbb_rlu",
-        ) and not op.get("request_variables"):
-            validate_inputs(params or {}, {})
-        rendered = map_parameters(op if op.get("input_schema") else route, params)
-        family, method, path, body = self._operation_request(car, ident, rendered)
         mode = op.get("request_mode")
+        binding = op if op.get("input_schema") else route
+        if not binding.get("parameter_bindings") and (
+            op.get("request_variables")
+            or mode in (None, "bodyless", "json", "secure_spin", "mbb_rlu")
+        ):
+            # Raw templates, including custom fixed bodies, cannot silently
+            # discard undeclared caller inputs. Reviewed handlers own their
+            # semantic validation before fetching any preparation data.
+            validate_inputs(params or {}, parameter_schema(op, route))
+        rendered = map_parameters(binding, params)
+        family, method, path, body = self._operation_request(car, ident, rendered)
         if mode in ("mbb_climate_start", "mbb_climate_stop"):
             from .legacy_commands import climate_body
 
             body = climate_body(mode, params or {})
-        elif mode in {
-            "charging_settings_update",
-            "charging_profile_update",
-            "charging_profile_current_update",
-            "climate_settings_update",
-            "climate_start_settings",
-            "flash",
-            "auxiliary_start",
-            "engine_start",
-        }:
-            from .command_payloads import build
+        else:
+            from .command_payloads import PREPARED_MODES, build
 
-            body = await build(self, car, mode, params or {})
+            if mode in PREPARED_MODES:
+                body = await build(self, car, mode, params or {})
         return family, method, path, body
 
     async def _prepare_command(self, car, operation, params):
@@ -210,56 +206,49 @@ class CommandEngine:
         applicable = profile.registry.resolve(capability, action, vehicle.context)[
             "available_operations"
         ]
-        routes = [
-            {
-                "id": op,
-                "family": profile.registry.operations[op]["family"],
-                "method": profile.registry.operations[op]["method"],
-                "path": profile.registry.operations[op]["path"],
-                "approval_group": approval_group(
-                    capability, action, profile.registry.operations[op]
-                ),
-                "parameters_required": bool(
-                    native_climate_parameter_schema(
-                        profile.registry.operations[op],
-                        profile.custom.get(op, {}),
-                        vehicle,
-                    )
-                )
-                or profile.registry.operations[op].get("request_mode")
-                == "climate_settings_update",
-                "parameter_schema": native_climate_parameter_schema(
-                    profile.registry.operations[op],
-                    profile.custom.get(op, {}),
-                    vehicle,
-                ),
-                "verified_climate_variants": sorted(
-                    variant
-                    for variant, revision in getattr(
-                        profile, "verified_climate_variants", {}
-                    )
-                    .get(op, {})
-                    .items()
-                    if revision == operation_revision(profile.registry.operations[op])
-                ),
-                "status": profile.control_results.get(op, "not_tested"),
-                "active": profile.active.get(f"{capability}.{action}") == op,
-                "runtime_ready": runtime_ready(profile.custom.get(op, {})),
-                "parameter_bindings": profile.custom.get(op, {}).get(
-                    "parameter_bindings", {}
-                ),
-                "request_mode": profile.registry.operations[op].get("request_mode"),
-                # Definition only; no resolved credentials.
-                "request_body": profile.registry.operations[op].get("request_body"),
-                "request_variables": profile.registry.operations[op].get(
-                    "request_variables", {}
-                ),
-                "handler": profile.registry.operations[op].get("handler"),
-                "scope": profile.registry.operations[op].get("scope", {}),
-            }
-            for op in applicable
-            if profile.registry.operations[op]["method"] in ("POST", "PUT")
-        ]
+        routes = []
+        verified = getattr(profile, "verified_climate_variants", {})
+        active = profile.active.get(f"{capability}.{action}")
+        for op in applicable:
+            operation = profile.registry.operations[op]
+            if operation["method"] not in ("POST", "PUT"):
+                continue
+            custom = profile.custom.get(op, {})
+            schema = native_climate_parameter_schema(operation, custom, vehicle)
+            variants = verified.get(op, {})
+            revision = operation_revision(operation) if variants else None
+            activation_reason = self.activation_block_reason(
+                profile, capability, action, op
+            )
+            routes.append(
+                {
+                    "id": op,
+                    "family": operation["family"],
+                    "method": operation["method"],
+                    "path": operation["path"],
+                    "approval_group": approval_group(capability, action, operation),
+                    "parameters_required": bool(schema)
+                    or operation.get("request_mode") == "climate_settings_update",
+                    "parameter_schema": schema,
+                    "verified_climate_variants": sorted(
+                        variant
+                        for variant, recorded_revision in variants.items()
+                        if recorded_revision == revision
+                    ),
+                    "status": profile.control_results.get(op, "not_tested"),
+                    "active": active == op,
+                    "runtime_ready": runtime_ready(custom),
+                    "activation_allowed": activation_reason is None,
+                    "activation_reason": activation_reason,
+                    "parameter_bindings": custom.get("parameter_bindings", {}),
+                    "request_mode": operation.get("request_mode"),
+                    # Definition only; no resolved credentials.
+                    "request_body": operation.get("request_body"),
+                    "request_variables": operation.get("request_variables", {}),
+                    "handler": operation.get("handler"),
+                    "scope": operation.get("scope", {}),
+                }
+            )
         in_progress = profile.discovery.active_attempt
         match = control_decision(vehicle, profile, self.auth, capability, action)
         return {
@@ -272,6 +261,27 @@ class CommandEngine:
             "requires": "Explicit per-action consent and physical verification",
             "spin_configured": bool(configured_spin(self.auth)),
         }
+
+    @staticmethod
+    def activation_block_reason(profile, capability, action, operation):
+        if action == "status":
+            return "Use attribute mapping activation for read routes"
+        if not runtime_ready(profile.custom.get(operation, {})):
+            return "Dynamic parameters without semantic bindings remain test-only"
+        return profile.selection_block_reason(capability, action, operation)
+
+    async def select_working(self, vin, aspect, operation, capability):
+        """Activate a verified route without sending a command."""
+        async with self._actions:
+            car = self.require_vehicle(vin)
+            profile = self.profiles[car.vin.lower()]
+            blocked = self.activation_block_reason(
+                profile, capability, aspect, operation
+            )
+            if blocked:
+                raise DevelopmentProfileError(blocked)
+            profile.choose_working(capability, aspect, operation)
+            await self.storage.async_save(self.profiles)
 
     async def disable_control(
         self, vin: str, capability: str, action: str, *, disabled=True
@@ -415,7 +425,7 @@ class CommandEngine:
         capability: str = "climate",
         guided: bool = False,
         expert: bool = False,
-        approval: str | None = None,
+        approval: object = _INTERNAL_TEST,
     ) -> dict[str, Any]:
         """One action consent; at most one reviewed equivalent after definite rejection."""
         async with self._actions:
@@ -521,6 +531,19 @@ class CommandEngine:
         """Shared single physical dispatch; caller holds the command lock."""
         vehicle = self.require_vehicle(vin)
         profile = self.profiles[vin.lower()]
+        # Public approval must match the current operation after acquiring the
+        # command lock, including any explicitly authorized alternative.
+        if approval is not _INTERNAL_TEST:
+            op = profile.registry.operations.get(operation)
+            if op is None:
+                raise ValueError("Unknown discovery operation")
+            validate_approval(
+                capability,
+                aspect,
+                op,
+                approval,
+                has_spin=bool(configured_spin(self.auth)),
+            )
         if guided:
             from .read_discovery import user_test_candidates
 

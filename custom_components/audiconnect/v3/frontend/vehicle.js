@@ -256,23 +256,23 @@ const PRESENTATION_URL =
     : "/audiconnect_v3/presentation.css";
 const PANEL_STYLE = `
 @import url("${PRESENTATION_URL}");
-:host{display:block;color:var(--primary-text-color);background:var(--primary-background-color);min-height:100%;font-family:var(--paper-font-body1_-_font-family,inherit)}
+:host{display:block;container-type:inline-size;color:var(--primary-text-color);background:var(--primary-background-color);min-height:100%;font-family:var(--paper-font-body1_-_font-family,inherit)}
 *{box-sizing:border-box}
-main{max-width:1240px;margin:auto;padding:clamp(12px,3vw,32px)}
+main{max-width:1240px;margin:auto;padding:clamp(12px,3cqi,32px)}
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 header strong{font-size:1.35rem}
 .header-title{flex:1;min-width:0}.ha-menu-button{flex:0 0 44px;width:44px;height:44px;padding:0;border:0;background:transparent;display:grid;place-items:center}.ha-menu-button ha-icon{--mdc-icon-size:28px}
-button,select,a,input{font:inherit;min-height:42px;border:1px solid var(--divider-color);border-radius:10px;padding:9px 13px;color:var(--primary-text-color);background:var(--card-background-color)}
+button,select,a,input{font:inherit;min-height:44px;border:1px solid var(--divider-color);border-radius:10px;padding:9px 13px;color:var(--primary-text-color);background:var(--card-background-color)}
 button,select,a{cursor:pointer}a{display:inline-flex;align-items:center;text-decoration:none}
  button:disabled{opacity:.5;cursor:default}
 section{margin:12px 0 24px;min-width:0}h2{font-size:1.15rem;margin:0 0 12px}
 .muted,small,.label{color:var(--secondary-text-color)}.label{font-size:.86rem}
 .hero{display:grid;gap:12px;padding:18px;border:1px solid var(--divider-color);border-radius:20px;background:var(--card-background-color)}
 .hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}
-.hero-head>div{min-width:0}.hero-head h1{font-size:clamp(1.4rem,3vw,2rem);margin:4px 0;overflow-wrap:anywhere}
+.hero-head>div{min-width:0}.hero-head h1{font-size:clamp(1.4rem,3cqi,2rem);margin:4px 0;overflow-wrap:anywhere}
 .hero-head p{margin:5px 0;color:var(--secondary-text-color)}.hero-head select{max-width:45%;min-width:0}.hero-status{font-size:.9rem}
-.hero-footer{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;color:var(--secondary-text-color);gap:8px}.hero-footer button{border:0;padding:5px;min-height:36px}
-.vehicle-picture{border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--secondary-background-color);height:clamp(180px,34vw,300px)}
+.hero-footer{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;color:var(--secondary-text-color);gap:8px}.hero-footer button{border:0;padding:5px;min-height:44px}
+.vehicle-picture{border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--secondary-background-color);height:clamp(180px,34cqi,300px)}
 .vehicle-picture img{width:100%;height:100%;object-fit:contain}
 nav{display:flex;gap:8px;overflow:auto;padding:0 0 14px;scrollbar-width:thin}
 nav button{white-space:nowrap;flex:0 0 auto;font-weight:600;border:0;border-radius:24px;background:transparent}
@@ -284,10 +284,11 @@ nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--p
 .energy{display:flex;flex-direction:column;gap:9px}.energy strong{font-size:1.8rem}.energy ha-icon{--mdc-icon-size:18px}
 .status-row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--divider-color);border-radius:0;text-align:left;padding:11px 0;background:transparent}
 .status-row:last-child{border:0}.status-value{margin-left:auto;text-align:right;overflow-wrap:anywhere;min-width:0}.status-value small{display:block}
+.feature-coverage .status-row>span,.feature-coverage .status-row>small{min-width:0;overflow-wrap:anywhere}.feature-coverage .status-row>small{margin-left:auto;text-align:right}
+.feature-coverage summary,.other-vehicle-entities summary{cursor:pointer;padding:10px 0;font-weight:600;overflow-wrap:anywhere}
 .total-range{color:var(--secondary-text-color);font-size:.9rem}
-.entity-value{border:0;background:transparent;padding:0;min-height:0;text-align:inherit;max-width:100%;overflow-wrap:anywhere}.entity-value:hover{text-decoration:underline}
-.shortcuts{display:flex;flex-wrap:wrap;gap:8px}.shortcuts button{flex:1 1 70px;min-width:0}
-.shortcuts button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:14px 8px;border:1px solid var(--divider-color);background:var(--card-background-color);overflow-wrap:anywhere}
+.entity-value{border:0;background:transparent;padding:0;min-height:24px;text-align:inherit;max-width:100%;overflow-wrap:anywhere}.entity-value:hover{text-decoration:underline}
+.shortcuts{display:flex;flex-wrap:wrap;gap:8px}.shortcuts button{flex:1 1 70px;min-width:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:14px 8px;border:1px solid var(--divider-color);background:var(--card-background-color);overflow-wrap:anywhere}
 .shortcuts ha-icon{--mdc-icon-size:26px}
 .disclosure{width:100%;text-align:left}.action{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
 .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.editor{display:flex;gap:6px;align-items:center}.editor input,.editor select{min-width:0;flex:1;width:auto}
@@ -296,7 +297,7 @@ nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--p
 .message{padding:12px;border-left:3px solid var(--primary-color);background:var(--card-background-color)}
 .table{overflow:auto}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--divider-color);text-align:left}
 .service-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}.service-form label{display:flex;flex-direction:column;gap:6px}.service-form input{width:100%;min-width:0;max-width:100%}
-.trip-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;margin:12px 0}.trip-summary>div{padding:10px;border:1px solid var(--divider-color);border-radius:10px;min-width:0}.trip-summary strong,.trip-summary small{display:block}.trip-summary strong{font-size:1.15rem;margin:4px 0}.trip-scroll{max-height:min(60vh,560px);overflow:auto;border:1px solid var(--divider-color);border-radius:10px;overscroll-behavior:contain}.trip-scroll th{position:sticky;top:0;background:var(--card-background-color);z-index:1}.trip-scroll th,.trip-scroll td{padding:9px 7px;font-variant-numeric:tabular-nums}.trip-scroll td:not(:first-child),.trip-scroll th:not(:first-child){text-align:right;white-space:nowrap}.trip-scroll td small{display:block;color:var(--secondary-text-color)}.trip-pages{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0}.trip-pages .actions{margin:0}.trip-pages select{width:auto}.trip-filter{margin-bottom:12px}.trip-scroll:focus-visible{outline:2px solid var(--primary-color)}@media(max-width:480px){.trip-scroll th,.trip-scroll td{font-size:.82rem;padding:8px 4px}.trip-pages button{padding:7px}.trip-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.trip-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;margin:12px 0}.trip-summary>div{padding:10px;border:1px solid var(--divider-color);border-radius:10px;min-width:0}.trip-summary strong,.trip-summary small{display:block}.trip-summary strong{font-size:1.15rem;margin:4px 0}.trip-scroll{max-height:min(60vh,560px);overflow:auto;border:1px solid var(--divider-color);border-radius:10px;overscroll-behavior:contain}.trip-scroll th{position:sticky;top:0;background:var(--card-background-color);z-index:1}.trip-scroll th,.trip-scroll td{padding:9px 7px;font-variant-numeric:tabular-nums}.trip-scroll td:not(:first-child),.trip-scroll th:not(:first-child){text-align:right;white-space:nowrap}.trip-scroll td small{display:block;color:var(--secondary-text-color)}.trip-pages{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0}.trip-pages .actions{margin:0}.trip-pages select{width:auto}.trip-filter{margin-bottom:12px}.trip-scroll:focus-visible{outline:2px solid var(--primary-color)}@container(max-width:480px){.trip-scroll th,.trip-scroll td{font-size:.82rem;padding:8px 4px}.trip-pages button{padding:7px}.trip-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #parking-map{margin:12px auto;max-width:640px}#parking-map>*{display:block;width:100%}.command-feedback{margin:10px 0}
 .climate-panel{text-align:center}.climate-panel svg{display:block;width:min(100%,260px);margin:0 auto}.climate-panel .actions,.climate-panel .editor{justify-content:center;margin:12px auto;max-width:360px}.climate-related{text-align:left;margin-top:20px;border-top:1px solid var(--divider-color)}.climate-related .actions,.climate-related .editor{margin:0;max-width:100%}
 .charge-level{display:grid;gap:8px;margin:14px 0}.charge-level strong{font-size:2.4rem}.charge-panel .actions{margin-top:16px}
@@ -305,8 +306,8 @@ nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--p
 .domain-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--divider-color)}.domain-row:last-child{border:0}.domain-row>div:first-child{flex:1 1 170px;min-width:0}.domain-row p{margin:4px 0;color:var(--secondary-text-color);overflow-wrap:anywhere}.domain-row .actions{margin:0;min-width:0;max-width:100%}.domain-row .editor{max-width:100%}.domain-row .command-feedback{flex-basis:100%;margin:0}.domain-row>button{margin-left:auto}
 .domain-section h2{margin-bottom:4px}.status-card details summary{cursor:pointer;padding:10px 0;font-weight:600}
 .attention{font-weight:600;color:var(--warning-color,var(--primary-text-color))}
-@media(min-width:900px){.overview-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hero:has(.vehicle-picture){grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:center}.hero:has(.vehicle-picture) .hero-head{flex-direction:column}.hero:has(.vehicle-picture) .hero-head select{max-width:100%}.hero-footer{grid-column:1/-1}}
-@media(max-width:600px){.status-row .action{max-width:100%}.editor{flex-wrap:wrap}.editor button{width:100%}}
+@container(min-width:900px){.overview-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hero:has(.vehicle-picture){grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:center}.hero:has(.vehicle-picture) .hero-head{flex-direction:column}.hero:has(.vehicle-picture) .hero-head select{max-width:100%}.hero-footer{grid-column:1/-1}}
+@container(max-width:600px){.status-row .action{max-width:100%}.editor{flex-wrap:wrap}.editor button{width:100%}}
 `;
 class AudiVehiclePanel extends HTMLElement {
   constructor() {
@@ -1128,6 +1129,113 @@ class AudiVehiclePanel extends HTMLElement {
         : content.join("")) +
       "</section>"
     );
+  }
+  featureCoverageHTML() {
+    // Use only the permission-scoped native diagnostic sensor. No extra
+    // request, raw values, independent eligibility or secondary inventory.
+    const row = this.row("sensor.discovery_coverage");
+    if (!row) return "";
+    const attrs = this.state(row)?.attributes || {};
+    const coverage = attrs.feature_coverage;
+    if (!coverage) return this.domainRows("Feature coverage", [row]);
+    const line = (name, status) =>
+      '<div class="status-row"><span>' +
+      esc(name) +
+      "</span><small>" +
+      esc(this.tr(title(status || "unknown"))) +
+      "</small></div>";
+    const groups = new Map();
+    for (const [name, evidence] of Object.entries(coverage.attributes || {})) {
+      const group = evidence.capability || "other";
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(line(name, evidence.status));
+    }
+    const groupHTML = [...groups].map(
+      ([name, lines]) =>
+        '<details class="status-card" data-disclosure="features-' +
+        esc(name) +
+        '"><summary>' +
+        esc(this.tr(title(name))) +
+        " (" +
+        lines.length +
+        ")</summary>" +
+        lines.join("") +
+        "</details>",
+    );
+    const controls = (attrs.controls || []).map((control) =>
+      line(
+        control.label || control.capability + "." + control.action,
+        (control.dispatch_ready
+          ? "dispatch ready"
+          : control.dispatch_reason || control.status) +
+          " · " +
+          (control.physical || "not_tested"),
+      ),
+    );
+    const reads = Object.entries(coverage.read_operations || {}).map(
+      ([name, evidence]) =>
+        line(
+          name,
+          (evidence.reference_only ? "historical reference" : evidence.result) +
+            (evidence.http_status == null
+              ? ""
+              : " · HTTP " + evidence.http_status),
+        ),
+    );
+    const jobs = Object.entries(attrs.jobs || {}).map(([name, evidence]) =>
+      line(
+        name,
+        evidence.status + " · " + (evidence.schema_inventory || "not_captured"),
+      ),
+    );
+    return (
+      '<details class="status-card feature-coverage" data-disclosure="feature-coverage"><summary>' +
+      esc(this.tr("Feature coverage")) +
+      "</summary><p>" +
+      esc(
+        this.tr(
+          "Catalog evidence is not vehicle support or permission to operate.",
+        ),
+      ) +
+      "</p>" +
+      this.domainRow(row) +
+      groupHTML.join("") +
+      '<details data-disclosure="feature-controls"><summary>' +
+      esc(this.tr("Control evidence")) +
+      "</summary>" +
+      controls.join("") +
+      '</details><details data-disclosure="feature-jobs"><summary>' +
+      esc(this.tr("Read job evidence")) +
+      "</summary>" +
+      jobs.join("") +
+      '</details><details data-disclosure="feature-reads"><summary>' +
+      esc(this.tr("Read operation evidence")) +
+      "</summary>" +
+      reads.join("") +
+      "</details></details>"
+    );
+  }
+  otherVehicleEntities(all) {
+    // Any authorized native entity omitted by the existing function groups
+    // remains reachable. Keep normal journeys and control paths unchanged.
+    const other = all.filter(
+      (row) =>
+        row.key !== "sensor.discovery_coverage" &&
+        !OVERVIEW.includes(row.key) &&
+        !QUICK.includes(row.key) &&
+        !Object.entries(GROUPS).some(
+          ([tab, group]) => this.hasTab(tab) && group.test(row.key),
+        ),
+    );
+    return other.length
+      ? '<details class="status-card other-vehicle-entities" data-disclosure="other-vehicle-entities"><summary>' +
+          esc(this.tr("Other vehicle entities")) +
+          " (" +
+          other.length +
+          ")</summary>" +
+          other.map((row) => this.domainRow(row, true)).join("") +
+          "</details>"
+      : "";
   }
   journeyGroups(rows, used) {
     return (JOURNEY_GROUPS[this.tab] || [])
@@ -2511,7 +2619,7 @@ class AudiVehiclePanel extends HTMLElement {
     const scope = this.scopeVersion;
     if (this.mapCard && this.mapKey === key) {
       this.mapCard.hass = this._hass;
-      host.append(this.mapCard);
+      if (this.mapCard.parentNode !== host) host.append(this.mapCard);
       return;
     }
     if (this.mapLoading) return;
@@ -3071,7 +3179,11 @@ class AudiVehiclePanel extends HTMLElement {
             : "") +
           "</section>";
       }
-      if (this.tab === "Vehicle & Documents") body += this.officialDocuments();
+      if (this.tab === "Vehicle & Documents")
+        body +=
+          this.officialDocuments() +
+          this.featureCoverageHTML() +
+          this.otherVehicleEntities(all);
       if (this.tab === "Settings") {
         const shortcuts = [
           ["Charging", "Charging"],
