@@ -1492,7 +1492,6 @@ test("zero consumption remains distinct from missing data in every trip unit", (
   assert.equal(calls.length, 0);
 });
 
-
 test("daily controls use native selection and permit STOP during a pending START", async () => {
   const { panel, calls } = fixture();
   const row = {
@@ -1530,7 +1529,10 @@ test("daily controls use native selection and permit STOP during a pending START
   const start = panel.run(row, "turn_on");
   await panel.run(row, "turn_on");
   await panel.run(row, "turn_off");
-  assert.deepEqual(calls.map((args) => args[1]), ["turn_on", "turn_off"]);
+  assert.deepEqual(
+    calls.map((args) => args[1]),
+    ["turn_on", "turn_off"],
+  );
   finish();
   await start;
   assert.equal(panel.entityBusy(row), false);
@@ -1553,7 +1555,10 @@ test("last trip uses one native summary in journey order with localized units", 
   ];
   const rows = values.map(([suffix, state, unit]) => {
     const key = "sensor.last_trip" + (suffix ? "_" + suffix : "");
-    panel._hass.states[key] = { state, attributes: { unit_of_measurement: unit } };
+    panel._hass.states[key] = {
+      state,
+      attributes: { unit_of_measurement: unit },
+    };
     return { key, entity_id: key, name: key, control: false };
   });
   const used = new Set();

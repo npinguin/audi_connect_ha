@@ -723,9 +723,14 @@ class AudiVehiclePanel extends HTMLElement {
           : domain === "climate"
             ? state?.state === "off"
               ? "turn_off"
-              : ["heat", "cool", "heat_cool", "auto", "dry", "fan_only"].includes(
-                    state?.state,
-                  )
+              : [
+                    "heat",
+                    "cool",
+                    "heat_cool",
+                    "auto",
+                    "dry",
+                    "fan_only",
+                  ].includes(state?.state)
                 ? "turn_on"
                 : null
             : null;
@@ -1807,16 +1812,15 @@ class AudiVehiclePanel extends HTMLElement {
           Date.parse(a.command_requested_at),
       )[0] || (records.length === 1 ? records[0] : null);
     if (!latest) return "";
-    const message =
-      {
-        pending: "Requested",
-        accepted_unconfirmed: "Unconfirmed",
-        backend_completed: "Unconfirmed",
-        rejected: "Request rejected",
-        uncertain: "Unconfirmed",
-        physical_failed: "Physical action failed",
-        readback_mismatch: "Vehicle reported a different state",
-      }[latest.command_status];
+    const message = {
+      pending: "Requested",
+      accepted_unconfirmed: "Unconfirmed",
+      backend_completed: "Unconfirmed",
+      rejected: "Request rejected",
+      uncertain: "Unconfirmed",
+      physical_failed: "Physical action failed",
+      readback_mismatch: "Vehicle reported a different state",
+    }[latest.command_status];
     if (!message) return "";
     if (
       ["Requested", "Unconfirmed"].includes(message) &&

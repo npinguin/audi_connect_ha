@@ -35,9 +35,17 @@ function browserJourney() {
     ["sensor.last_trip", "sensor.last_trip", "Last trip"],
     ["sensor.last_trip_distance", "sensor.last_distance", "Last trip distance"],
     ["sensor.last_trip_duration", "sensor.last_duration", "Last trip duration"],
-    ["sensor.last_trip_average_speed", "sensor.last_speed", "Last trip average speed"],
+    [
+      "sensor.last_trip_average_speed",
+      "sensor.last_speed",
+      "Last trip average speed",
+    ],
     ["sensor.last_trip_fuel_consumption", "sensor.last_fuel", "Last trip fuel"],
-    ["sensor.last_trip_average_fuel_consumption", "sensor.last_rate", "Last trip fuel efficiency"],
+    [
+      "sensor.last_trip_average_fuel_consumption",
+      "sensor.last_rate",
+      "Last trip fuel efficiency",
+    ],
     ["sensor.service_overview", "sensor.service", "Service"],
     ["sensor.local_dealer", "sensor.dealer", "Dealer"],
     ["sensor.vehicle_data_freshness", "sensor.freshness", "Freshness"],
@@ -489,13 +497,30 @@ function browserJourney() {
     );
     assert(calls.length === requestCount, "Units do not request new data");
     assert(overflow(), "Trip presentation fits panel");
-    assert(root.querySelectorAll(".last-trip").length === 1, "One last-trip summary");
-    assert(root.querySelector(".last-trip").textContent.includes("No fuel consumed"), "Zero rate remains readable");
-    for (const card of root.querySelectorAll(".status-card, .trip-summary, .trip-summary>div, .trip-scroll, .trip-scroll td, .trip-metrics .status-value")) {
+    assert(
+      root.querySelectorAll(".last-trip").length === 1,
+      "One last-trip summary",
+    );
+    assert(
+      root.querySelector(".last-trip").textContent.includes("No fuel consumed"),
+      "Zero rate remains readable",
+    );
+    for (const card of root.querySelectorAll(
+      ".status-card, .trip-summary, .trip-summary>div, .trip-scroll, .trip-scroll td, .trip-metrics .status-value",
+    )) {
       const style = getComputedStyle(card);
-      assert(card.scrollWidth <= card.clientWidth + 1, "No clipped trip card: " + card.className);
-      assert(!["auto", "scroll"].includes(style.overflowX), "No internal horizontal scroll");
-      assert(!["auto", "scroll"].includes(style.overflowY), "No internal vertical scroll");
+      assert(
+        card.scrollWidth <= card.clientWidth + 1,
+        "No clipped trip card: " + card.className,
+      );
+      assert(
+        !["auto", "scroll"].includes(style.overflowX),
+        "No internal horizontal scroll",
+      );
+      assert(
+        !["auto", "scroll"].includes(style.overflowY),
+        "No internal vertical scroll",
+      );
     }
     const size = root.querySelector("select[data-trip-limit]");
     size.value = "50";

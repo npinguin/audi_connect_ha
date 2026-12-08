@@ -1237,12 +1237,20 @@ def test_timer_order_does_not_conflict_but_changed_schedule_does():
             "changed_fields": ["enabled", "items"],
         }
     ]
-    assert (
-        "timer_conflict_fields"
-        not in status_snapshot(
-            vehicle.readings, family_readings=vehicle.family_readings, now=now
-        )["charging_timers_detail"]
-    )
+    marker = status_snapshot(
+        vehicle.readings, family_readings=vehicle.family_readings, now=now
+    )["charging_timers_detail"]
+    assert marker["timer_conflict_fields"] == ["enabled", "items"]
+    assert marker["value"] is None
+    assert set(marker) <= {
+        "value",
+        "captured",
+        "family",
+        "status",
+        "reason",
+        "last_known",
+        "timer_conflict_fields",
+    }
 
 
 def test_timer_conflict_diagnostics_survive_restart_without_schedule_values():
