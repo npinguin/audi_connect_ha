@@ -543,11 +543,17 @@ class AudiVehiclePanel extends HTMLElement {
   qualityLabel(state) {
     return this.tr(quality(state));
   }
-  observationLabel(state) {
+  observationLabel(state, includeCapture = false) {
     const q = quality(state);
-    return ["Last known", "Current state unknown"].includes(q)
-      ? this.tr(q)
-      : "";
+    const stamp = Date.parse(state?.attributes?.vehicle_captured);
+    return [
+      ["Last known", "Current state unknown"].includes(q) ? this.tr(q) : "",
+      includeCapture && Number.isFinite(stamp)
+        ? new Date(stamp).toLocaleString(this._hass?.language)
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
   }
   identityLabel(state) {
     const a = state?.attributes || {};
@@ -743,7 +749,7 @@ class AudiVehiclePanel extends HTMLElement {
   routineAction(row, service) {
     if (
       service === "press" &&
-      /^(button\.(start_charging_modern|stop_charging_modern|start_window_heating|stop_window_heating))$/.test(
+      /^(button\.(start_charging_modern|stop_charging_modern|start_window_heating_modern|stop_window_heating_modern))$/.test(
         row.key,
       )
     )
@@ -2449,8 +2455,10 @@ class AudiVehiclePanel extends HTMLElement {
       " · " +
       "" +
       esc(
-        this.observationLabel({ state: "reported", attributes: envelope }) ||
-          this.tr("Capture time unknown"),
+        this.observationLabel(
+          { state: "reported", attributes: envelope },
+          true,
+        ) || this.tr("Capture time unknown"),
       ) +
       '</p><details data-disclosure="connected-services"><summary>' +
       esc(this.tr("Details")) +
@@ -2679,10 +2687,10 @@ class AudiVehiclePanel extends HTMLElement {
           esc(this.tr(label)) +
           '</h2><p class="muted">' +
           esc(
-            this.observationLabel({
-              state: "reported",
-              attributes: envelope,
-            }) || this.tr("Reported schedule"),
+            this.observationLabel(
+              { state: "reported", attributes: envelope },
+              true,
+            ) || this.tr("Reported schedule"),
           ) +
           " · " +
           esc(this.tr("Read-only vehicle schedule")) +
@@ -2732,8 +2740,8 @@ class AudiVehiclePanel extends HTMLElement {
       '<section class="status-card"><h2>' +
       esc(this.tr("Last reported parking position")) +
       "</h2>" +
-      (this.observationLabel(state)
-        ? '<p class="muted">' + esc(this.observationLabel(state)) + "</p>"
+      (this.observationLabel(state, true)
+        ? '<p class="muted">' + esc(this.observationLabel(state, true)) + "</p>"
         : "") +
       fields.map((field) => this.domainRow(field)).join("") +
       (valid

@@ -335,7 +335,7 @@ test("unknown HVAC mode still allows a supported native target preference withou
       target_temperature_source: "local_pending",
     },
   };
-  assert.match(panel.climatePanel(climate), /Local preference/);
+  assert.match(panel.climatePanel(climate), /Applied on next start/);
   assert.match(panel.editor(climate, panel.state(climate)), /data-save/);
   panel.drafts.set(climate.entity_id, "22");
   await panel.save(climate);
@@ -614,7 +614,7 @@ test("reported timer variants from native alternate entities are visible without
   assert.match(panel.timersHTML(), /06:30/);
 });
 
-test("cached identity and individual measurement capture appear in overview", () => {
+test("overview keeps freshness concise and retains measurement capture for details", () => {
   const { panel } = fixture();
   panel._hass.states["sensor.model"].attributes.presentation_source =
     "ha_registry_last_known";
@@ -625,7 +625,12 @@ test("cached identity and individual measurement capture appear in overview", ()
   assert.match(panel.shadowRoot.innerHTML, /Last known registry identity/);
   assert.match(panel.shadowRoot.innerHTML, /Newest vehicle measurement/);
   assert.ok(
-    panel.observationLabel(panel._hass.states["lock.audi"]).includes("2026"),
+    panel
+      .observationLabel(panel._hass.states["lock.audi"], true)
+      .includes("2026"),
+  );
+  assert.ok(
+    !panel.observationLabel(panel._hass.states["lock.audi"]).includes("2026"),
   );
 });
 
@@ -799,7 +804,8 @@ test("refresh actions are distinct from view refresh and remain native", async (
     panel._hass.states[id] = { state: "unknown", attributes: {} };
   }
   panel.render();
-  assert.match(
+  assert.match(panel.shadowRoot.innerHTML, /Update vehicle data/);
+  assert.doesNotMatch(
     panel.shadowRoot.innerHTML,
     /Refreshing this view does not contact Audi/,
   );
@@ -1538,6 +1544,14 @@ test("daily controls use native selection and permit STOP during a pending START
   assert.equal(panel.entityBusy(row), false);
   assert.equal(panel.routineAction(row, "turn_on"), true);
   assert.equal(panel.routineAction(lock, "unlock"), false);
+  assert.equal(
+    panel.routineAction({ key: "button.start_window_heating_modern" }, "press"),
+    true,
+  );
+  assert.equal(
+    panel.routineAction({ key: "button.stop_window_heating_modern" }, "press"),
+    true,
+  );
 });
 
 test("last trip uses one native summary in journey order with localized units", () => {
