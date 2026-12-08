@@ -192,7 +192,7 @@ function imageURL(value) {
 function quality(state) {
   if (!state) return "Unavailable";
   const a = state.attributes || {};
-  if (a.state_is_optimistic) return "Requested — awaiting vehicle";
+  if (a.state_is_optimistic) return "Requested";
   if (
     a.state_source === "last_known_vehicle" ||
     String(a.vehicle_freshness).startsWith("stale")
@@ -282,9 +282,9 @@ section{margin:12px 0 24px;min-width:0}h2{font-size:1.15rem;margin:0 0 12px}
 .hero-footer{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;color:var(--secondary-text-color);gap:8px}.hero-footer button{border:0;padding:5px;min-height:44px}
 .vehicle-picture{border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--secondary-background-color);height:clamp(180px,34cqi,300px)}
 .vehicle-picture img{width:100%;height:100%;object-fit:contain}
-nav{display:flex;gap:8px;overflow:auto;padding:0 0 14px;scrollbar-width:thin}
+nav{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 14px}
 nav button{white-space:nowrap;flex:0 0 auto;font-weight:600;border:0;border-radius:24px;background:transparent}
-nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--primary-background-color)}
+button[aria-pressed=true],button[data-selection=active]{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
 .settings-button{border:0;background:transparent}
 .overview-layout{display:grid;gap:18px;align-items:start}.overview-layout>div{min-width:0}.overview-layout>div>section:first-child{margin-top:0}
 .energy-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}
@@ -298,16 +298,16 @@ nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--p
 .entity-value{border:0;background:transparent;padding:0;min-height:24px;text-align:inherit;max-width:100%;overflow-wrap:anywhere}.entity-value:hover{text-decoration:underline}
 .shortcuts{display:flex;flex-wrap:wrap;gap:8px}.shortcuts button{flex:1 1 70px;min-width:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:14px 8px;border:1px solid var(--divider-color);background:var(--card-background-color);overflow-wrap:anywhere}
 .shortcuts ha-icon{--mdc-icon-size:26px}
-.disclosure{width:100%;text-align:left}.action{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
+.disclosure{width:100%;text-align:left}.action{max-width:100%;overflow-wrap:anywhere}.action[data-selection=requested],.action[aria-busy=true]{border:2px solid var(--primary-color);color:var(--primary-color)}.action[aria-busy=true]{opacity:.75}
 .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.editor{display:flex;gap:6px;align-items:center}.editor input,.editor select{min-width:0;flex:1;width:auto}
 .meter{height:7px;background:var(--divider-color);border-radius:7px;overflow:hidden}.meter span{display:block;height:100%;background:var(--primary-color);border-radius:7px}
 .electric .meter span{background:#64c99b}.fuel .meter span{background:#7da7d9}
 .message{padding:12px;border-left:3px solid var(--primary-color);background:var(--card-background-color)}
-.table{overflow:auto}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--divider-color);text-align:left}
+.table{min-width:0}table{width:100%;table-layout:fixed;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid var(--divider-color);text-align:left;overflow-wrap:anywhere}
 .service-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}.service-form label{display:flex;flex-direction:column;gap:6px}.service-form input{width:100%;min-width:0;max-width:100%}
-.trip-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;margin:12px 0}.trip-summary>div{padding:10px;border:1px solid var(--divider-color);border-radius:10px;min-width:0}.trip-summary strong,.trip-summary small{display:block}.trip-summary strong{font-size:1.15rem;margin:4px 0}.trip-scroll{max-height:min(60vh,560px);overflow:auto;border:1px solid var(--divider-color);border-radius:10px;overscroll-behavior:contain}.trip-scroll th{position:sticky;top:0;background:var(--card-background-color);z-index:1}.trip-scroll th,.trip-scroll td{padding:9px 7px;font-variant-numeric:tabular-nums}.trip-scroll td:not(:first-child),.trip-scroll th:not(:first-child){text-align:right;white-space:nowrap}.trip-scroll td small{display:block;color:var(--secondary-text-color)}.trip-pages{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0}.trip-pages .actions{margin:0}.trip-pages select{width:auto}.trip-filter{margin-bottom:12px}.trip-scroll:focus-visible{outline:2px solid var(--primary-color)}@container(max-width:480px){.trip-scroll th,.trip-scroll td{font-size:.82rem;padding:8px 4px}.trip-pages button{padding:7px}.trip-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.trip-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}.trip-metrics .status-row{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:4px 0}.trip-metrics .status-value{margin:0;text-align:left;max-width:100%;white-space:nowrap;overflow-x:auto;overflow-wrap:normal;word-break:normal;font-size:1.15rem;font-weight:600}.trip-metrics .status-value small{font-size:.75rem;font-weight:400;white-space:normal;overflow-wrap:anywhere}.trip-metrics .status-row ha-icon{align-self:flex-end}
-.trip-unit-selector{margin:12px 0}.trip-scroll details summary{cursor:pointer;white-space:normal}.trip-scroll details small{white-space:normal}
+.trip-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;margin:12px 0}.trip-summary>div{padding:10px;border:1px solid var(--divider-color);border-radius:10px;min-width:0}.trip-summary strong,.trip-summary small{display:block}.trip-summary strong{font-size:1.15rem;margin:4px 0}.trip-scroll{min-width:0;border:1px solid var(--divider-color);border-radius:10px}.trip-scroll th{background:var(--card-background-color)}.trip-scroll th,.trip-scroll td{padding:9px 7px;font-variant-numeric:tabular-nums}.trip-scroll td:not(:first-child),.trip-scroll th:not(:first-child){text-align:right;overflow-wrap:anywhere}.trip-scroll td small{display:block;color:var(--secondary-text-color)}.trip-pages{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0}.trip-pages .actions{margin:0}.trip-pages select{width:auto}.trip-filter{margin-bottom:12px}.trip-scroll:focus-visible{outline:2px solid var(--primary-color)}@container(max-width:480px){.trip-scroll th,.trip-scroll td{font-size:.82rem;padding:8px 4px}.trip-pages button{padding:7px}.trip-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.trip-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}.trip-metrics .status-row{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:4px 0}.trip-metrics .status-value{margin:0;text-align:left;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:1.15rem;font-weight:600}.trip-metrics .status-value small{font-size:.75rem;font-weight:400;white-space:normal;overflow-wrap:anywhere}.trip-metrics .status-row ha-icon{align-self:flex-end}
+.last-trip .trip-summary{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}.last-trip .trip-summary>div{border:0;padding:4px 0}.last-trip .entity-value{display:block;text-align:left;white-space:normal;overflow-wrap:anywhere}.last-trip .trip-energy{border-top:1px solid var(--divider-color);padding-top:10px}.trip-summary strong{overflow-wrap:anywhere}.trip-unit-selector{margin:12px 0}.trip-scroll details summary{cursor:pointer;white-space:normal}.trip-scroll details small{white-space:normal}
 #parking-map{margin:12px auto;max-width:640px}#parking-map>*{display:block;width:100%}.command-feedback{margin:10px 0}
 .climate-panel{text-align:center}.climate-panel svg{display:block;width:min(100%,260px);margin:0 auto}.climate-panel .actions,.climate-panel .editor{justify-content:center;margin:12px auto;max-width:360px}.climate-related{text-align:left;margin-top:20px;border-top:1px solid var(--divider-color)}.climate-related .actions,.climate-related .editor{margin:0;max-width:100%}
 .charge-level{display:grid;gap:8px;margin:14px 0}.charge-level strong{font-size:2.4rem}.charge-panel .actions{margin-top:16px}
@@ -544,16 +544,10 @@ class AudiVehiclePanel extends HTMLElement {
     return this.tr(quality(state));
   }
   observationLabel(state) {
-    const q = this.qualityLabel(state);
-    const stamp = Date.parse(state?.attributes?.vehicle_captured);
-    return [
-      q,
-      Number.isFinite(stamp)
-        ? new Date(stamp).toLocaleString(this._hass?.language)
-        : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    const q = quality(state);
+    return ["Last known", "Current state unknown"].includes(q)
+      ? this.tr(q)
+      : "";
   }
   identityLabel(state) {
     const a = state?.attributes || {};
@@ -586,10 +580,9 @@ class AudiVehiclePanel extends HTMLElement {
   }
   display(state) {
     if (!available(state)) return this.tr(valueText(state));
-    return (
-      (state.attributes?.state_is_optimistic ? this.tr("Requested: ") : "") +
-      this.formattedState(state)
-    );
+    return state.attributes?.state_is_optimistic
+      ? this.tr("Requested")
+      : this.formattedState(state);
   }
   modelLabel(state) {
     const label = this.display(state);
@@ -717,12 +710,65 @@ class AudiVehiclePanel extends HTMLElement {
       )
     );
   }
+  // Presentation of native state, not a second command authority.
+  actionSelection(row, service) {
+    const state = this.state(row);
+    const a = state?.attributes || {};
+    const domain = row.key.split(".")[0];
+    const expected =
+      domain === "lock"
+        ? { locked: "lock", unlocked: "unlock" }[state?.state]
+        : domain === "switch"
+          ? { on: "turn_on", off: "turn_off" }[state?.state]
+          : domain === "climate"
+            ? state?.state === "off"
+              ? "turn_off"
+              : ["heat", "cool", "heat_cool", "auto", "dry", "fan_only"].includes(
+                    state?.state,
+                  )
+                ? "turn_on"
+                : null
+            : null;
+    if (!expected || expected !== service) return "";
+    if (a.state_is_optimistic) return "requested";
+    return a.state_source === "vehicle" && a.vehicle_freshness === "fresh"
+      ? "active"
+      : "";
+  }
+  routineAction(row, service) {
+    if (
+      service === "press" &&
+      /^(button\.(start_charging_modern|stop_charging_modern|start_window_heating|stop_window_heating))$/.test(
+        row.key,
+      )
+    )
+      return true;
+    return (
+      ["turn_on", "turn_off"].includes(service) &&
+      /^(climate\.climatisation|switch\.(charging|climate_quick_control|climatisation_\w+|window_heating|preheater))$/.test(
+        row.key,
+      )
+    );
+  }
+  entityBusy(row) {
+    return [...this.busy].some(
+      (key) => key === row.entity_id || key.startsWith(row.entity_id + ":"),
+    );
+  }
+  actionBusy(row, service) {
+    const stop =
+      service === "turn_off" ||
+      (service === "press" && /^button\.stop_/.test(row.key));
+    return stop
+      ? this.busy.has(row.entity_id + ":" + service)
+      : this.entityBusy(row);
+  }
   async run(row, service) {
     const state = this.state(row);
     if (
       !this.permittedControl(row) ||
       !actionsFor(row, state).some((a) => a.service === service) ||
-      this.busy.has(row.entity_id)
+      this.actionBusy(row, service)
     )
       return;
     const action = actionsFor(row, state).find(
@@ -737,24 +783,23 @@ class AudiVehiclePanel extends HTMLElement {
       )
       .replace("{vehicle}", this.current().name)
       .replace("{control}", this.entityLabel(row));
-    if (!window.confirm(confirmation)) return;
-    this.busy.add(row.entity_id);
+    if (!this.routineAction(row, service) && !window.confirm(confirmation))
+      return;
+    const busyKey = row.entity_id + ":" + service;
+    this.busy.add(busyKey);
     const selected = this.scopeVersion;
-    this.message = "Sending request…";
+    this.message = "";
     this.render();
     try {
       await this._hass.callService(row.key.split(".")[0], service, {
         entity_id: row.entity_id,
       });
-      if (this.scopeVersion === selected)
-        this.message =
-          "Request returned. Check the reported vehicle state; physical execution is not confirmed.";
+      // A service return is not physical confirmation.
     } catch {
       if (this.scopeVersion === selected)
-        this.message =
-          "Request failed or outcome is uncertain. Check vehicle status before trying again.";
+        this.message = "Action failed or unconfirmed";
     } finally {
-      this.busy.delete(row.entity_id);
+      this.busy.delete(busyKey);
       this.render();
     }
   }
@@ -764,7 +809,7 @@ class AudiVehiclePanel extends HTMLElement {
       !this.permittedControl(row) ||
       !s ||
       s.state === "unavailable" ||
-      this.busy.has(row.entity_id) ||
+      this.entityBusy(row) ||
       (!available(s) && !row.key.startsWith("climate."))
     )
       return;
@@ -808,14 +853,6 @@ class AudiVehiclePanel extends HTMLElement {
       service = "select_option";
       payload = { option: raw };
     } else return;
-    if (
-      !window.confirm(
-        this.tr("Apply {control} to {vehicle}?")
-          .replace("{control}", this.entityLabel(row))
-          .replace("{vehicle}", this.current().name),
-      )
-    )
-      return;
     this.busy.add(row.entity_id);
     const selected = this.scopeVersion;
     this.render();
@@ -826,13 +863,11 @@ class AudiVehiclePanel extends HTMLElement {
       });
       if (this.scopeVersion === selected) {
         this.drafts.delete(row.entity_id);
-        this.message =
-          "Settings request returned. Check the reported value before relying on the change.";
+        this.message = "";
       }
     } catch {
       if (this.scopeVersion === selected)
-        this.message =
-          "Settings request failed or is uncertain. Your edit is retained.";
+        this.message = "Action failed or unconfirmed";
     } finally {
       this.busy.delete(row.entity_id);
       this.render();
@@ -1370,13 +1405,21 @@ class AudiVehiclePanel extends HTMLElement {
   }
   actionHTML(row, action, icon = "") {
     if (!row || !action) return "";
+    const selection = this.actionSelection(row, action.service);
+    const pending = this.busy.has(row.entity_id + ":" + action.service);
     return (
       '<button class="action" data-entity="' +
       esc(row.entity_id) +
       '" data-service="' +
       esc(action.service) +
+      '" data-selection="' +
+      selection +
+      '" aria-pressed="' +
+      (selection === "active") +
+      '" aria-busy="' +
+      pending +
       '" ' +
-      (this.loading || this.busy.has(row.entity_id) ? "disabled" : "") +
+      (this.loading || this.actionBusy(row, action.service) ? "disabled" : "") +
       ">" +
       (icon ? '<ha-icon icon="' + esc(icon) + '"></ha-icon>' : "") +
       esc(
@@ -1457,9 +1500,7 @@ class AudiVehiclePanel extends HTMLElement {
     return (
       '<section class="status-card"><h2>' +
       esc(this.tr("Update vehicle data")) +
-      '</h2><p class="muted">' +
-      esc(this.tr("Refreshing this view does not contact Audi.")) +
-      "</p>" +
+      "</h2>" +
       rows
         .map((row) => {
           const actions = actionsFor(row, this.state(row));
@@ -1666,7 +1707,7 @@ class AudiVehiclePanel extends HTMLElement {
       this.drafts.get(row.entity_id) ??
       (row.key.startsWith("climate.") ? (attrs.temperature ?? "") : s.state);
     const id = esc(row.entity_id);
-    const disabled = this.busy.has(row.entity_id) ? "disabled" : "";
+    const disabled = this.entityBusy(row) ? "disabled" : "";
     let field = "";
     if (
       row.key.startsWith("number.") &&
@@ -1768,25 +1809,23 @@ class AudiVehiclePanel extends HTMLElement {
     if (!latest) return "";
     const message =
       {
-        pending: "Request recorded as pending",
-        accepted_unconfirmed: "Request accepted · vehicle result unconfirmed",
-        backend_completed: "Audi reports completion · check vehicle",
-        verified: "Matching vehicle observation",
+        pending: "Requested",
+        accepted_unconfirmed: "Unconfirmed",
+        backend_completed: "Unconfirmed",
         rejected: "Request rejected",
-        uncertain: "Outcome uncertain · check before retrying",
-        reviewed: "Request reviewed",
+        uncertain: "Unconfirmed",
         physical_failed: "Physical action failed",
         readback_mismatch: "Vehicle reported a different state",
-      }[latest.command_status] || "Check request status";
-    const time = Date.parse(latest.command_requested_at);
+      }[latest.command_status];
+    if (!message) return "";
+    if (
+      ["Requested", "Unconfirmed"].includes(message) &&
+      records.some((a) => a.state_is_optimistic)
+    )
+      return "";
     return (
       '<div class="command-feedback" role="status"><small>' +
-      esc(this.tr("Last request")) +
-      " · " +
       esc(this.tr(message)) +
-      (Number.isFinite(time)
-        ? " · " + esc(new Date(time).toLocaleString(this._hass?.language))
-        : "") +
       "</small></div>"
     );
   }
@@ -2163,15 +2202,11 @@ class AudiVehiclePanel extends HTMLElement {
     const unit = this.temperatureUnit(a);
     const targetSource =
       a.target_temperature_source === "local_pending"
-        ? "Local preference · applied on next start"
-        : a.target_temperature_source === "optimistic"
-          ? "Requested temperature · awaiting vehicle"
-          : a.target_temperature_source === "last_known_vehicle"
-            ? "Last reported target"
-            : "";
-    const source = a.state_is_optimistic
-      ? "Requested · awaiting vehicle"
-      : this.observationLabel(state);
+        ? "Applied on next start"
+        : a.target_temperature_source === "last_known_vehicle"
+          ? "Last reported target"
+          : "";
+    const source = this.observationLabel(state);
     const actions = this.climateActions(row);
     const related = rows.filter(
       (item) =>
@@ -2693,11 +2728,9 @@ class AudiVehiclePanel extends HTMLElement {
       '<section class="status-card"><h2>' +
       esc(this.tr("Last reported parking position")) +
       "</h2>" +
-      '<p class="muted">' +
-      esc(this.tr("Not live driving GPS.")) +
-      " " +
-      esc(this.observationLabel(state)) +
-      "</p>" +
+      (this.observationLabel(state)
+        ? '<p class="muted">' + esc(this.observationLabel(state)) + "</p>"
+        : "") +
       fields.map((field) => this.domainRow(field)).join("") +
       (valid
         ? '<div id="parking-map"><p class="muted" role="status">' +
@@ -2894,10 +2927,66 @@ class AudiVehiclePanel extends HTMLElement {
     const unit = state?.attributes?.unit_of_measurement;
     return available(state) &&
       /^(sensor\.(last_trip|shortterm_trip|longterm_trip)_)/.test(row.key) &&
-      ["L/100 km", "kWh/100 km", "L"].includes(unit) &&
+      ["L/100 km", "kWh/100 km", "L", "kWh", "km", "min", "km/h"].includes(
+        unit,
+      ) &&
       !state.attributes?.state_is_optimistic
       ? this.tripValue(Number(state.state), unit)
       : this.display(state);
+  }
+  lastTrip(rows, used) {
+    const row = rows.find((item) => item.key === "sensor.last_trip");
+    const metrics = [
+      ["distance", "Distance"],
+      ["duration", "Duration"],
+      ["average_speed", "Average speed"],
+      ["zero_emission_distance", "Zero-emission distance"],
+      ["electric_consumption", "Electric"],
+      ["average_electric_consumption", "Electric efficiency"],
+      ["fuel_consumption", "Fuel"],
+      ["average_fuel_consumption", "Fuel efficiency"],
+    ];
+    const renderMetric = ([key, label]) => {
+      const item = rows.find((r) => r.key === "sensor.last_trip_" + key);
+      if (!item) return "";
+      used.add(item.entity_id);
+      return (
+        "<div><small>" +
+        esc(this.tr(label)) +
+        "</small><strong>" +
+        this.detailButton(
+          item,
+          esc(this.tripEntityValue(item, this.state(item))),
+          "entity-value",
+        ) +
+        "</strong></div>"
+      );
+    };
+    if (row) used.add(row.entity_id);
+    const state = row && this.state(row);
+    const stamp = available(state) ? Date.parse(state.state) : NaN;
+    const header = Number.isFinite(stamp)
+      ? this.detailButton(
+          row,
+          esc(new Date(stamp).toLocaleString(this._hass?.language)),
+          "entity-value",
+        )
+      : "";
+    const journey = metrics.slice(0, 4).map(renderMetric).join("");
+    const energy = metrics.slice(4).map(renderMetric).join("");
+    if (!row && !journey && !energy) return "";
+    return (
+      '<section class="status-card last-trip"><h2>' +
+      esc(this.tr("Last trip")) +
+      "</h2>" +
+      header +
+      (journey ? '<div class="trip-summary">' + journey + "</div>" : "") +
+      (energy
+        ? '<div class="trip-summary trip-energy">' + energy + "</div>"
+        : "") +
+      (!header && !journey && !energy ? esc(this.tr("Unavailable")) : "") +
+      "</section>"
+    );
   }
   tripRows(trips) {
     const measure = (value, unit) => esc(this.tripValue(value, unit));
@@ -3056,9 +3145,9 @@ class AudiVehiclePanel extends HTMLElement {
     if (!data.metrics || !data.total) return "";
     const rows = [
       ["mileage", "Distance", "km"],
+      ["traveltime", "Duration", "min"],
       ["totalElectricConsumption", "Electric", "kWh"],
       ["totalFuelConsumption", "Fuel", "L"],
-      ["traveltime", "Duration", "min"],
     ];
     const averages = [
       ["totalElectricConsumption", "Electric efficiency", "kWh/100 km"],
@@ -3127,10 +3216,8 @@ class AudiVehiclePanel extends HTMLElement {
     const disabled = this.archiveLoading ? " disabled" : "";
     let html =
       "<section><h2>" +
-      esc(this.tr("Observed trip archive")) +
-      '</h2><p class="muted">' +
-      esc(this.tr("Recorded trips only; not a complete lifetime history.")) +
-      '</p><div class="trip-filter"><div class="actions">' +
+      esc(this.tr("Trip history")) +
+      '</h2><div class="trip-filter"><div class="actions">' +
       [7, 30, 90]
         .map(
           (days) =>
@@ -3417,11 +3504,7 @@ class AudiVehiclePanel extends HTMLElement {
           const history = this.row("sensor.trip_history");
           if (history) used.add(history.entity_id);
           body += this.tripUnitSelector();
-          const last = rows.filter((row) =>
-            /^sensor\.last_trip(?:_|$)/.test(row.key),
-          );
-          for (const row of last) used.add(row.entity_id);
-          body += this.domainRows("Last trip", last, false, true);
+          body += this.lastTrip(rows, used);
         } else body += this.journeyGroups(rows, used);
         if (access) body += access.html;
         const controls = rows.filter(
