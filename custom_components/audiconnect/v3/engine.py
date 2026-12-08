@@ -1461,6 +1461,10 @@ class V3Engine:
                 record.recovery_result = reason
         else:
             reason = getattr(original, "recovery_result", None)
+        # Persist the final observation even when no notification is needed.
+        # Never save a detached profile or turn restored evidence into a retry.
+        if self.profiles.get(vin.lower()) is profile:
+            await self.storage.async_save(self.profiles)
         if (
             reason in (None, "expected_state_observed", "superseded_or_disabled")
             or not self.commands.charging_stop_retry_current(

@@ -420,6 +420,18 @@ function browserJourney() {
     assert(mounts > 0, "Native map mounted");
     await panel.mountMap();
     assert(mapMounts === mounts, "Unchanged native map remains mounted");
+    const helpers = window.loadCardHelpers;
+    window.loadCardHelpers = undefined;
+    panel.mapCard = null;
+    panel.mapKey = "";
+    await panel.mountMap();
+    assert(
+      root.textContent.includes("Parking map unavailable."),
+      "Unavailable native map is explained instead of showing an empty panel",
+    );
+    window.loadCardHelpers = helpers;
+    await panel.mountMap();
+    assert(root.querySelector("test-audi-map"), "Native map recovers");
     tab("Trips & Consumption");
     await tick();
     assert(

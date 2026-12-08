@@ -66,6 +66,8 @@ class CommandRecord:
     http_status: int | None = None
     requested_charge_mode: str | None = None
     requested_climate_variant: str | None = None
+    stop_retry_timeout_at: float | None = None
+    recovery_result: str | None = None
 
     @classmethod
     def begin(
@@ -130,14 +132,18 @@ class CommandRecord:
             self.state = "uncertain"
 
     @property
-    def stop_retry_timed_out(self) -> bool:
+    def terminal_timeout_observed(self) -> bool:
+        """Historical correlated evidence, never authority to retry."""
         return (
             self.state == "rejected"
             and self.backend_result == "rejected"
             and self.completed_at is not None
-            and getattr(self, "stop_retry_timeout_at", None) == self.completed_at
-            and not getattr(self, "restored", False)
+            and self.stop_retry_timeout_at == self.completed_at
         )
+
+    @property
+    def stop_retry_timed_out(self) -> bool:
+        return self.terminal_timeout_observed and not getattr(self, "restored", False)
 
     @property
     def unresolved(self) -> bool:
@@ -245,6 +251,9 @@ class CommandRecord:
         # after restart the coarse backend outcome is sufficient for safety.
         row = asdict(self)
         row.pop("requested_climate_variant", None)
+        for key in ("stop_retry_timeout_at", "recovery_result"):
+            if row[key] is None:
+                row.pop(key)
         if self.backend_result in PENDING_RESULTS:
             row["backend_result"] = "pending"
         elif self.backend_result == "not_listed":
@@ -278,6 +287,42 @@ class CommandRecord:
                 and (
                     type(record.http_status) is not int
                     or not 100 <= record.http_status <= 599
+                )
+            )
+            or (
+                (
+                    record.stop_retry_timeout_at is not None
+                    or record.recovery_result is not None
+                )
+                and (
+                    record.origin != "home_assistant"
+                    or record.capability != "charging"
+                    or record.action != "stop"
+                    or record.operation != "cariad.charging.stop"
+                )
+            )
+            or (
+                record.stop_retry_timeout_at is not None
+                and (
+                    type(record.stop_retry_timeout_at) not in (int, float)
+                    or not math.isfinite(record.stop_retry_timeout_at)
+                    or not record.terminal_timeout_observed
+                )
+            )
+            or (
+                record.recovery_result is not None
+                and record.recovery_result
+                not in (
+                    "superseded_or_disabled",
+                    "verification_deadline",
+                    "quota_reserve",
+                    "fresh_capture_unavailable",
+                    "fresh_native_capture",
+                    "expected_state_observed",
+                    "fresh_still_charging",
+                    "no_correlated_terminal_timeout",
+                    "retry_disabled",
+                    "dispatch_or_verification_failed",
                 )
             )
             or (

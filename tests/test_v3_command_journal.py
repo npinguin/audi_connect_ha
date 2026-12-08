@@ -371,3 +371,39 @@ def test_stop_timeout_after_backend_completion_preserves_rejection_without_retry
     assert record.state == "rejected"
     assert record.backend_result == "rejected"
     assert not record.stop_retry_timed_out
+
+
+def test_stop_recovery_evidence_survives_restart_without_retry_authority():
+    p = DevelopmentProfile(model(), VehicleContext(auth="auth0", region="DE"))
+    original = CommandRecord.begin("charging", "stop", "cariad.charging.stop", 100)
+    original.observe_http(200)
+    original.observe_backend("timeout", 110)
+    original.recovery_result = "fresh_still_charging"
+    p.track_command(original)
+    linked = CommandRecord.begin(
+        "charging",
+        "stop",
+        "cariad.charging.stop",
+        120,
+        parent_command_id=original.command_id,
+    )
+    linked.observe_http(200)
+    linked.observe_backend("timeout", 130)
+    linked.recovery_result = "fresh_capture_unavailable"
+    p.track_command(linked)
+    assert original.stop_retry_timed_out
+    recovered = restore_profile(model(), p.discovery.context, p.snapshot())
+    assert [r.recovery_result for r in recovered.command_journal] == [
+        "fresh_still_charging",
+        "fresh_capture_unavailable",
+    ]
+    assert all(r.terminal_timeout_observed for r in recovered.command_journal)
+    assert not any(r.stop_retry_timed_out for r in recovered.command_journal)
+    assert all(r.state == "rejected" for r in recovered.command_journal)
+    assert recovered.command_journal[1].parent_command_id == original.command_id
+    old = original.snapshot()
+    old.pop("stop_retry_timeout_at")
+    old.pop("recovery_result")
+    restored_old = CommandRecord.restore(old)
+    assert not restored_old.terminal_timeout_observed
+    assert restored_old.recovery_result is None

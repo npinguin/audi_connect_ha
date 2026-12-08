@@ -1080,6 +1080,18 @@ test("German OEM tokens use local fallback without overriding native translation
     panel.display({ state: "notReadyForCharging", attributes: {} }),
     "Nicht ladebereit",
   );
+  for (const [state, expected] of [
+    ["hybrid", "Hybrid"],
+    ["operational", "Betriebsbereit"],
+    ["delayed", "Verzögert"],
+    ["Ready", "Bereit"],
+    ["green", "Grün"],
+    ["closed", "Geschlossen"],
+    ["Closed", "Geschlossen"],
+    ["chargePurposeReachedAndNotConservationCharging", "Ladeziel erreicht"],
+  ]) {
+    assert.equal(panel.display({ state, attributes: {} }), expected);
+  }
   panel._hass.formatEntityState = () => "Native Übersetzung";
   assert.equal(
     panel.display({ state: "manual", attributes: {} }),
