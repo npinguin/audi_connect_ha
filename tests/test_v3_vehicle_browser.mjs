@@ -271,6 +271,10 @@ function browserJourney() {
       getComputedStyle(root.querySelector("button")).minHeight === "44px",
       "Shared stylesheet is actually applied",
     );
+    assert(
+      getComputedStyle(panel).fontFamily === "monospace",
+      "Home Assistant font theme is actually applied",
+    );
     const retainedStyle = () => {
       assert(
         root.querySelector('link[rel="stylesheet"]') === stylesheet,
@@ -878,6 +882,10 @@ function workbenchJourney() {
       getComputedStyle(root.querySelector("button")).minHeight === "44px",
       "Shared stylesheet is actually applied",
     );
+    assert(
+      getComputedStyle(panel).fontFamily === "monospace",
+      "Home Assistant font theme is actually applied",
+    );
     const retainedStyle = () => {
       assert(
         root.querySelector('link[rel="stylesheet"]') === stylesheet,
@@ -1104,7 +1112,7 @@ function fixture(width, theme, workspace, assetBase) {
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     "<style>html,body{margin:0;font:16px sans-serif}body{width:" +
     width +
-    "px;max-width:100vw;" +
+    "px;max-width:100vw;--ha-font-family-body:monospace;" +
     (theme === "light"
       ? "--primary-text-color:#13171b;--secondary-text-color:#4b5563;--primary-background-color:#f5f6f7;--secondary-background-color:#ffffff;--card-background-color:#ffffff;--divider-color:#d4d8de;--primary-color:#285b89;--text-primary-color:#ffffff;background:#f5f6f7"
       : "--primary-text-color:#f4f4f4;--secondary-text-color:#b9c2cc;--primary-background-color:#13171b;--secondary-background-color:#20262c;--card-background-color:#20262c;--divider-color:#3d4650;--primary-color:#729fcf;--text-primary-color:#10161c;background:#13171b") +

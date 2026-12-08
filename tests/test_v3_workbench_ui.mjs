@@ -36,6 +36,7 @@ function fakePanelRoot() {
       },
     },
     append(...children) {
+      this.stylesheet = children[0];
       this.content = children.at(-1);
     },
     get innerHTML() {
@@ -289,12 +290,14 @@ test("HA-native Workbench groups by the vehicle's API family", () => {
   };
   panel.apiFamily = "cariad";
   panel.render();
-  assert.match(panel.shadowRoot.innerHTML, /ha-font-family-body/);
+  const stylesheet = panel.shadowRoot.stylesheet;
+  assert.equal(stylesheet.rel, "stylesheet");
+  assert.equal(stylesheet.href, "https://test.invalid/presentation.css");
   assert.match(panel.shadowRoot.innerHTML, /Engineering Workbench/);
-  assert.match(panel.shadowRoot.innerHTML, /1 readable/);
   assert.match(panel.shadowRoot.innerHTML, /1 readable/);
   panel.apiFamily = "all";
   panel.render();
+  assert.equal(panel.shadowRoot.stylesheet, stylesheet);
   assert.match(panel.shadowRoot.innerHTML, /\/ 2 readable/);
 });
 
