@@ -435,7 +435,10 @@ function browserJourney() {
         mapConfig.entities[0] === "device_tracker.car",
       "Native map uses only selected entity",
     );
-    assert(root.textContent.includes("Not live driving GPS"), "Parking truth");
+    assert(
+      root.textContent.includes("Last reported parking position"),
+      "Parking position is historical, not live tracking",
+    );
     const mounts = mapMounts;
     assert(mounts > 0, "Native map mounted");
     await panel.mountMap();
