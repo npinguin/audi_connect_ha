@@ -861,5 +861,28 @@
     "Leesgroepbewijs",
     "Preuves des groupes de lecture",
     "Nachweise der Lesegruppen"
+  ],
+  "hybrid": ["Hybride", "Hybride", "Hybrid"],
+  "operational": ["Operationeel", "Opérationnel", "Betriebsbereit"],
+  "delayed": ["Vertraagd", "Retardé", "Verzögert"],
+  "ready": ["Gereed", "Prêt", "Bereit"],
+  "Ready": ["Gereed", "Prêt", "Bereit"],
+  "green": ["Groen", "Vert", "Grün"],
+  "closed": ["Gesloten", "Fermé", "Geschlossen"],
+  "Closed": ["Gesloten", "Fermé", "Geschlossen"],
+  "chargePurposeReachedAndNotConservationCharging": [
+    "Laaddoel bereikt",
+    "Objectif de charge atteint",
+    "Ladeziel erreicht"
+  ],
+  "Loading parking map…": [
+    "Parkeerkaart laden…",
+    "Chargement de la carte…",
+    "Parkkarte wird geladen…"
+  ],
+  "Parking map unavailable. Use a Home Assistant map card.": [
+    "Parkeerkaart niet beschikbaar. Gebruik een Home Assistant-kaart.",
+    "Carte indisponible. Utilisez une carte Home Assistant.",
+    "Parkkarte nicht verfügbar. Verwenden Sie eine Home Assistant-Karte."
   ]
 }
