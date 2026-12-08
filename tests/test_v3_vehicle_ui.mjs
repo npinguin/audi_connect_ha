@@ -1406,7 +1406,7 @@ test("native access details reuse summary attributes without duplicating entitie
   panel._hass.states[door.entity_id] = { state: "off", attributes: {} };
   const html = panel.accessStatus([summary, door]).html;
   assert.match(html, /Vorne rechts/);
-  assert.match(html, /Offen/);
+  assert.match(html, /Offen/); // codespell:ignore Offen
   assert.match(html, /cariad/);
   assert.doesNotMatch(html, /Vorne links/);
   assert.equal(
