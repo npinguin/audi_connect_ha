@@ -1329,7 +1329,7 @@ test("trip preferences convert rates and totals without changing exports", () =>
     ),
     "20 km/L",
   );
-  assert.equal(panel.tripValue(0, "L/100 km"), "—");
+  assert.equal(panel.tripValue(0, "L/100 km"), "No fuel consumed");
   assert.equal(panel.tripValue(0, "L"), "0 L");
   assert.equal(panel.tripValue(null, "L/100 km"), "—");
   panel.setTripUnit("fuel", "mpg US");
@@ -1415,5 +1415,78 @@ test("native access details reuse summary attributes without duplicating entitie
     1,
   );
   assert.match(html, /data-entity="sensor.doors"/);
+  assert.equal(calls.length, 0);
+});
+
+test("zero consumption remains distinct from missing data in every trip unit", () => {
+  const { panel, calls } = fixture();
+  panel._hass.language = "en";
+  panel.tab = "Trips & Consumption";
+  const trip = {
+    timestamp: "2026-11-27T10:00:00Z",
+    mileage: 100,
+    totalFuelConsumption: 0,
+    totalElectricConsumption: 0,
+    averageFuelConsumption: 0,
+    averageElectricEngineConsumption: 0,
+  };
+  const csv = panel.tripCSV([trip]);
+  const totals = {
+    total: 1,
+    metrics: {
+      totalFuelConsumption: { sum: 0, reported_count: 1 },
+      totalElectricConsumption: { sum: 0, reported_count: 1 },
+    },
+    efficiency: {
+      totalFuelConsumption: {
+        per_100_km: 0,
+        distance_km: 100,
+        reported_count: 1,
+      },
+      totalElectricConsumption: {
+        per_100_km: 0,
+        distance_km: 100,
+        reported_count: 1,
+      },
+    },
+  };
+  for (const [kind, rate, units, zero] of [
+    [
+      "fuel",
+      "L/100 km",
+      ["L/100 km", "km/L", "mpg US", "mpg UK"],
+      "No fuel consumed",
+    ],
+    [
+      "electric",
+      "kWh/100 km",
+      ["kWh/100 km", "km/kWh", "mi/kWh"],
+      "No electricity consumed",
+    ],
+  ]) {
+    for (const unit of units) {
+      panel.setTripUnit(kind, unit);
+      const expected = unit === rate ? "0 " + rate : zero;
+      assert.equal(panel.tripValue(0, rate), expected);
+      assert.equal(panel.tripValue(null, rate), "—");
+      assert.equal(panel.tripValue(undefined, rate), "—");
+      assert.ok(panel.tripRows([trip]).includes(expected));
+      assert.ok(panel.archiveTotals(totals).includes(expected));
+      for (const scope of ["last_trip", "shortterm_trip", "longterm_trip"])
+        assert.equal(
+          panel.tripEntityValue(
+            { key: "sensor." + scope + "_average_" + kind + "_consumption" },
+            { state: "0", attributes: { unit_of_measurement: rate } },
+          ),
+          expected,
+        );
+      assert.ok(
+        !panel
+          .tripRows([{ timestamp: trip.timestamp, mileage: 100 }])
+          .includes(zero),
+      );
+    }
+  }
+  assert.equal(panel.tripCSV([trip]), csv);
   assert.equal(calls.length, 0);
 });

@@ -2870,7 +2870,12 @@ class AudiVehiclePanel extends HTMLElement {
     if (unit === "L/100 km" || unit === "kWh/100 km") {
       const selected = unit === "L/100 km" ? fuel : electric;
       if (selected !== unit) {
-        if (value === 0) return "—"; // No finite distance per zero consumption.
+        if (value === 0)
+          return this.tr(
+            unit === "L/100 km"
+              ? "No fuel consumed"
+              : "No electricity consumed",
+          );
         value = 100 / value;
         if (GALLON_LITERS[selected])
           value *= GALLON_LITERS[selected] / KM_PER_MILE;
