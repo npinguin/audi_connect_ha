@@ -1237,9 +1237,55 @@ def test_timer_order_does_not_conflict_but_changed_schedule_does():
             "changed_fields": ["enabled", "items"],
         }
     ]
-    assert (
-        "timer_conflict_fields"
-        not in status_snapshot(
-            vehicle.readings, family_readings=vehicle.family_readings, now=now
-        )["charging_timers_detail"]
+    marker = status_snapshot(
+        vehicle.readings, family_readings=vehicle.family_readings, now=now
+    )["charging_timers_detail"]
+    assert marker["timer_conflict_fields"] == ["enabled", "items"]
+    assert marker["value"] is None
+    assert set(marker) <= {
+        "value",
+        "captured",
+        "family",
+        "status",
+        "reason",
+        "last_known",
+        "timer_conflict_fields",
+    }
+
+
+def test_timer_conflict_diagnostics_survive_restart_without_schedule_values():
+    from custom_components.audiconnect.v3.attribute_runtime import (
+        restore_status,
+        status_snapshot,
     )
+    from custom_components.audiconnect.v3.capability_status import (
+        diagnostic_timer_conflicts,
+    )
+
+    stamp = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
+    key = "departure_climate_timers_detail"
+    reading = {
+        "value": None,
+        "captured": stamp,
+        "family": "cariad",
+        "status": "invalid_value",
+        "reason": "conflicting_source_values",
+        "timer_conflict_fields": ["enabled", "items", "enabled"],
+        "raw": {"private": "do not persist"},
+    }
+    snapshot = status_snapshot({key: reading})
+    assert snapshot[key]["timer_conflict_fields"] == ["enabled", "items"]
+    assert "raw" not in snapshot[key]
+    restored = restore_status(snapshot)
+    vehicle = car()
+    vehicle.readings.update(restored)
+    assert diagnostic_timer_conflicts(vehicle) == [
+        {
+            "detail": key,
+            "captured": stamp,
+            "changed_fields": ["enabled", "items"],
+        }
+    ]
+    assert restored[key]["value"] is None
+    reading["timer_conflict_fields"] = ["private"]
+    assert "timer_conflict_fields" not in status_snapshot({key: reading})[key]

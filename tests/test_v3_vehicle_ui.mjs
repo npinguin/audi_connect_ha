@@ -123,7 +123,8 @@ test("native explicit lock operation checks availability and never reports physi
   assert.equal(calls[0][0], "lock");
   assert.equal(calls[0][1], "unlock");
   assert.equal(calls[0][2].entity_id, "lock.audi");
-  assert.match(panel.message, /physical execution is not confirmed/);
+  assert.equal(panel.message, "");
+  assert.equal(panel._hass.states[lock.entity_id].state, "locked");
   await panel.run(lock, "lock");
   await panel.run({ ...lock, control: false }, "unlock");
   assert.equal(calls.length, 1);
@@ -334,7 +335,7 @@ test("unknown HVAC mode still allows a supported native target preference withou
       target_temperature_source: "local_pending",
     },
   };
-  assert.match(panel.climatePanel(climate), /Local preference/);
+  assert.match(panel.climatePanel(climate), /Applied on next start/);
   assert.match(panel.editor(climate, panel.state(climate)), /data-save/);
   panel.drafts.set(climate.entity_id, "22");
   await panel.save(climate);
@@ -613,7 +614,7 @@ test("reported timer variants from native alternate entities are visible without
   assert.match(panel.timersHTML(), /06:30/);
 });
 
-test("cached identity and individual measurement capture appear in overview", () => {
+test("overview keeps freshness concise and retains measurement capture for details", () => {
   const { panel } = fixture();
   panel._hass.states["sensor.model"].attributes.presentation_source =
     "ha_registry_last_known";
@@ -624,7 +625,12 @@ test("cached identity and individual measurement capture appear in overview", ()
   assert.match(panel.shadowRoot.innerHTML, /Last known registry identity/);
   assert.match(panel.shadowRoot.innerHTML, /Newest vehicle measurement/);
   assert.ok(
-    panel.observationLabel(panel._hass.states["lock.audi"]).includes("2026"),
+    panel
+      .observationLabel(panel._hass.states["lock.audi"], true)
+      .includes("2026"),
+  );
+  assert.ok(
+    !panel.observationLabel(panel._hass.states["lock.audi"]).includes("2026"),
   );
 });
 
@@ -798,7 +804,8 @@ test("refresh actions are distinct from view refresh and remain native", async (
     panel._hass.states[id] = { state: "unknown", attributes: {} };
   }
   panel.render();
-  assert.match(
+  assert.match(panel.shadowRoot.innerHTML, /Update vehicle data/);
+  assert.doesNotMatch(
     panel.shadowRoot.innerHTML,
     /Refreshing this view does not contact Audi/,
   );
@@ -970,8 +977,8 @@ test("historical request is not presented as a currently awaiting operation", ()
   panel._hass.states["number.audi"].attributes.command_requested_at =
     "2026-11-19T18:00:00Z";
   const html = panel.domainRows("Settings", [target], true);
-  assert.match(html, /Last request/);
-  assert.match(html, /vehicle result unconfirmed/);
+  assert.match(html, /Unconfirmed/);
+  assert.doesNotMatch(html, /Last request|vehicle result unconfirmed/);
   assert.doesNotMatch(html, /awaiting vehicle/);
   assert.equal((html.match(/data-save/g) || []).length, 1);
 });
@@ -1488,5 +1495,94 @@ test("zero consumption remains distinct from missing data in every trip unit", (
     }
   }
   assert.equal(panel.tripCSV([trip]), csv);
+  assert.equal(calls.length, 0);
+});
+
+test("daily controls use native selection and permit STOP during a pending START", async () => {
+  const { panel, calls } = fixture();
+  const row = {
+    key: "switch.charging",
+    entity_id: "switch.charging",
+    name: "Charging",
+    control: true,
+  };
+  panel.current().entities.push(row);
+  const state = {
+    state: "off",
+    attributes: {
+      on_enabled: true,
+      off_enabled: true,
+      state_source: "vehicle",
+      vehicle_freshness: "fresh",
+    },
+  };
+  panel._hass.states[row.entity_id] = state;
+  assert.equal(panel.actionSelection(row, "turn_off"), "active");
+  assert.equal(panel.actionSelection(row, "turn_on"), "");
+  state.state = "on";
+  state.attributes.state_is_optimistic = true;
+  assert.equal(panel.actionSelection(row, "turn_on"), "requested");
+  assert.equal(panel.display(state), "Requested");
+  state.attributes.state_is_optimistic = false;
+  state.attributes.vehicle_freshness = "stale";
+  assert.equal(panel.actionSelection(row, "turn_on"), "");
+  let finish;
+  panel._hass.callService = async (...args) => {
+    calls.push(args);
+    if (args[1] === "turn_on")
+      await new Promise((resolve) => (finish = resolve));
+  };
+  const start = panel.run(row, "turn_on");
+  await panel.run(row, "turn_on");
+  await panel.run(row, "turn_off");
+  assert.deepEqual(
+    calls.map((args) => args[1]),
+    ["turn_on", "turn_off"],
+  );
+  finish();
+  await start;
+  assert.equal(panel.entityBusy(row), false);
+  assert.equal(panel.routineAction(row, "turn_on"), true);
+  assert.equal(panel.routineAction(lock, "unlock"), false);
+  assert.equal(
+    panel.routineAction({ key: "button.start_window_heating_modern" }, "press"),
+    true,
+  );
+  assert.equal(
+    panel.routineAction({ key: "button.stop_window_heating_modern" }, "press"),
+    true,
+  );
+});
+
+test("last trip uses one native summary in journey order with localized units", () => {
+  const { panel, calls } = fixture();
+  panel._hass.language = "en";
+  const values = [
+    ["fuel_consumption", "4", "L"],
+    ["average_fuel_consumption", "8", "L/100 km"],
+    ["average_speed", "61", "km/h"],
+    ["distance", "49", "km"],
+    ["duration", "48", "min"],
+    ["electric_consumption", "4.36", "kWh"],
+    ["average_electric_consumption", "8.9", "kWh/100 km"],
+    ["", "2026-11-30T16:14:00Z", null],
+  ];
+  const rows = values.map(([suffix, state, unit]) => {
+    const key = "sensor.last_trip" + (suffix ? "_" + suffix : "");
+    panel._hass.states[key] = {
+      state,
+      attributes: { unit_of_measurement: unit },
+    };
+    return { key, entity_id: key, name: key, control: false };
+  });
+  const used = new Set();
+  panel.setTripUnit("fuel", "km/L");
+  const html = panel.lastTrip(rows, used);
+  assert.equal((html.match(/<h2>Last trip<\/h2>/g) || []).length, 1);
+  assert.ok(html.indexOf("49 km") < html.indexOf("48 min"));
+  assert.ok(html.indexOf("48 min") < html.indexOf("61 km/h"));
+  assert.ok(html.indexOf("4.36 kWh") < html.indexOf("4 L"));
+  assert.match(html, /12.5 km\/L/);
+  assert.equal(used.size, rows.length);
   assert.equal(calls.length, 0);
 });

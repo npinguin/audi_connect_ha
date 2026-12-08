@@ -946,5 +946,22 @@
     "Geen elektriciteit verbruikt",
     "Aucune électricité consommée",
     "Kein Strom verbraucht"
+  ],
+  "Requested": ["Aangevraagd", "Demandé", "Angefordert"],
+  "Unconfirmed": ["Niet bevestigd", "Non confirmé", "Nicht bestätigt"],
+  "Action failed or unconfirmed": [
+    "Actie mislukt of niet bevestigd",
+    "Action échouée ou non confirmée",
+    "Aktion fehlgeschlagen oder unbestätigt"
+  ],
+  "Applied on next start": [
+    "Bij volgende start",
+    "Au prochain démarrage",
+    "Beim nächsten Start"
+  ],
+  "Trip history": [
+    "Ritgeschiedenis",
+    "Historique des trajets",
+    "Fahrtenverlauf"
   ]
 }
