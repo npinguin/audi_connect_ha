@@ -1299,3 +1299,52 @@ test("HA menu works independently of vehicle data and emits no API call", () => 
   assert.equal(panel.event.type, "hass-toggle-menu");
   assert.equal(calls.length, 0);
 });
+
+
+test("trip preferences convert rates and totals without changing exports", () => {
+  const { panel, calls } = fixture();
+  panel._hass.language = "en";
+  panel.tab = "Trips & Consumption";
+  const trip = {
+    timestamp: "2026-11-27T10:00:00Z",
+    mileage: 100,
+    totalFuelConsumption: 5,
+    totalElectricConsumption: 20,
+    averageFuelConsumption: 5,
+    averageElectricEngineConsumption: 20,
+    startMileage: 1000,
+    overallMileage: 1100,
+  };
+  const csv = panel.tripCSV([trip]);
+  assert.match(panel.tripRows([trip]), /5 L\/100 km/);
+  panel.setTripUnit("fuel", "km/L");
+  panel.setTripUnit("electric", "km/kWh");
+  assert.match(panel.tripRows([trip]), /20 km\/L/);
+  assert.match(panel.tripRows([trip]), /5 km\/kWh/);
+  assert.match(panel.tripRows([trip]), /1,100 km/);
+  const state = { state: "5", attributes: { unit_of_measurement: "L/100 km" } };
+  assert.equal(
+    panel.tripEntityValue(
+      { key: "sensor.last_trip_average_fuel_consumption" },
+      state,
+    ),
+    "20 km/L",
+  );
+  assert.equal(panel.tripValue(0, "L/100 km"), "—");
+  assert.equal(panel.tripValue(0, "L"), "0 L");
+  assert.equal(panel.tripValue(null, "L/100 km"), "—");
+  panel.setTripUnit("fuel", "mpg US");
+  assert.equal(panel.tripValue(5, "L/100 km"), "47.043 mpg US");
+  assert.equal(panel.tripValue(3.785411784, "L"), "1 gal US");
+  panel.setTripUnit("fuel", "mpg UK");
+  assert.equal(panel.tripValue(5, "L/100 km"), "56.496 mpg UK");
+  assert.equal(panel.tripValue(4.54609, "L"), "1 gal UK");
+  panel.setTripUnit("electric", "mi/kWh");
+  assert.equal(panel.tripValue(20, "kWh/100 km"), "3.107 mi/kWh");
+  assert.equal(panel.tripCSV([trip]), csv);
+  assert.equal(calls.length, 0);
+  panel._hass.user.id = "other-user";
+  panel._hass.config = { unit_system: { length: "mi" } };
+  assert.equal(panel.tripUnits().fuel, "mpg US");
+  assert.equal(panel.tripUnits().electric, "mi/kWh");
+});

@@ -10,6 +10,14 @@ const esc = (value) =>
 const title = (value) => String(value ?? "").replace(/_/g, " ");
 const available = (state) =>
   !!state && !["unavailable", "unknown"].includes(state.state);
+const TRIP_UNITS = {
+  fuel: ["L/100 km", "km/L", "mpg US", "mpg UK"],
+  electric: ["kWh/100 km", "km/kWh", "mi/kWh"],
+};
+const GALLON_LITERS = { "mpg US": 3.785411784, "mpg UK": 4.54609 };
+const KM_PER_MILE = 1.609344;
+const nonnegative = (value) =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0;
 const TABS = [
   "Overview",
   "Charging",
@@ -299,6 +307,7 @@ nav button[aria-pressed=true]{background:var(--primary-text-color);color:var(--p
 .service-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}.service-form label{display:flex;flex-direction:column;gap:6px}.service-form input{width:100%;min-width:0;max-width:100%}
 .trip-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;margin:12px 0}.trip-summary>div{padding:10px;border:1px solid var(--divider-color);border-radius:10px;min-width:0}.trip-summary strong,.trip-summary small{display:block}.trip-summary strong{font-size:1.15rem;margin:4px 0}.trip-scroll{max-height:min(60vh,560px);overflow:auto;border:1px solid var(--divider-color);border-radius:10px;overscroll-behavior:contain}.trip-scroll th{position:sticky;top:0;background:var(--card-background-color);z-index:1}.trip-scroll th,.trip-scroll td{padding:9px 7px;font-variant-numeric:tabular-nums}.trip-scroll td:not(:first-child),.trip-scroll th:not(:first-child){text-align:right;white-space:nowrap}.trip-scroll td small{display:block;color:var(--secondary-text-color)}.trip-pages{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0}.trip-pages .actions{margin:0}.trip-pages select{width:auto}.trip-filter{margin-bottom:12px}.trip-scroll:focus-visible{outline:2px solid var(--primary-color)}@container(max-width:480px){.trip-scroll th,.trip-scroll td{font-size:.82rem;padding:8px 4px}.trip-pages button{padding:7px}.trip-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .trip-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}.trip-metrics .status-row{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:4px 0}.trip-metrics .status-value{margin:0;text-align:left;max-width:100%;white-space:nowrap;overflow-x:auto;overflow-wrap:normal;word-break:normal;font-size:1.15rem;font-weight:600}.trip-metrics .status-value small{font-size:.75rem;font-weight:400;white-space:normal;overflow-wrap:anywhere}.trip-metrics .status-row ha-icon{align-self:flex-end}
+.trip-unit-selector{margin:12px 0}.trip-scroll details summary{cursor:pointer;white-space:normal}.trip-scroll details small{white-space:normal}
 #parking-map{margin:12px auto;max-width:640px}#parking-map>*{display:block;width:100%}.command-feedback{margin:10px 0}
 .climate-panel{text-align:center}.climate-panel svg{display:block;width:min(100%,260px);margin:0 auto}.climate-panel .actions,.climate-panel .editor{justify-content:center;margin:12px auto;max-width:360px}.climate-related{text-align:left;margin-top:20px;border-top:1px solid var(--divider-color)}.climate-related .actions,.climate-related .editor{margin:0;max-width:100%}
 .charge-level{display:grid;gap:8px;margin:14px 0}.charge-level strong{font-size:2.4rem}.charge-panel .actions{margin-top:16px}
@@ -329,6 +338,7 @@ class AudiVehiclePanel extends HTMLElement {
     this.archive = null;
     this.tripPeriod = {};
     this.tripLimit = 25;
+    this.tripPreference = null;
     this.archiveLoading = false;
     this.expanded = new Set();
     this.serviceDraft = null;
@@ -353,6 +363,9 @@ class AudiVehiclePanel extends HTMLElement {
       }
       if (event.target.dataset.tripDate)
         this.tripPeriod[event.target.dataset.tripDate] = event.target.value;
+      if (event.target.dataset.tripUnit) {
+        this.setTripUnit(event.target.dataset.tripUnit, event.target.value);
+      }
       if (event.target.dataset.tripLimit !== undefined) {
         const limit = Number(event.target.value);
         if ([25, 50, 100].includes(limit) && !this.archiveLoading) {
@@ -1052,7 +1065,9 @@ class AudiVehiclePanel extends HTMLElement {
       : ["sensor.door_status", "sensor.window_status"].includes(row.key) &&
           state?.state === "stale"
         ? this.tr("Current state unknown")
-        : this.display(state);
+        : this.tab === "Trips & Consumption"
+          ? this.tripEntityValue(row, state)
+          : this.display(state);
     const detail =
       evidence && evidence !== value
         ? "<small>" + esc(evidence) + "</small>"
@@ -2205,6 +2220,11 @@ class AudiVehiclePanel extends HTMLElement {
       Number.isFinite(n) &&
       n >= 0 &&
       n <= 100;
+    const reported = control ? this.state(control)?.attributes : null;
+    const inactive =
+      reported?.state_source === "vehicle" &&
+      reported.last_reported_state === false &&
+      reported.vehicle_freshness === "fresh";
     const fields = [
       ["Charging status", "sensor.charging_state"],
       ["Plug", "binary_sensor.plug_state"],
@@ -2213,7 +2233,16 @@ class AudiVehiclePanel extends HTMLElement {
       ["Estimated completion", "sensor.charging_complete_time"],
     ]
       .map(([label, key]) => [this.tr(label), this.row(key)])
-      .filter(([, row]) => row && this.state(row));
+      .filter(
+        ([, row]) =>
+          row &&
+          this.state(row) &&
+          !(inactive &&
+            [
+              "sensor.remaining_charging_time",
+              "sensor.charging_complete_time",
+            ].includes(row.key)),
+      );
     const details = this.ordered(rows, [
       "sensor.active_charging_profile_name",
       "sensor.charging_mode",
@@ -2278,6 +2307,18 @@ class AudiVehiclePanel extends HTMLElement {
           );
         })
         .join("") +
+      (typeof reported?.last_reported_state === "boolean" &&
+      reported.state_source !== "vehicle"
+        ? '<p class="muted">' +
+          esc(this.tr("Last reported charging state")) +
+          ": " +
+          esc(this.tr(reported.last_reported_state ? "On" : "Off")) +
+          (reported.last_known_captured
+            ? " · " +
+              esc(new Date(reported.last_known_captured).toLocaleString(this._hass?.language))
+            : "") +
+          "</p>"
+        : "") +
       (actions ? '<div class="actions">' + actions + "</div>" : "") +
       this.commandFeedback(
         [
@@ -2422,7 +2463,10 @@ class AudiVehiclePanel extends HTMLElement {
               "Climate schedules",
             ],
             [
-              ["climate.climatisation"],
+              [
+                "climate.climatisation",
+                "sensor.climatisation_timer_enabled_count",
+              ],
               "departure_climate_timers",
               "Departure schedules",
             ],
@@ -2622,7 +2666,12 @@ class AudiVehiclePanel extends HTMLElement {
     if (this.mapLoading) return;
     this.mapLoading = true;
     try {
-      const helpers = await window.loadCardHelpers?.();
+      let helpers;
+      try {
+        helpers = await window.loadCardHelpers?.();
+      } catch {
+        // The native map may already be registered outside Lovelace.
+      }
       if (
         this.scopeVersion !== scope ||
         this.tab !== "Location" ||
@@ -2636,14 +2685,17 @@ class AudiVehiclePanel extends HTMLElement {
         default_zoom: 15,
       };
       let card;
-      if (helpers?.createCardElement) {
-        card = helpers.createCardElement(config);
-      } else if (customElements.get("hui-map-card")) {
+      try {
+        card = helpers?.createCardElement?.(config);
+      } catch {
+        // Reuse the registered native card, if available.
+      }
+      if (card?.localName === "hui-error-card") card = undefined;
+      if (!card && customElements.get("hui-map-card")) {
         card = document.createElement("hui-map-card");
         card.setConfig(config);
-      } else {
-        throw new Error("Native map unavailable");
       }
+      if (!card) throw new Error("Native map unavailable");
       card.hass = this._hass;
       this.mapCard = card;
       this.mapKey = key;
@@ -2677,11 +2729,127 @@ class AudiVehiclePanel extends HTMLElement {
       maximumFractionDigits: 3,
     });
   }
+  tripUnits() {
+    // Presentation preference only. No vehicle identifiers or records stored.
+    const user = this._hass?.user?.id || "";
+    const imperial = this._hass?.config?.unit_system?.length === "mi";
+    const defaults = {
+      fuel: imperial ? "mpg US" : "L/100 km",
+      electric: imperial ? "mi/kWh" : "kWh/100 km",
+    };
+    if (this.tripPreference?.user !== user) {
+      let saved;
+      try {
+        if (user)
+          saved = JSON.parse(
+            window.localStorage?.getItem("audiconnect.tripUnits." + user) ||
+              "null",
+          );
+      } catch {
+        // Browser storage is optional.
+      }
+      this.tripPreference = { user };
+      for (const [kind, units] of Object.entries(TRIP_UNITS))
+        if (units.includes(saved?.[kind]))
+          this.tripPreference[kind] = saved[kind];
+    }
+    return { ...defaults, ...this.tripPreference };
+  }
+  setTripUnit(kind, unit) {
+    if (!TRIP_UNITS[kind]?.includes(unit)) return;
+    this.tripUnits();
+    this.tripPreference[kind] = unit;
+    try {
+      if (this.tripPreference.user)
+        window.localStorage?.setItem(
+          "audiconnect.tripUnits." + this.tripPreference.user,
+          JSON.stringify({
+            fuel: this.tripPreference.fuel,
+            electric: this.tripPreference.electric,
+          }),
+        );
+    } catch {
+      // Retain the in-memory preference when storage is disabled.
+    }
+    this.render();
+  }
+  tripUnitSelector() {
+    const selected = this.tripUnits();
+    return (
+      '<div class="trip-unit-selector service-form">' +
+      Object.entries(TRIP_UNITS)
+        .map(
+          ([kind, units]) =>
+            "<label>" +
+            esc(
+              this.tr(kind === "fuel" ? "Fuel efficiency" : "Electric efficiency"),
+            ) +
+            '<select data-trip-unit="' +
+            kind +
+            '">' +
+            units
+              .map(
+                (unit) =>
+                  '<option value="' +
+                  esc(unit) +
+                  '"' +
+                  (selected[kind] === unit ? " selected" : "") +
+                  ">" +
+                  esc(unit) +
+                  "</option>",
+              )
+              .join("") +
+            "</select></label>",
+        )
+        .join("") +
+      "</div>"
+    );
+  }
+  tripValue(value, unit) {
+    if (!nonnegative(value)) return "—";
+    const { fuel, electric } = this.tripUnits();
+    if (unit === "L/100 km" || unit === "kWh/100 km") {
+      const selected = unit === "L/100 km" ? fuel : electric;
+      if (selected !== unit) {
+        if (value === 0) return "—"; // No finite distance per zero consumption.
+        value = 100 / value;
+        if (GALLON_LITERS[selected])
+          value *= GALLON_LITERS[selected] / KM_PER_MILE;
+        if (selected === "mi/kWh") value /= KM_PER_MILE;
+        unit = selected;
+      }
+    } else if (unit === "L" && GALLON_LITERS[fuel]) {
+      value /= GALLON_LITERS[fuel];
+      unit = fuel === "mpg US" ? "gal US" : "gal UK";
+    }
+    return Number.isFinite(value)
+      ? this.formatMeasurement(value) + " " + unit
+      : "—";
+  }
+  tripEntityValue(row, state) {
+    const unit = state?.attributes?.unit_of_measurement;
+    return available(state) &&
+      /^(sensor\.(last_trip|shortterm_trip|longterm_trip)_)/.test(row.key) &&
+      ["L/100 km", "kWh/100 km", "L"].includes(unit) &&
+      !state.attributes?.state_is_optimistic
+      ? this.tripValue(Number(state.state), unit)
+      : this.display(state);
+  }
   tripRows(trips) {
-    const measure = (value, unit) =>
-      typeof value === "number" && Number.isFinite(value) && value >= 0
-        ? esc(this.formatMeasurement(value)) + " " + esc(unit)
-        : "—";
+    const measure = (value, unit) => esc(this.tripValue(value, unit));
+    const consumption = (trip, totalKey, averageKey, totalUnit, rateUnit) => {
+      const total = trip[totalKey];
+      const average = nonnegative(trip[averageKey])
+        ? trip[averageKey]
+        : nonnegative(total) && nonnegative(trip.mileage) && trip.mileage > 0
+          ? (total / trip.mileage) * 100
+          : null;
+      const rate = measure(average, rateUnit);
+      return (
+        measure(total, totalUnit) +
+        (rate !== "—" ? "<small>" + rate + "</small>" : "")
+      );
+    };
     return trips
       .map((trip) => {
         const stamp = new Date(trip.timestamp);
@@ -2699,15 +2867,53 @@ class AudiVehiclePanel extends HTMLElement {
               : " · " + measure(trip.traveltime, "min")) +
             "</small>"
           : "—";
+        const details = [
+          ["Average speed", trip.averageSpeed, "km/h"],
+          ["Start odometer", trip.startMileage, "km"],
+          ["End odometer", trip.overallMileage, "km"],
+          ["Zero-emission distance", trip.zeroEmissionDistance, "km"],
+        ]
+          .filter(([, value]) => nonnegative(value))
+          .map(
+            ([label, value, unit]) =>
+              "<small>" +
+              esc(this.tr(label)) +
+              ": " +
+              measure(value, unit) +
+              "</small>",
+          )
+          .join("");
         return (
           "<tr><td>" +
-          date +
+          (details
+            ? '<details data-disclosure="trip-' +
+              esc(
+                [trip.timestamp, trip.startMileage, trip.overallMileage].join(":"),
+              ) +
+              '"><summary>' +
+              date +
+              "</summary>" +
+              details +
+              "</details>"
+            : date) +
           "</td><td>" +
           measure(trip.mileage, "km") +
           "</td><td>" +
-          measure(trip.totalElectricConsumption, "kWh") +
+          consumption(
+            trip,
+            "totalElectricConsumption",
+            "averageElectricEngineConsumption",
+            "kWh",
+            "kWh/100 km",
+          ) +
           "</td><td>" +
-          measure(trip.totalFuelConsumption, "L") +
+          consumption(
+            trip,
+            "totalFuelConsumption",
+            "averageFuelConsumption",
+            "L",
+            "L/100 km",
+          ) +
           "</td></tr>"
         );
       })
@@ -2789,8 +2995,8 @@ class AudiVehiclePanel extends HTMLElement {
       ["traveltime", "Duration", "min"],
     ];
     const averages = [
-      ["totalElectricConsumption", "Electric per 100 km", "kWh/100 km"],
-      ["totalFuelConsumption", "Fuel per 100 km", "L/100 km"],
+      ["totalElectricConsumption", "Electric efficiency", "kWh/100 km"],
+      ["totalFuelConsumption", "Fuel efficiency", "L/100 km"],
     ];
     const format = (value) =>
       Number(value).toLocaleString(this._hass?.language, {
@@ -2808,9 +3014,7 @@ class AudiVehiclePanel extends HTMLElement {
             "<div><small>" +
             esc(this.tr(label)) +
             "</small><strong>" +
-            esc(format(metric.sum)) +
-            " " +
-            unit +
+            esc(this.tripValue(metric.sum, unit)) +
             "</strong><small>" +
             esc(
               metric.reported_count +
@@ -2831,9 +3035,7 @@ class AudiVehiclePanel extends HTMLElement {
             "<div><small>" +
             esc(this.tr(label)) +
             "</small><strong>" +
-            esc(format(rate.per_100_km)) +
-            " " +
-            unit +
+            esc(this.tripValue(rate.per_100_km, unit)) +
             "</strong><small>" +
             esc(
               rate.reported_count +
@@ -2878,8 +3080,10 @@ class AudiVehiclePanel extends HTMLElement {
       "<button data-trip-clear" +
       disabled +
       ">" +
-      esc(this.tr("Clear period")) +
-      '</button></div><div class="service-form">' +
+      esc(this.tr("All trips")) +
+      '</button></div><details data-disclosure="trip-custom-period"><summary>' +
+      esc(this.tr("Custom period")) +
+      '</summary><div class="service-form">' +
       [
         ["start_date", "From date (UTC)"],
         ["end_date", "Before date (UTC)"],
@@ -2902,7 +3106,7 @@ class AudiVehiclePanel extends HTMLElement {
       disabled +
       ">" +
       esc(this.tr("Apply period")) +
-      "</button>" +
+      '</button></div></details><div class="actions">' +
       "<button data-export" +
       disabled +
       ">" +
@@ -2930,7 +3134,6 @@ class AudiVehiclePanel extends HTMLElement {
             "</p>"
           : "") +
         this.archiveTotals(data) +
-        this.tripPages(data, true) +
         '<div class="trip-scroll" tabindex="0" aria-label="' +
         esc(this.tr("Observed trip archive")) +
         '"><table><thead><tr>' +
@@ -2944,7 +3147,7 @@ class AudiVehiclePanel extends HTMLElement {
             esc(this.tr("No trips in this period")) +
             "</td></tr>") +
         "</tbody></table></div>" +
-        this.tripPages(data);
+        this.tripPages(data, true);
     }
     return html + "</section>";
   }
@@ -3147,6 +3350,12 @@ class AudiVehiclePanel extends HTMLElement {
         if (this.tab === "Trips & Consumption") {
           const history = this.row("sensor.trip_history");
           if (history) used.add(history.entity_id);
+          body += this.tripUnitSelector();
+          const last = rows.filter((row) =>
+            /^sensor\.last_trip(?:_|$)/.test(row.key),
+          );
+          for (const row of last) used.add(row.entity_id);
+          body += this.domainRows("Last trip", last, false, true);
         } else body += this.journeyGroups(rows, used);
         if (access) body += access.html;
         const controls = rows.filter(

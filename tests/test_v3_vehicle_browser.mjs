@@ -429,6 +429,25 @@ function browserJourney() {
       root.textContent.includes("Parking map unavailable."),
       "Unavailable native map is explained instead of showing an empty panel",
     );
+    customElements.define(
+      "hui-map-card",
+      class extends HTMLElement {
+        setConfig(config) {
+          mapConfig = config;
+        }
+      },
+    );
+    window.loadCardHelpers = async () => {
+      throw new Error("Lovelace helpers unavailable");
+    };
+    await panel.mountMap();
+    assert(root.querySelector("hui-map-card"), "Registered native map fallback");
+    assert(
+      mapConfig.entities[0] === "device_tracker.car",
+      "Native fallback is scoped",
+    );
+    panel.mapCard = null;
+    panel.mapKey = "";
     window.loadCardHelpers = helpers;
     await panel.mountMap();
     assert(root.querySelector("test-audi-map"), "Native map recovers");
@@ -445,11 +464,22 @@ function browserJourney() {
       "One trip row with distance, electric and fuel",
     );
     assert(root.textContent.includes("0 kWh"), "Recorded zero preserved");
+    const requestCount = calls.length;
+    const fuelUnit = root.querySelector('select[data-trip-unit="fuel"]');
+    fuelUnit.value = "km/L";
+    fuelUnit.dispatchEvent(new Event("change", { bubbles: true }));
+    assert(
+      root.querySelector(".trip-scroll").textContent.includes("8.571 km/L"),
+      "Trip row uses selected fuel unit",
+    );
+    assert(calls.length === requestCount, "Units do not request new data");
+    assert(overflow(), "Trip presentation fits panel");
     const size = root.querySelector("select[data-trip-limit]");
     size.value = "50";
     size.dispatchEvent(new Event("change", { bubbles: true }));
     await tick();
     assert(calls.at(-1).limit === 50, "Page size applies to archive query");
+    root.querySelector('[data-disclosure="trip-custom-period"]').open = true;
     const from = root.querySelector("input[data-trip-date='start_date']");
     from.value = "2026-11-01";
     from.dispatchEvent(new Event("input", { bubbles: true }));
