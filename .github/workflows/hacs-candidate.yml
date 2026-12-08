@@ -88,12 +88,27 @@ jobs:
         run: pip install -r requirements-test.txt
       - name: Python regression tests
         run: pytest -q
-      - name: Workbench and consumer regression
+      - name: Node Workbench syntax and interaction tests
         run: |
-          node --check custom_components/audiconnect/v3/frontend/panel.js
-          node --check custom_components/audiconnect/v3/frontend/vehicle.js
+          node --input-type=module --check < custom_components/audiconnect/v3/frontend/presentation.js
+          node --input-type=module --check < custom_components/audiconnect/v3/frontend/panel.js
+          node --input-type=module --check < custom_components/audiconnect/v3/frontend/vehicle.js
           node --test tests/test_v3_workbench_ui.mjs tests/test_v3_vehicle_ui.mjs
-          node --test tests/test_v3_vehicle_browser.mjs
+
+      - name: Panel browser interaction and responsive layout
+        timeout-minutes: 15
+        run: |
+          # Use the pinned browser image; no runner-side apt or browser installation.
+          docker run --rm --init --ipc=host \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -e AUDICONNECT_WEBKIT=1 \
+            -v "$GITHUB_WORKSPACE:/work" -w /work \
+            mcr.microsoft.com/playwright:v1.57.0-noble \
+            bash -ec '
+              npm install --no-save --no-package-lock playwright@1.57.0
+              export AUDICONNECT_BROWSER="$(node -p "require(\"playwright\").chromium.executablePath()")"
+              node --test tests/test_v3_vehicle_browser.mjs
+            '
       - name: Upstream pre-commit hooks
         run: |
           pip install pre-commit
