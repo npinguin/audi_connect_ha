@@ -138,6 +138,8 @@ def _historical_scalar(ident, known, now):
 
 def status_snapshot(readings, *, family_readings=None, now=None):
     """Persist eligible scalar history and selected native conflict boundaries."""
+    from .structured_details import TIMER_CONFLICT_FIELDS, TIMER_DETAIL_PATHS
+
     result = {}
     reference = now or datetime.now(UTC)
     for ident, reading in readings.items():
@@ -149,7 +151,11 @@ def status_snapshot(readings, *, family_readings=None, now=None):
         if (
             current.get("status") == "invalid_value"
             and current.get("reason") == "conflicting_source_values"
-            and (retained_status_field(ident) or ident in _CONFLICT_FIELDS)
+            and (
+                retained_status_field(ident)
+                or ident in _CONFLICT_FIELDS
+                or ident in TIMER_DETAIL_PATHS
+            )
         ):
             captured = current.get("captured")
             if captured is not None and _valid_capture(captured, reference) is None:
@@ -161,6 +167,17 @@ def status_snapshot(readings, *, family_readings=None, now=None):
                 "status": "invalid_value",
                 "reason": "conflicting_source_values",
             }
+            fields = current.get("timer_conflict_fields")
+            if (
+                ident in TIMER_DETAIL_PATHS
+                and current["family"] == "cariad"
+                and isinstance(fields, list)
+                and all(
+                    isinstance(field, str) and field in TIMER_CONFLICT_FIELDS
+                    for field in fields
+                )
+            ):
+                marker["timer_conflict_fields"] = sorted(set(fields))
             known = _historical_scalar(
                 ident, last_known_observation(current), reference
             )
