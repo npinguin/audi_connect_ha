@@ -525,7 +525,10 @@ function browserJourney() {
     }, 20);
     await mountLazyMap;
     assert(root.querySelector("hui-map-card"), "Lazy native map mounted");
-    assert(nativeMapHass === panel._hass, "Native map receives hass after upgrade");
+    assert(
+      nativeMapHass === panel._hass,
+      "Native map receives hass after upgrade",
+    );
     assert(
       mapConfig.entities[0] === "device_tracker.car",
       "Lazy map remains scoped",
