@@ -47,7 +47,7 @@ CONF_V3_CHARGING_STOP_RETRY = "v3_charging_stop_retry"
 STOP_RECOVERY_OPTIONS = {
     "v3_stop_confirmation_seconds": (300, 60, 300),
     "v3_stop_repoll_seconds": (30, 30, 120),
-    "v3_stop_verification_seconds": (300, 30, 300),
+    "v3_stop_verification_seconds": (300, 30, 900),
     "v3_stop_extra_retries": (1, 0, 1),
 }
 

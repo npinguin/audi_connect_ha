@@ -503,14 +503,38 @@ function browserJourney() {
       root.textContent.includes("Parking map unavailable."),
       "Unavailable native map is explained instead of showing an empty panel",
     );
-    customElements.define(
-      "hui-map-card",
-      class extends HTMLElement {
-        setConfig(config) {
-          mapConfig = config;
-        }
-      },
+    // HA can return a lazy native element before its reactive properties
+    // are defined. A fresh configured instance must receive hass after upgrade.
+    let nativeMapHass;
+    window.loadCardHelpers = async () => ({
+      createCardElement: () => document.createElement("hui-map-card"),
+    });
+    const mountLazyMap = panel.mountMap();
+    setTimeout(() => {
+      customElements.define(
+        "hui-map-card",
+        class extends HTMLElement {
+          setConfig(config) {
+            mapConfig = config;
+          }
+          set hass(value) {
+            nativeMapHass = value;
+          }
+        },
+      );
+    }, 20);
+    await mountLazyMap;
+    assert(root.querySelector("hui-map-card"), "Lazy native map mounted");
+    assert(
+      nativeMapHass === panel._hass,
+      "Native map receives hass after upgrade",
     );
+    assert(
+      mapConfig.entities[0] === "device_tracker.car",
+      "Lazy map remains scoped",
+    );
+    panel.mapCard = null;
+    panel.mapKey = "";
     window.loadCardHelpers = async () => {
       throw new Error("Lovelace helpers unavailable");
     };

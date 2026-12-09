@@ -718,6 +718,15 @@ class CommandEngine:
             self._notify_discovery_change()
             return {"confirmed": outcome, "active": dict(profile.active)}
 
+    @staticmethod
+    def recovery_deadline(record, options):
+        """One deadline for verification and eligibility of a delayed STOP."""
+        return (
+            record.started_at
+            + options.get("v3_stop_confirmation_seconds", 300)
+            + options.get("v3_stop_verification_seconds", 300)
+        )
+
     def charging_stop_retry_current(
         self, car, profile, record, *, child=None, verification=False
     ):
@@ -768,7 +777,12 @@ class CommandEngine:
                 and profile.discovery.history[-1].started_at >= record.started_at
             )
             and (verification or record.readback_observed_at is None)
-            and (verification or 0 <= time.time() - record.started_at <= 600)
+            and (
+                verification
+                or record.started_at
+                <= time.time()
+                <= self.recovery_deadline(record, self._recovery_options())
+            )
             and self.command_route(car.vin, record.action, record.capability)
             == record.operation
             and record.operation in profile.registry.operations
@@ -825,6 +839,10 @@ class CommandEngine:
         successful cloud receipt alone is not a fresh vehicle observation.
         """
         deadline = time.monotonic() + window
+        # A longer selected window spreads the existing request budget; it
+        # does not authorize more polls or make the selected delay shorter.
+        if max_polls > 0:
+            interval = max(interval, window / max_polls)
         for attempt in range(max_polls):
             if not current():
                 return None, "superseded_or_disabled"
@@ -866,7 +884,7 @@ class CommandEngine:
         options = self._recovery_options()
         timeout = options.get("v3_stop_confirmation_seconds", 300)
         window = options.get("v3_stop_verification_seconds", 300)
-        deadline = record.started_at + timeout + window
+        deadline = self.recovery_deadline(record, options)
 
         def current():
             return self.charging_stop_retry_current(
