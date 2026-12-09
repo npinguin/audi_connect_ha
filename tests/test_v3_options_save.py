@@ -572,6 +572,10 @@ def test_stop_recovery_option_bounds_and_migration():
     }
     assert stop_recovery_options(selected) == selected
     assert stop_recovery_options({"v3_stop_extra_retries": 99}) == defaults
+    assert stop_recovery_options({"v3_stop_verification_seconds": 900})[
+        "v3_stop_verification_seconds"
+    ] == 900
+    assert stop_recovery_options({"v3_stop_verification_seconds": 901}) == defaults
 
 
 @pytest.mark.asyncio
