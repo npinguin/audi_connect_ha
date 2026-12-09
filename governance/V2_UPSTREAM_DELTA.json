@@ -88,7 +88,7 @@
     {
       "path": "custom_components/audiconnect/const.py",
       "upstream_blob": "044c912ba16f0f725051e47df7d117f61d43ed6d",
-      "development_blob": "008adfe44c7b65bbe573167c4f9874d9d304446f"
+      "development_blob": "4f20c2556c90fc38ce55ed834d7f0f8b1c6b7e74"
     },
     {
       "path": "custom_components/audiconnect/device_tracker.py",
@@ -113,7 +113,7 @@
     {
       "path": "custom_components/audiconnect/manifest.json",
       "upstream_blob": "e14c95959d9ec094693d93b45ecf9aa533d28f57",
-      "development_blob": "e80aa0468593e856db094e6a04451e9b72f95256"
+      "development_blob": "c4b8ac2aeebd6d8ccde18dd4c789e6f45749c8f2"
     },
     {
       "path": "custom_components/audiconnect/number.py",

@@ -2734,6 +2734,32 @@ class AudiVehiclePanel extends HTMLElement {
         // Reuse the registered native card, if available.
       }
       if (card?.localName === "hui-error-card") card = undefined;
+      if (
+        card?.localName === "hui-map-card" &&
+        !customElements.get("hui-map-card")
+      ) {
+        // HA lazy-loads built-in cards. Assigning hass before the element is
+        // upgraded can shadow its reactive property. Wait for the native class
+        // and configure a fresh instance, with a bounded load timeout.
+        let timeout;
+        try {
+          await Promise.race([
+            customElements.whenDefined("hui-map-card"),
+            new Promise((resolve) => {
+              timeout = window.setTimeout(resolve, 5000);
+            }),
+          ]);
+        } finally {
+          window.clearTimeout(timeout);
+        }
+        card = undefined;
+      }
+      if (
+        this.scopeVersion !== scope ||
+        this.tab !== "Location" ||
+        this.row("device_tracker.position")?.entity_id !== key
+      )
+        return;
       if (!card && customElements.get("hui-map-card")) {
         card = document.createElement("hui-map-card");
         card.setConfig(config);

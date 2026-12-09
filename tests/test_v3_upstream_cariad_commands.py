@@ -1286,6 +1286,87 @@ async def test_recovery_reuses_already_fresh_native_evidence():
     refresh.assert_not_awaited()
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fresh_at,expected_reads", [(450, 5), (None, 10)])
+async def test_longer_recovery_window_preserves_request_budget(
+    monkeypatch, fresh_at, expected_reads
+):
+    from custom_components.audiconnect.v3 import command_engine
+    from custom_components.audiconnect.v3.command_journal import CommandRecord
+
+    engine, _car = make_engine()
+    record = CommandRecord.begin(
+        "charging", "stop", "cariad.charging.stop", datetime.now(UTC).timestamp()
+    )
+    clock = 0.0
+    reads = []
+
+    async def advance(seconds):
+        nonlocal clock
+        clock += seconds
+
+    async def refresh(_current):
+        reads.append(clock)
+
+    def readback():
+        return True if fresh_at is not None and clock >= fresh_at else None
+
+    monkeypatch.setattr(
+        command_engine, "time", SimpleNamespace(monotonic=lambda: clock)
+    )
+    monkeypatch.setattr(command_engine.asyncio, "sleep", advance)
+    result = await engine.commands.verify_recovery(
+        record, refresh, lambda: True, readback, window=900
+    )
+    assert reads == [90 * index for index in range(expected_reads)]
+    assert result == (
+        (True, "fresh_native_capture")
+        if fresh_at is not None
+        else (None, "fresh_capture_unavailable")
+    )
+
+
+def test_delayed_stop_requires_selected_window_and_fresh_native_evidence(monkeypatch):
+    from datetime import timedelta
+
+    from custom_components.audiconnect.v3.command_journal import CommandRecord
+    from custom_components.audiconnect.v3.operation_revision import operation_revision
+
+    engine, car = make_engine()
+    engine.entry.options["v3_charging_stop_retry"] = True
+    profile = engine.profiles[VIN.lower()]
+    route = "cariad.charging.stop"
+    monkeypatch.setattr(engine.commands, "command_route", lambda *args: route)
+    now = datetime.now(UTC)
+    record = CommandRecord.begin(
+        "charging",
+        "stop",
+        route,
+        (now - timedelta(seconds=700)).timestamp(),
+        operation_revision=operation_revision(profile.registry.operations[route]),
+    )
+    record.observe_http(200)
+    record.request_id = "original"
+    record.request_context = profile.discovery.context
+    record.observe_backend("timeout", (now - timedelta(seconds=400)).timestamp())
+    profile.track_command(record)
+    assert not engine.commands.charging_stop_retry_current(car, profile, record)
+    engine.entry.options["v3_stop_verification_seconds"] = 900
+    assert engine.commands.charging_stop_retry_current(car, profile, record)
+    car.readings["chargingState"] = {
+        "value": "charging",
+        "family": "cariad",
+        "captured": (now - timedelta(seconds=120)).isoformat(),
+        "observed": now.isoformat(),
+        "status": "verified",
+    }
+    assert not engine.commands.charging_stop_retry_ready(car, profile, record)
+    car.readings["chargingState"]["captured"] = now.isoformat()
+    assert engine.commands.charging_stop_retry_ready(car, profile, record)
+    record.started_at = (now - timedelta(seconds=1201)).timestamp()
+    assert not engine.commands.charging_stop_retry_ready(car, profile, record)
+
+
 def test_linked_stop_timeout_is_evidence_not_retry_authority():
     from custom_components.audiconnect.v3.command_journal import CommandRecord
 
