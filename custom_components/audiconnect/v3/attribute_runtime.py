@@ -528,6 +528,9 @@ def _merge_observation(previous, row, now):
         "status": "invalid_value",
         "reason": "conflicting_source_values",
         "fresh": False,
+        **({"detail": True} if row.get("detail") else {}),
+        **({"path": row["path"]} if row.get("path") else {}),
+        **({"operation": row["operation"]} if row.get("operation") else {}),
     }
     from .structured_details import timer_conflict_fields
 
@@ -1031,6 +1034,8 @@ def data_act_observations(payload, now, registry):
             sample["detail"] = True
         result[ident] = sample
     _project_indexed_access(result)
+    _project_indexed_ranges(result)
+    _project_indexed_plug(result)
     return result
 
 
@@ -1079,6 +1084,82 @@ def _project_indexed_access(result):
         # Two array slots claiming the same physical position are ambiguous.
         if len(samples) == 1:
             result.setdefault(target, samples[0])
+
+
+def _indexed_groups(result, prefix):
+    """Keep distinct array slots; never join different reported objects."""
+    prefix = DATA_ACT_INDEXED_PREFIX + prefix + "."
+    groups = {}
+    for ident, sample in result.items():
+        if ident.startswith(prefix):
+            slot, _, field = ident.removeprefix(prefix).partition(".")
+            groups.setdefault(slot, {})[field] = sample
+    return groups.values()
+
+
+def _same_capture_samples(*samples):
+    """Only combine values that describe the same dated vehicle snapshot."""
+    if any(not sample or sample.get("value") is None for sample in samples):
+        return False
+    stamps = [_capture_in_utc(sample.get("captured")) for sample in samples]
+    return stamps[0] is not None and all(stamp == stamps[0] for stamp in stamps)
+
+
+def _project_indexed_ranges(result):
+    """Reuse the existing explicit engine-role range sources, not array order."""
+    engines = {
+        "ENGINE_TYPE_TYPE_IS_ELECTRIC": "measuredElectricRange",
+        "ENGINE_TYPE_TYPE_IS_GASOLINE": "measuredFuelRange",
+        "ENGINE_TYPE_TYPE_IS_DIESEL": "measuredFuelRange",
+    }
+    projected = {}
+    for slot in _indexed_groups(result, "battery_state_report.cruising_ranges"):
+        distance, engine, unit = (
+            slot.get("range"),
+            slot.get("engine_type"),
+            slot.get("unit"),
+        )
+        if not _same_capture_samples(distance, engine, unit):
+            continue
+        target = engines.get(engine["value"])
+        if target and unit["value"] == "RANGE_UNIT_KM":
+            projected.setdefault(target, []).append(distance)
+    for target, samples in projected.items():
+        if len(samples) == 1:
+            result.setdefault(target, {**samples[0], "detail": False})
+
+
+def _project_indexed_plug(result):
+    """Only project a single identified connector into the legacy plug entities."""
+    slots = list(_indexed_groups(result, "plug_states"))
+    if len(slots) != 1:
+        return
+    slot = slots[0]
+    position = slot.get("plug_position")
+    for field, target, values in (
+        (
+            "plug_connection_state",
+            "plugState",
+            {
+                "PLUG_CONNECTION_STATE_CONNECTED": "connected",
+                "PLUG_CONNECTION_STATE_DISCONNECTED": "disconnected",
+            },
+        ),
+        (
+            "lock_state",
+            "plugLockState",
+            {
+                "PLUG_LOCK_STATE_LOCKED": "locked",
+                "PLUG_LOCK_STATE_UNLOCKED": "unlocked",
+            },
+        ),
+    ):
+        sample = slot.get(field)
+        if _same_capture_samples(sample, position) and sample["value"] in values:
+            result.setdefault(
+                target,
+                {**sample, "value": values[sample["value"]], "detail": False},
+            )
 
 
 def data_act_indexed_details(vehicle):

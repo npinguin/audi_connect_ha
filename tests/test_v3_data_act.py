@@ -2312,3 +2312,69 @@ def test_indexed_data_act_uses_existing_status_and_preserves_slot_semantics():
     remove_family_observations(car, profile, "eu_data_act", now)
     assert not data_act_indexed_details(car)
     assert "right_front_door_open" not in car.readings
+
+
+def test_indexed_data_act_projects_only_unambiguous_dated_ranges_and_plug():
+    from custom_components.audiconnect.v3.attribute_runtime import (
+        data_act_observations,
+    )
+
+    now = datetime.now(UTC)
+    registry = CapabilityRegistry.from_json_file(catalog_path())
+
+    def row(name, value, number, stamp=now):
+        return {
+            "key": f"00000000-0000-4000-8000-{number:012d}",
+            "dataFieldName": name,
+            "value": value,
+            "timestampUtc": stamp.isoformat(),
+        }
+
+    rows = [
+        row("battery_state_report.cruising_ranges.[2].range", 92, 1),
+        row(
+            "battery_state_report.cruising_ranges.[2].engine_type",
+            "ENGINE_TYPE_TYPE_IS_ELECTRIC",
+            2,
+        ),
+        row("battery_state_report.cruising_ranges.[2].unit", "RANGE_UNIT_KM", 3),
+        row("plug_states.[0].plug_position", "PLUGPOSITION_REARRIGHT1", 4),
+        row(
+            "plug_states.[0].plug_connection_state",
+            "PLUG_CONNECTION_STATE_DISCONNECTED",
+            5,
+        ),
+        row("plug_states.[0].lock_state", "PLUG_LOCK_STATE_LOCKED", 6),
+    ]
+
+    def project(items):
+        return data_act_observations({"Data": items}, now, registry)
+
+    result = project(rows)
+    assert result["measuredElectricRange"]["value"] == 92
+    assert result["plugState"]["value"] == "disconnected"
+    assert result["plugLockState"]["value"] == "locked"
+    assert "primaryEngineRange" not in result
+    assert "TOTAL_RANGE" not in result
+    assert "measuredElectricRange" not in project(rows[1:])
+    assert "plugState" not in project(rows[:3] + rows[4:])
+    assert "plugState" not in project(
+        rows + [row("plug_states.[1].plug_position", "PLUGPOSITION_FRONT", 7)]
+    )
+    assert "measuredElectricRange" not in project(
+        rows[:2]
+        + [row("battery_state_report.cruising_ranges.[2].unit", "RANGE_UNIT_MI", 3)]
+        + rows[3:]
+    )
+    assert "measuredElectricRange" not in project(
+        rows[:2]
+        + [
+            row(
+                "battery_state_report.cruising_ranges.[2].unit",
+                "RANGE_UNIT_KM",
+                3,
+                now - timedelta(seconds=1),
+            )
+        ]
+        + rows[3:]
+    )
