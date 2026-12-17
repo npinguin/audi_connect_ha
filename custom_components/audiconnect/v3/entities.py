@@ -818,6 +818,53 @@ class V3StatusSensor(V3BaseEntity, SensorEntity):
         return {}
 
 
+class V3WarningLightsSensor(V3BaseEntity, SensorEntity):
+    """Project the existing bounded health evidence; no new read or state owner."""
+
+    entity_description = _product_description("sensor.warning_lights")
+    _attr_icon = "mdi:car-light-alert"
+    _unrecorded_attributes = frozenset({"warnings"})
+
+    def __init__(self, coordinator, vehicle):
+        super().__init__(coordinator, vehicle)
+        self._attr_unique_id = f"{vehicle.vin.lower()}_sensor_warning_lights"
+
+    def _warning_items(self):
+        row = self.vehicle.readings.get("health_warning_evidence_detail", {})
+        value = row.get("value")
+        if row.get("status") == "invalid_value" or not isinstance(value, dict):
+            return None
+        warnings = value.get("warnings")
+        if not isinstance(warnings, dict) or not warnings.get("all_items_recognized"):
+            return None
+        return warnings["items"]
+
+    @property
+    def native_value(self):
+        items = self._warning_items()
+        return len(items) if items is not None else None
+
+    @property
+    def available(self):
+        return getattr(self.vehicle, "inventory_present", True) and (
+            self.native_value is not None
+        )
+
+    @property
+    def extra_state_attributes(self):
+        items = self._warning_items()
+        row = self.vehicle.readings.get("health_warning_evidence_detail")
+        return {
+            **reading_freshness_attributes(row, allow_last_known=True),
+            "warnings": items,
+            "texts": (
+                [item["text"] for item in items if item.get("text")]
+                if items is not None
+                else None
+            ),
+        }
+
+
 class V3LocalServiceSensor(V3BaseEntity, SensorEntity):
     """Historical local dealer/service entities, not Audi cloud diagnostics."""
 
