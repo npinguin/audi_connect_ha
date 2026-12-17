@@ -934,16 +934,23 @@ def _data_act_value(mapping, raw):
     if type(raw) not in (str, int, float):
         return None
     if mapping.get("clock"):
-        return raw if isinstance(raw, str) and re.fullmatch(
-            r"(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00", raw
-        ) else None
+        return (
+            raw
+            if isinstance(raw, str)
+            and re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00", raw)
+            else None
+        )
     if "values" in mapping:
         value = mapping["values"].get(str(raw))
     elif mapping.get("presence"):
         value = True if isinstance(raw, str) and raw.strip() else None
     elif mapping.get("token"):
-        if mapping.get("indexed") and isinstance(raw, str) and raw.upper().endswith(
-            ("_INVALID", "_ERROR", "_UNKNOWN", "_UNSUPPORTED", "_NOT_AVAILABLE")
+        if (
+            mapping.get("indexed")
+            and isinstance(raw, str)
+            and raw.upper().endswith(
+                ("_INVALID", "_ERROR", "_UNKNOWN", "_UNSUPPORTED", "_NOT_AVAILABLE")
+            )
         ):
             return None
         value = (
@@ -1055,10 +1062,13 @@ def _project_indexed_access(result):
             or capture != _capture_in_utc(position.get("captured"))
             or position.get("value") not in positions
             or type(sample.get("value")) is not bool
-            or (state is not None and (
-                state.get("value") != "VALID"
-                or capture != _capture_in_utc(state.get("captured"))
-            ))
+            or (
+                state is not None
+                and (
+                    state.get("value") != "VALID"
+                    or capture != _capture_in_utc(state.get("captured"))
+                )
+            )
         ):
             continue
         side = positions[position["value"]]

@@ -542,6 +542,7 @@ class V3ClimateEntity(V3BaseEntity, ClimateEntity):
 
 class V3HealthSensor(V3BaseEntity, SensorEntity):
     _unrecorded_attributes = frozenset({"indexed_observations"})
+
     def __init__(self, coordinator, vehicle, kind):
         super().__init__(coordinator, vehicle)
         self.kind = kind

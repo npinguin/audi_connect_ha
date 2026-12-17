@@ -29,9 +29,7 @@ MANUAL_ENTRY_PATH = "/web/rdw/start"
 # from the exact UUID/name contract for legacy scalar mappings.
 DATA_ACT_INDEXED_PREFIX = "data_act_indexed."
 _INDEX = re.compile(r"(?<=\.)index_(0|[1-9][0-9]?)(?=\.|$)")
-_INDEXED_PATTERN = re.compile(
-    r"[a-z][a-z0-9_]*(?:\.(?:[a-z][a-z0-9_]*|\[\*\]))+"
-)
+_INDEXED_PATTERN = re.compile(r"[a-z][a-z0-9_]*(?:\.(?:[a-z][a-z0-9_]*|\[\*\]))+")
 
 
 def normalize_data_act_field(field: str) -> str:
@@ -399,7 +397,9 @@ class CapabilityRegistry:
                 )
                 if isinstance(mapping, dict):
                     if set(mapping) & {"field", "attribute", "detail"}:
-                        raise RegistryError("Indexed observations are read-only details")
+                        raise RegistryError(
+                            "Indexed observations are read-only details"
+                        )
                     mapping = {
                         **mapping,
                         "field": key,
@@ -481,7 +481,10 @@ class CapabilityRegistry:
                     )
                 ):
                     raise RegistryError("Invalid observation numeric conversion")
-            elif mapping.get("presence", mapping.get("token", mapping.get("clock"))) is not True:
+            elif (
+                mapping.get("presence", mapping.get("token", mapping.get("clock")))
+                is not True
+            ):
                 raise RegistryError("Invalid observation conversion flag")
             if "min" not in mapping and set(mapping) & {"max", "scale", "offset"}:
                 raise RegistryError("Unexpected observation numeric conversion")

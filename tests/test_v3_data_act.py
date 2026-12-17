@@ -2280,8 +2280,16 @@ def test_indexed_data_act_uses_existing_status_and_preserves_slot_semantics():
             row("doors.[1].state", "VALID", 4),
             row("profile_state_report.profiles.[2].target_soc", "80", 5),
             row("profile_state_report.profiles.[3].target_soc", "90", 6),
-            row("profile_state_report.profiles.[2].timers.[0].activation_state", False, 7),
-            row("profile_state_report.profiles.[2].preferred_charging_times.[0].start_time", "22:15", 8),
+            row(
+                "profile_state_report.profiles.[2].timers.[0].activation_state",
+                False,
+                7,
+            ),
+            row(
+                "profile_state_report.profiles.[2].preferred_charging_times.[0].start_time",
+                "22:15",
+                8,
+            ),
             row("plug_states.[0].lock_state", "PLUG_LOCK_STATE_LOCKED", 9),
             row("battery_state_report.cruising_ranges.[0].range", "101", 10),
             row("consumption_values.[1].consumption", "12.5", 11),
