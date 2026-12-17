@@ -17,6 +17,7 @@ from .historical_catalog import (
 )
 from .api_value_mappings import normalize_api_value, transform_for
 from .attribute_contracts import semantic_value_issue
+from .registry import DATA_ACT_INDEXED_PREFIX, data_act_mapping
 
 
 def planned_jobs(vehicle: Any, profile: Any) -> tuple[str, ...]:
@@ -928,13 +929,23 @@ def observe_read_only(
 
 def _data_act_value(mapping, raw):
     """Return a contract-valid scalar, or None for a rejected supplied value."""
+    if mapping.get("indexed") and type(raw) is bool:
+        raw = str(raw).lower()
     if type(raw) not in (str, int, float):
         return None
+    if mapping.get("clock"):
+        return raw if isinstance(raw, str) and re.fullmatch(
+            r"(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00", raw
+        ) else None
     if "values" in mapping:
         value = mapping["values"].get(str(raw))
     elif mapping.get("presence"):
         value = True if isinstance(raw, str) and raw.strip() else None
     elif mapping.get("token"):
+        if mapping.get("indexed") and isinstance(raw, str) and raw.upper().endswith(
+            ("_INVALID", "_ERROR", "_UNKNOWN", "_UNSUPPORTED", "_NOT_AVAILABLE")
+        ):
+            return None
         value = (
             raw
             if isinstance(raw, str)
@@ -958,7 +969,7 @@ def _data_act_value(mapping, raw):
         if not mapping["min"] <= value <= mapping["max"]:
             return None
         if (
-            mapping["attribute"] == "UTC_TIME_AND_KILOMETER_STATUS"
+            mapping.get("attribute") == "UTC_TIME_AND_KILOMETER_STATUS"
             and not value.is_integer()
         ):
             return None
@@ -973,14 +984,14 @@ def _data_act_value(mapping, raw):
 
 def data_act_observations(payload, now, registry):
     """One latest observation per semantic field, including timed invalid evidence."""
-    fields = registry.families["eu_data_act"]["observations"]
+    family = registry.families["eu_data_act"]
     candidates = {}
     for item in payload["Data"]:
         if not isinstance(item, dict) or not isinstance(item.get("key"), str):
             continue
         key = item["key"]
-        mapping = fields.get(key)
-        if not mapping or item.get("dataFieldName") != mapping["field"]:
+        mapping, ident = data_act_mapping(family, key, item.get("dataFieldName"))
+        if not mapping or ident is None:
             continue
         raw = item.get("value")
         if raw is None:
@@ -991,7 +1002,7 @@ def data_act_observations(payload, now, registry):
         value = _data_act_value(mapping, raw)
         if value is None and captured is None:
             continue  # Undated rejection cannot invalidate a known observation.
-        candidates.setdefault(mapping["attribute"], []).append((captured, value, key))
+        candidates.setdefault(ident, []).append((captured, value, key))
     result = {}
     for ident, rows in candidates.items():
         latest = max((_capture_in_utc(row[0]) for row in rows if row[0]), default=None)
@@ -1009,8 +1020,69 @@ def data_act_observations(payload, now, registry):
             sample["reason"] = (
                 "conflicting_source_values" if conflict else "invalid_source_value"
             )
+        if ident.startswith(DATA_ACT_INDEXED_PREFIX):
+            sample["detail"] = True
         result[ident] = sample
+    _project_indexed_access(result)
     return result
+
+
+def _project_indexed_access(result):
+    """An explicit, same-capture location can identify a door or window.
+
+    Never assume slot zero or derive a closed state from a missing field.
+    Legacy scalar fields remain authoritative within the same delivery.
+    """
+    positions = {
+        "FIRST_ROW_LEFT": "left_front",
+        "FIRST_ROW_RIGHT": "right_front",
+        "SECOND_ROW_LEFT": "left_rear",
+        "SECOND_ROW_RIGHT": "right_rear",
+    }
+    projected = {}
+    for ident, sample in result.items():
+        if not ident.startswith(DATA_ACT_INDEXED_PREFIX) or not ident.endswith(".open"):
+            continue
+        root, _, _ = ident.rpartition(".")
+        name = root.removeprefix(DATA_ACT_INDEXED_PREFIX)
+        if not name.startswith(("doors.", "windows.")):
+            continue
+        position = result.get(root + ".position", {})
+        state = result.get(root + ".state")
+        capture = _capture_in_utc(sample.get("captured"))
+        if (
+            capture is None
+            or capture != _capture_in_utc(position.get("captured"))
+            or position.get("value") not in positions
+            or type(sample.get("value")) is not bool
+            or (state is not None and (
+                state.get("value") != "VALID"
+                or capture != _capture_in_utc(state.get("captured"))
+            ))
+        ):
+            continue
+        side = positions[position["value"]]
+        domain = "door" if name.startswith("doors.") else "window"
+        target = f"{side}_{domain}_open"
+        projected.setdefault(target, []).append({**sample, "detail": False})
+    for target, samples in projected.items():
+        # Two array slots claiming the same physical position are ambiguous.
+        if len(samples) == 1:
+            result.setdefault(target, samples[0])
+
+
+def data_act_indexed_details(vehicle):
+    """Existing local HA status projection; no new polling or data store."""
+    return {
+        ident.removeprefix(DATA_ACT_INDEXED_PREFIX): {
+            "value": row.get("value"),
+            "captured": row.get("captured"),
+            "status": row.get("status"),
+        }
+        for ident, row in sorted(vehicle.readings.items())
+        if ident.startswith(DATA_ACT_INDEXED_PREFIX)
+        and row.get("family") == "eu_data_act"
+    }
 
 
 def observe_data_act(vehicle, profile, payload, observed_at, delivered_at):
@@ -1029,10 +1101,13 @@ def observe_data_act(vehicle, profile, payload, observed_at, delivered_at):
         if ident in getattr(profile, "attribute_disabled", ()):
             continue
         previous = vehicle.readings.get(ident)
-        mapping = profile.registry.families["eu_data_act"]["observations"][
-            sample["path"]
-        ]
-        detail = bool(mapping.get("detail"))
+        if "detail" in sample:
+            detail = sample["detail"]
+        else:
+            mapping = profile.registry.families["eu_data_act"]["observations"][
+                sample["path"]
+            ]
+            detail = bool(mapping.get("detail"))
         if sample["value"] is None:
             record_invalid_observation(
                 vehicle,

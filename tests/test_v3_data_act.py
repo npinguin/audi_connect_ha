@@ -2249,3 +2249,58 @@ def test_all_four_service_intervals_convert_signed_remaining_amount(raw):
     profile = DevelopmentProfile(registry, car.context)
     observe_data_act(car, profile, payload, now, now.isoformat())
     assert not status_snapshot(car.readings)
+
+
+def test_indexed_data_act_uses_existing_status_and_preserves_slot_semantics():
+    from custom_components.audiconnect.v3.attribute_runtime import (
+        data_act_indexed_details,
+        remove_family_observations,
+    )
+
+    now = datetime.now(UTC)
+    car = V3Vehicle(VIN, "Audi", "Q8", "q8", "BE")
+    profile = DevelopmentProfile(
+        CapabilityRegistry.from_json_file(catalog_path()), car.context
+    )
+
+    def row(name, value, number):
+        return {
+            "key": f"00000000-0000-4000-8000-{number:012d}",
+            "dataFieldName": name,
+            "value": value,
+            "timestampUtc": now.isoformat(),
+        }
+
+    payload = {
+        "vin": VIN,
+        "Data": [
+            row("doors.[0].open", "false", 1),
+            row("doors[1].position", "FIRST_ROW_RIGHT", 2),
+            row("doors.1.open", True, 3),
+            row("doors.[1].state", "VALID", 4),
+            row("profile_state_report.profiles.[2].target_soc", "80", 5),
+            row("profile_state_report.profiles.[3].target_soc", "90", 6),
+            row("profile_state_report.profiles.[2].timers.[0].activation_state", False, 7),
+            row("profile_state_report.profiles.[2].preferred_charging_times.[0].start_time", "22:15", 8),
+            row("plug_states.[0].lock_state", "PLUG_LOCK_STATE_LOCKED", 9),
+            row("battery_state_report.cruising_ranges.[0].range", "101", 10),
+            row("consumption_values.[1].consumption", "12.5", 11),
+            row("profile_state_report.profiles.[2].minimum_soc", "17", 12),
+            row("doors.[999].open", "true", 13),
+            row("open", "true", 14),
+        ],
+    }
+    assert observe_data_act(car, profile, payload, now, now.isoformat())
+    assert car.readings["right_front_door_open"]["value"] is True
+    assert "left_front_door_open" not in car.readings
+    assert "targetstateOfCharge" not in car.readings
+    detail = data_act_indexed_details(car)
+    assert detail["doors.index_0.open"]["value"] is False
+    assert detail["profile_state_report.profiles.index_2.target_soc"]["value"] == 80
+    assert detail["profile_state_report.profiles.index_3.target_soc"]["value"] == 90
+    assert detail["profile_state_report.profiles.index_2.minimum_soc"]["value"] is None
+    assert detail["consumption_values.index_1.consumption"]["value"] == 12.5
+    assert all("999" not in name for name in detail)
+    remove_family_observations(car, profile, "eu_data_act", now)
+    assert not data_act_indexed_details(car)
+    assert "right_front_door_open" not in car.readings
