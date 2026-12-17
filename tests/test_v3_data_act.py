@@ -2637,3 +2637,40 @@ async def test_replaced_data_act_session_cannot_apply_old_identity():
     assert not await status._enrich_data_act_identity(old)
     apply.assert_not_called()
     assert "eu_data_act.identity.vehicles" not in profile.job_schema
+
+
+def test_indexed_dictionary_uuid_cannot_be_relabelled_or_define_slot_identity():
+    from custom_components.audiconnect.v3.registry import data_act_mapping
+
+    registry = CapabilityRegistry.from_json_file(catalog_path())
+    family = registry.families["eu_data_act"]
+    target_uuid = "3974d399-7d2c-35f6-b050-10cf4471980a"
+    minimum_uuid = "03fc6a1a-29a9-3ec5-af18-40b4fdc4eb9b"
+    for slot in (0, 3):
+        prefix = f"profile_state_report.profiles.[{slot}]."
+        mapping, ident = data_act_mapping(family, target_uuid, prefix + "target_soc")
+        assert mapping["detail"]
+        assert ident.endswith(f".index_{slot}.target_soc")
+        assert data_act_mapping(family, minimum_uuid, prefix + "target_soc") == (
+            None,
+            None,
+        )
+        assert data_act_mapping(family, target_uuid, prefix + "minimum_soc") == (
+            None,
+            None,
+        )
+    unknown = "00000000-0000-4000-8000-000000000001"
+    assert data_act_mapping(
+        family, unknown, "profile_state_report.profiles.[1].target_soc"
+    )[0]["detail"]
+
+
+def test_catalog_rejects_duplicate_indexed_dictionary_uuid():
+    from custom_components.audiconnect.v3.registry import RegistryError
+
+    raw = json.loads(catalog_path().read_text())
+    family = raw["api_families"]["eu_data_act"]["indexed_observations"]
+    first = family["profile_state_report.profiles.[*].target_soc"]["known_keys"][0]
+    family["profile_state_report.profiles.[*].minimum_soc"]["known_keys"].append(first)
+    with pytest.raises(RegistryError, match="Ambiguous observation UUID"):
+        CapabilityRegistry(raw)

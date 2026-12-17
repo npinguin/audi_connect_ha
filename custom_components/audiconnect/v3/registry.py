@@ -68,8 +68,16 @@ def data_act_mapping(family, key, field):
     if name.startswith("profile_state_report.") and int(indices[0]) > 7:
         return None, None
     pattern = _INDEX.sub("[*]", name)
-    mapping = family.get("indexed_observations", {}).get(pattern)
+    indexed = family.get("indexed_observations", {})
+    mapping = indexed.get(pattern)
     if not mapping:
+        return None, None
+    # Known dictionary UUIDs corroborate a field pattern, not a physical slot.
+    # An unlisted UUID may still describe a new indexed export; a known UUID
+    # contradicting its declared field must never acquire a different meaning.
+    if key not in mapping.get("known_keys", ()) and any(
+        key in other.get("known_keys", ()) for other in indexed.values()
+    ):
         return None, None
     return {**mapping, "detail": True, "indexed": True}, DATA_ACT_INDEXED_PREFIX + name
 
@@ -243,6 +251,12 @@ class CapabilityRegistry:
                 self._validate_observations(
                     definition["indexed_observations"], indexed=True
                 )
+                known_keys = set(definition.get("observations", {}))
+                for mapping in definition["indexed_observations"].values():
+                    for key in mapping.get("known_keys", ()):
+                        if key in known_keys:
+                            raise RegistryError("Ambiguous observation UUID")
+                        known_keys.add(key)
             mappings = definition.get("identity_mappings", {})
             if not isinstance(mappings, dict):
                 raise RegistryError("Invalid identity mappings")
@@ -452,9 +466,29 @@ class CapabilityRegistry:
                     "clock",
                     "utc_datetime",
                     "integer",
+                    "known_keys",
                 }
-            ) or (set(mapping) & {"clock", "utc_datetime", "integer"} and not indexed):
+            ) or (
+                set(mapping) & {"clock", "utc_datetime", "integer", "known_keys"}
+                and not indexed
+            ):
                 raise RegistryError("Invalid observation destination")
+            if "known_keys" in mapping:
+                keys = mapping["known_keys"]
+                try:
+                    valid_keys = (
+                        isinstance(keys, list)
+                        and 0 < len(keys) <= 64
+                        and all(
+                            isinstance(key, str) and str(UUID(key)) == key
+                            for key in keys
+                        )
+                        and len(set(keys)) == len(keys)
+                    )
+                except ValueError:
+                    valid_keys = False
+                if not valid_keys:
+                    raise RegistryError("Invalid indexed observation UUIDs")
             modes = sum(
                 name in mapping
                 for name in (
