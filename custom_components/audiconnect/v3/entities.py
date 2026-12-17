@@ -541,7 +541,7 @@ class V3ClimateEntity(V3BaseEntity, ClimateEntity):
 
 
 class V3HealthSensor(V3BaseEntity, SensorEntity):
-    _unrecorded_attributes = frozenset({"indexed_observations"})
+    _unrecorded_attributes = frozenset({"indexed_observations", "consumption_bands"})
 
     def __init__(self, coordinator, vehicle, kind):
         super().__init__(coordinator, vehicle)
@@ -591,7 +591,10 @@ class V3HealthSensor(V3BaseEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         if self.kind == "data_act_status":
-            from .attribute_runtime import data_act_indexed_details
+            from .attribute_runtime import (
+                data_act_consumption_bands,
+                data_act_indexed_details,
+            )
 
             data = self._data_act()
             attrs = {
@@ -610,6 +613,8 @@ class V3HealthSensor(V3BaseEntity, SensorEntity):
             }
             if indexed := data_act_indexed_details(self.vehicle):
                 attrs["indexed_observations"] = indexed
+            if bands := data_act_consumption_bands(self.vehicle):
+                attrs["consumption_bands"] = bands
             return attrs
         data = self._health()
         attrs = {

@@ -2506,3 +2506,45 @@ def test_indexed_profile_ids_and_schedule_times_are_typed_read_only():
     assert base + "target_soc" not in result
     assert "targetstateOfCharge" not in result
     assert all(sample["detail"] for sample in result.values())
+
+
+def test_data_act_consumption_bands_use_reported_identity_not_slot():
+    from custom_components.audiconnect.v3.attribute_runtime import (
+        data_act_consumption_bands,
+    )
+
+    now = datetime.now(UTC)
+    vehicle = V3Vehicle(VIN, "Audi", "Q8", "q8", "DE")
+    profile = DevelopmentProfile(
+        CapabilityRegistry.from_json_file(catalog_path()), vehicle.context
+    )
+
+    def row(slot, field, value, number, stamp=now):
+        return {
+            "key": f"00000000-0000-4000-8000-{number:012d}",
+            "dataFieldName": f"consumption_values.[{slot}].{field}",
+            "value": value,
+            "timestampUtc": stamp.isoformat(),
+        }
+
+    rows = [
+        row(3, "speed_threshold_index", 7, 1),
+        row(3, "consumption", 12.5, 2),
+        row(3, "consumption_value_type", "CONSUMPTION_VALUE_TYPE_REAL", 3),
+        row(5, "speed_threshold_index", 2, 4),
+        row(5, "consumption", 9.5, 5, now - timedelta(seconds=1)),
+    ]
+
+    def observe(items):
+        observe_data_act(
+            vehicle, profile, {"vin": VIN, "Data": items}, now, now.isoformat()
+        )
+
+    observe(rows)
+    bands = data_act_consumption_bands(vehicle)
+    assert set(bands) == {"7"}
+    assert bands["7"]["value"] == 12.5
+    assert bands["7"]["value_type"] == "CONSUMPTION_VALUE_TYPE_REAL"
+    assert "unit" not in bands["7"]
+    observe([row(4, "speed_threshold_index", 7, 6)])
+    assert data_act_consumption_bands(vehicle) == {}

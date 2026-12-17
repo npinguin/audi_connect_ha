@@ -1211,6 +1211,50 @@ def _project_indexed_service(result):
     _project_unique_slots(result, projected)
 
 
+def data_act_consumption_bands(vehicle):
+    """Read-only view keyed by a reported band ID, never by array position."""
+    candidates = {}
+    for slot in _indexed_groups(vehicle.readings, "consumption_values"):
+        band = slot.get("speed_threshold_index")
+        if (
+            not band
+            or band.get("family") != "eu_data_act"
+            or type(band.get("value")) is not int
+            or band.get("status") == "invalid_value"
+        ):
+            continue
+        # Count every reported identity, even when its value is unusable.
+        # Two slots claiming the same band must not select a winner.
+        candidates.setdefault(band["value"], []).append(slot)
+    result = {}
+    for index, slots in sorted(candidates.items()):
+        if len(slots) != 1:
+            continue
+        slot = slots[0]
+        band, value = slot["speed_threshold_index"], slot.get("consumption")
+        if (
+            not _same_capture_samples(band, value)
+            or value.get("family") != "eu_data_act"
+            or value.get("status") == "invalid_value"
+            or type(value.get("value")) not in (int, float)
+        ):
+            continue
+        detail = {
+            "value": value["value"],
+            "captured": value["captured"],
+            "status": value["status"],
+        }
+        kind = slot.get("consumption_value_type")
+        if (
+            _same_capture_samples(value, kind)
+            and kind.get("family") == "eu_data_act"
+            and kind.get("status") != "invalid_value"
+        ):
+            detail["value_type"] = kind["value"]
+        result[str(index)] = detail
+    return result
+
+
 def data_act_indexed_details(vehicle):
     """Existing local HA status projection; no new polling or data store."""
     return {
