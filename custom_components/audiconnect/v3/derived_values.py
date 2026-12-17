@@ -619,7 +619,9 @@ def observe_derived(
                     "charging_profile_context_detail",
                     {
                         "profiles": profiles,
-                        "active_profile_id": active_id if type(active_id) is int else None,
+                        "active_profile_id": active_id
+                        if type(active_id) is int
+                        else None,
                         "vehicle_time": _zoned_datetime(block.get("timeInCar")),
                         "next_charging_timer": {
                             "id": next_timer.get("id")

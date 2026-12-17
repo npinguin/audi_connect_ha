@@ -708,3 +708,23 @@ def test_target_soc_mismatch_needs_two_distinct_native_captures():
     assert command.readback_mismatch_at == (NOW - timedelta(seconds=10)).timestamp()
     assert command.state == "accepted_unconfirmed"
     assert not reconcile_target_soc_mismatch(command, car, NOW)
+
+
+def test_auxiliary_heater_cannot_confirm_cabin_climate_command():
+    from custom_components.audiconnect.v3.command_readback import reconcile_readback
+
+    command = record("climate", "start")
+    command.observe_http(200)
+    row = {
+        "value": "heating",
+        "captured": NOW.isoformat(),
+        "observed": NOW.isoformat(),
+        "family": "cariad",
+        "status": "verified",
+        "path": "climatisation.auxiliaryHeatingStatus.value.climatisationState",
+    }
+    car = NS(readings={"climatisationState": row})
+    assert not reconcile_readback(command, car, NOW)
+    assert command.readback_observed_at is None
+    row["path"] = "climatisation.climatisationStatus.value.climatisationState"
+    assert reconcile_readback(command, car, NOW)

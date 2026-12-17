@@ -106,6 +106,14 @@ def _readback_row(car, attribute, now=None, *, registry=None, profile_id=None):
     _, row = select_reading(
         car, (key,), key, now=now, registry=registry, families=("cariad", "mbb", "")
     )
+    # Retained or manually configured historical mappings cannot use
+    # auxiliary-heater telemetry as physical cabin-climate confirmation.
+    if (
+        attribute == "climate"
+        and row
+        and ".auxiliaryHeatingStatus." in (row.get("path") or "")
+    ):
+        return {}
     if key == "charging_profile_context_detail" and row:
         context = row.get("value")
         if not isinstance(context, dict) or row.get("family") != "cariad":

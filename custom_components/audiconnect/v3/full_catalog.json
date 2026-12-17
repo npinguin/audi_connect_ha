@@ -173,9 +173,7 @@
           }
         },
         "doors.[*].is_set": {
-          "known_keys": [
-            "b60079d3-67da-3ac2-a471-5e755ccb15be"
-          ],
+          "known_keys": ["b60079d3-67da-3ac2-a471-5e755ccb15be"],
           "capability": "access",
           "values": {
             "true": true,
@@ -232,9 +230,7 @@
           "unit": "%"
         },
         "windows.[*].is_set": {
-          "known_keys": [
-            "fbc258c9-7905-3ee4-95eb-485e91146153"
-          ],
+          "known_keys": ["fbc258c9-7905-3ee4-95eb-485e91146153"],
           "capability": "access",
           "values": {
             "true": true,
@@ -242,9 +238,7 @@
           }
         },
         "plug_states.[*].plug_connection_state": {
-          "known_keys": [
-            "aa839791-9aaa-3d6f-8a73-f7d32f649e9c"
-          ],
+          "known_keys": ["aa839791-9aaa-3d6f-8a73-f7d32f649e9c"],
           "capability": "charging",
           "values": {
             "PLUG_CONNECTION_STATE_CONNECTED": "PLUG_CONNECTION_STATE_CONNECTED",
@@ -252,9 +246,7 @@
           }
         },
         "plug_states.[*].lock_state": {
-          "known_keys": [
-            "1a3c205d-d9ea-3b5e-aab4-9b448ebbb486"
-          ],
+          "known_keys": ["1a3c205d-d9ea-3b5e-aab4-9b448ebbb486"],
           "capability": "charging",
           "values": {
             "PLUG_LOCK_STATE_LOCKED": "PLUG_LOCK_STATE_LOCKED",
@@ -262,9 +254,7 @@
           }
         },
         "plug_states.[*].flap_lock_state": {
-          "known_keys": [
-            "a8462bf0-ec85-3f93-a6f3-83ad31681e5f"
-          ],
+          "known_keys": ["a8462bf0-ec85-3f93-a6f3-83ad31681e5f"],
           "capability": "charging",
           "values": {
             "FLAP_LOCK_STATE_LOCKED": "FLAP_LOCK_STATE_LOCKED",
@@ -272,9 +262,7 @@
           }
         },
         "plug_states.[*].infrastructure_state": {
-          "known_keys": [
-            "aa703eda-569c-3790-93cd-8bf57c2c0337"
-          ],
+          "known_keys": ["aa703eda-569c-3790-93cd-8bf57c2c0337"],
           "capability": "charging",
           "values": {
             "INFRASTRUCTURE_STATE_UNAVAILABLE": "INFRASTRUCTURE_STATE_UNAVAILABLE",
@@ -283,9 +271,7 @@
           }
         },
         "plug_states.[*].plug_position": {
-          "known_keys": [
-            "a44dc807-404a-33a9-8719-b1014c96cff3"
-          ],
+          "known_keys": ["a44dc807-404a-33a9-8719-b1014c96cff3"],
           "capability": "charging",
           "values": {
             "PLUGPOSITION_FRONTLEFT1": "PLUGPOSITION_FRONTLEFT1",
@@ -325,9 +311,7 @@
           "token": true
         },
         "service_maintenances.[*].due_in_time.state": {
-          "known_keys": [
-            "46f7512d-02df-39e2-bde4-34b22dc682f2"
-          ],
+          "known_keys": ["46f7512d-02df-39e2-bde4-34b22dc682f2"],
           "capability": "service",
           "values": {
             "VALID": "VALID",
@@ -354,9 +338,7 @@
           "token": true
         },
         "service_maintenances.[*].due_in_distance.state": {
-          "known_keys": [
-            "d6c12995-1481-3f84-9c47-8a6e9426f7b8"
-          ],
+          "known_keys": ["d6c12995-1481-3f84-9c47-8a6e9426f7b8"],
           "capability": "service",
           "values": {
             "VALID": "VALID",

@@ -1414,9 +1414,7 @@ def test_invalid_profile_list_withdraws_active_profile_without_inventing_zero():
     report(now + timedelta(seconds=1), {"error": "invalid"})
     assert car1.active_charging_profile_id is None
     assert car1.charging_profiles == []
-    assert (
-        car1.readings["charging_profile_context_detail"]["status"] == "invalid_value"
-    )
+    assert car1.readings["charging_profile_context_detail"]["status"] == "invalid_value"
     assert (
         car1.readings["active_charging_profile_target_soc"]["status"] == "invalid_value"
     )

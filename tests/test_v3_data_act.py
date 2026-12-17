@@ -2551,7 +2551,10 @@ def test_data_act_consumption_bands_use_reported_identity_not_slot():
 
 
 @pytest.mark.asyncio
-async def test_replaced_data_act_session_cannot_publish_or_acknowledge_old_delivery():
+@pytest.mark.parametrize("fails", [False, True])
+async def test_replaced_data_act_session_cannot_publish_or_acknowledge_old_delivery(
+    fails,
+):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock, Mock
 
@@ -2588,6 +2591,8 @@ async def test_replaced_data_act_session_cannot_publish_or_acknowledge_old_deliv
 
     async def replaced():
         auth.data_act_client = new
+        if fails:
+            raise RuntimeError("old session closed")
         return [(car, profile, payload, now, now.isoformat(), "old-delivery")]
 
     status._poll_data_act = replaced

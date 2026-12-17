@@ -663,7 +663,11 @@ class StatusEngine:
                     client.quota.restore_rate_limit(await load("data_act"))
                 self._data_act_backoff_loaded = True
             before_backoff = client.quota.rate_limit_checkpoint() if client else {}
-            samples = await self._poll_data_act()
+            samples = (
+                await self._poll_data_act()
+                if client is getattr(self.auth, "data_act_client", None)
+                else []
+            )
             # A delivery belongs to the independently authorized session that
             # fetched it. Never acknowledge or publish it through a replacement.
             same_client = client is getattr(self.auth, "data_act_client", None)
@@ -704,7 +708,13 @@ class StatusEngine:
                 discovery_changed |= (
                     self._data_act_identity_attempt_at != previous_identity_attempt
                 )
-            # The later identity call can itself discover terminal auth loss.
+        except Exception:
+            # Optional provider errors must not invalidate native data or expose
+            # response content and credentials in logs.
+            self._data_act_processing_failed = True
+        # Even a failed delivery or identity request can discover revoked
+        # authorization. Withdraw that source before publishing any status.
+        try:
             same_client = client is getattr(self.auth, "data_act_client", None)
             withdrawn, schema_changed = self._withdraw_data_act(
                 client if same_client else None
@@ -714,13 +724,12 @@ class StatusEngine:
                 self._data_act_success_at = None
                 self._data_act_identity_attempt_at = None
                 self._data_act_backoff_loaded = False
+                self._data_act_processing_failed = False
             changed |= withdrawn
             discovery_changed |= schema_changed
             if withdrawn and self.storage is not None:
                 await self.storage.async_save(self.profiles)
         except Exception:
-            # Optional provider errors must not invalidate native data or expose
-            # response content and credentials in logs.
             self._data_act_processing_failed = True
         if client is not None and client is getattr(self.auth, "data_act_client", None):
             checkpoint = client.quota.rate_limit_checkpoint()
