@@ -2449,3 +2449,56 @@ def test_indexed_data_act_service_requires_type_unit_and_consistent_capture():
             row(3, "due_in_distance.unit", "UNIT_DISTANCE_KM", 10),
         ]
     )
+
+
+def test_indexed_profile_ids_and_schedule_times_are_typed_read_only():
+    from custom_components.audiconnect.v3.attribute_runtime import (
+        data_act_observations,
+    )
+
+    now = datetime.now(UTC)
+    registry = CapabilityRegistry.from_json_file(catalog_path())
+
+    def row(name, value, number):
+        return {
+            "key": f"00000000-0000-4000-8000-{number:012d}",
+            "dataFieldName": name,
+            "value": value,
+            "timestampUtc": now.isoformat(),
+        }
+
+    prefix = "profile_state_report.profiles.[2]."
+    rows = [
+        row(prefix + "profile_id", "17", 1),
+        row(prefix + "profile_type", "PROFILE_TYPE_LOCATION_BASED", 2),
+        row(prefix + "timers.[0].timer_id", "1.5", 3),
+        row(
+            prefix + "timers.[0].single.departure_date_time",
+            "2027-01-03T08:30:00+01:00",
+            4,
+        ),
+        row(prefix + "profile_options.smart_charging_enabled", False, 5),
+        row("timers.[0].single.departure_date_time", "2027-01-03T08:30:00", 6),
+        row("consumption_values.[0].speed_threshold_index", "2.5", 7),
+    ]
+    forged = row(prefix + "target_soc", 90, 8)
+    forged["key"] = next(iter(registry.families["eu_data_act"]["observations"]))
+    result = data_act_observations({"Data": rows + [forged]}, now, registry)
+    base = "data_act_indexed.profile_state_report.profiles.index_2."
+    assert result[base + "profile_id"]["value"] == 17
+    assert type(result[base + "profile_id"]["value"]) is int
+    assert result[base + "timers.index_0.timer_id"]["value"] is None
+    assert (
+        result[base + "timers.index_0.single.departure_date_time"]["value"]
+        == "2027-01-03T07:30:00+00:00"
+    )
+    assert result[base + "profile_options.smart_charging_enabled"]["value"] is False
+    assert result["data_act_indexed.timers.index_0.single.departure_date_time"][
+        "value"
+    ] is None
+    assert result["data_act_indexed.consumption_values.index_0.speed_threshold_index"][
+        "value"
+    ] is None
+    assert base + "target_soc" not in result
+    assert "targetstateOfCharge" not in result
+    assert all(sample["detail"] for sample in result.values())

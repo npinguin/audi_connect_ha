@@ -40,6 +40,43 @@
         }
       },
       "indexed_observations": {
+        "profile_state_report.profiles.[*].profile_type": {
+          "capability": "charging",
+          "values": {
+            "PROFILE_TYPE_LOCATION_INDEPENDENT": "PROFILE_TYPE_LOCATION_INDEPENDENT",
+            "PROFILE_TYPE_LOCATION_BASED": "PROFILE_TYPE_LOCATION_BASED",
+            "PROFILE_TYPE_NAVIGATION_BASED": "PROFILE_TYPE_NAVIGATION_BASED"
+          }
+        },
+        "profile_state_report.profiles.[*].profile_options.preferred_charging_enabled": {
+          "capability": "charging",
+          "values": {
+            "true": true,
+            "false": false
+          }
+        },
+        "profile_state_report.profiles.[*].profile_options.smart_charging_enabled": {
+          "capability": "charging",
+          "values": {
+            "true": true,
+            "false": false
+          }
+        },
+        "profile_state_report.profiles.[*].profile_options.use_external_service": {
+          "capability": "charging",
+          "values": {
+            "true": true,
+            "false": false
+          }
+        },
+        "profile_state_report.profiles.[*].timers.[*].single.departure_date_time": {
+          "capability": "charging",
+          "utc_datetime": true
+        },
+        "timers.[*].single.departure_date_time": {
+          "capability": "charging",
+          "utc_datetime": true
+        },
         "doors.[*].open": {
           "capability": "access",
           "values": {
@@ -239,7 +276,8 @@
         "profile_state_report.profiles.[*].profile_id": {
           "capability": "charging",
           "min": 0,
-          "max": 1000000
+          "max": 1000000,
+          "integer": true
         },
         "profile_state_report.profiles.[*].minimum_soc": {
           "capability": "charging",
@@ -290,7 +328,8 @@
         "profile_state_report.profiles.[*].timers.[*].timer_id": {
           "capability": "charging",
           "min": 0,
-          "max": 1000000
+          "max": 1000000,
+          "integer": true
         },
         "profile_state_report.profiles.[*].timers.[*].activation_state": {
           "capability": "charging",
@@ -316,7 +355,8 @@
         "profile_state_report.profiles.[*].preferred_charging_times.[*].id": {
           "capability": "charging",
           "min": 0,
-          "max": 1000000
+          "max": 1000000,
+          "integer": true
         },
         "profile_state_report.profiles.[*].preferred_charging_times.[*].start_time": {
           "capability": "charging",
@@ -336,7 +376,8 @@
         "timers.[*].timer_id": {
           "capability": "charging",
           "min": 0,
-          "max": 1000000
+          "max": 1000000,
+          "integer": true
         },
         "timers.[*].activation_state": {
           "capability": "charging",
@@ -348,7 +389,8 @@
         "consumption_values.[*].speed_threshold_index": {
           "capability": "vehicle_status",
           "min": 0,
-          "max": 1000000
+          "max": 1000000,
+          "integer": true
         },
         "consumption_values.[*].consumption": {
           "capability": "vehicle_status",
@@ -365,7 +407,8 @@
         "aggregated_driver_notifications.[*].notification_id": {
           "capability": "vehicle_status",
           "min": 0,
-          "max": 1000000
+          "max": 1000000,
+          "integer": true
         },
         "aggregated_driver_notifications.[*].is_history_notification": {
           "capability": "vehicle_status",

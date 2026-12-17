@@ -936,6 +936,11 @@ def _data_act_value(mapping, raw):
         raw = str(raw).lower()
     if type(raw) not in (str, int, float):
         return None
+    if mapping.get("utc_datetime"):
+        if not isinstance(raw, str) or len(raw) > 40 or "T" not in raw:
+            return None
+        stamp = _capture_in_utc(raw)
+        return stamp.isoformat() if stamp is not None else None
     if mapping.get("clock"):
         return (
             raw
@@ -979,12 +984,17 @@ def _data_act_value(mapping, raw):
         if not mapping["min"] <= value <= mapping["max"]:
             return None
         if (
-            mapping.get("attribute") == "UTC_TIME_AND_KILOMETER_STATUS"
+            (
+                mapping.get("attribute") == "UTC_TIME_AND_KILOMETER_STATUS"
+                or mapping.get("integer")
+            )
             and not value.is_integer()
         ):
             return None
         if "scale" in mapping:
             value = round(value * mapping["scale"] + mapping["offset"], 2)
+        if mapping.get("integer"):
+            value = int(value)
     if not mapping.get("detail") and value is not None:
         value, _ = normalize_attribute_value(
             ATTRIBUTES[mapping["attribute"]], value, None

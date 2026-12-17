@@ -47,8 +47,11 @@ def data_act_mapping(family, key, field):
     if not isinstance(key, str) or not isinstance(field, str):
         return None, None
     mapping = family.get("observations", {}).get(key)
-    if mapping and mapping["field"] == field:
-        return mapping, mapping["attribute"]
+    if mapping is not None:
+        if mapping["field"] == field:
+            return mapping, mapping["attribute"]
+        # A known scalar UUID cannot be repurposed as an indexed field.
+        return None, None
     try:
         if str(UUID(key)) != key:
             return None, None
@@ -447,12 +450,16 @@ class CapabilityRegistry:
                     "presence",
                     "token",
                     "clock",
+                    "utc_datetime",
+                    "integer",
                 }
-            ) or ("clock" in mapping and not indexed):
+            ) or (set(mapping) & {"clock", "utc_datetime", "integer"} and not indexed):
                 raise RegistryError("Invalid observation destination")
             modes = sum(
                 name in mapping
-                for name in ("values", "min", "presence", "token", "clock")
+                for name in (
+                    "values", "min", "presence", "token", "clock", "utc_datetime"
+                )
             )
             if modes != 1:
                 raise RegistryError("Ambiguous observation conversion")
@@ -481,11 +488,16 @@ class CapabilityRegistry:
                     )
                 ):
                     raise RegistryError("Invalid observation numeric conversion")
-            elif (
-                mapping.get("presence", mapping.get("token", mapping.get("clock")))
-                is not True
+            elif any(
+                mapping[name] is not True
+                for name in ("presence", "token", "clock", "utc_datetime")
+                if name in mapping
             ):
                 raise RegistryError("Invalid observation conversion flag")
+            if "integer" in mapping and (
+                "min" not in mapping or mapping["integer"] is not True
+            ):
+                raise RegistryError("Invalid integer observation conversion")
             if "min" not in mapping and set(mapping) & {"max", "scale", "offset"}:
                 raise RegistryError("Unexpected observation numeric conversion")
 
