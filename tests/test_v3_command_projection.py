@@ -670,14 +670,15 @@ def test_invalid_climate_capture_does_not_publish_historical_off():
     assert invalid["last_known"] is historical
 
 
-
 def test_target_soc_mismatch_needs_two_distinct_native_captures():
     from custom_components.audiconnect.v3.command_readback import (
         reconcile_target_soc_mismatch,
     )
 
     command = CommandRecord.begin(
-        "charging", "set_target_soc", "route",
+        "charging",
+        "set_target_soc",
+        "route",
         (NOW - timedelta(minutes=3)).timestamp(),
     )
     configure_readback(command, {"value": 80})

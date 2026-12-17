@@ -331,7 +331,11 @@ def reconcile_target_soc_mismatch(record, car, now=None, *, registry=None) -> bo
     now = now or datetime.now(UTC)
     row = _readback_row(car, "targetstateOfCharge", now, registry=registry)
     value = recent_native_value(
-        record, car, "targetstateOfCharge", now=now, registry=registry,
+        record,
+        car,
+        "targetstateOfCharge",
+        now=now,
+        registry=registry,
         max_age_seconds=3600,
     )
     if type(value) not in (int, float) or not 0 <= value <= 100:
