@@ -1985,7 +1985,9 @@ class AudiService:
 
     # TR/2021-12-01: Refresh token before it expires
     # returns True when refresh was required and successful, otherwise False
-    async def refresh_token_if_necessary(self, elapsed_sec: int) -> bool:
+    async def refresh_token_if_necessary(
+        self, elapsed_sec: int, *, force: bool = False
+    ) -> bool:
         # The IDK bearer token drives the CARIAD BFF session and carries its own
         # refresh token, independent of the mbboauth token. Base the timing on it
         # and always refresh it: a login whose mbboauth response carried no
@@ -1998,7 +2000,9 @@ class AudiService:
         if "expires_in" not in self._bearer_token_json:
             return False
 
-        if (elapsed_sec + 5 * 60) < self._bearer_token_json["expires_in"]:
+        if not (force and self._uses_auth0) and (
+            elapsed_sec + 5 * 60 < self._bearer_token_json["expires_in"]
+        ):
             # refresh not needed now
             return False
 

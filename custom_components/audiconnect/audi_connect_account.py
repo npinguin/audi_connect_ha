@@ -69,6 +69,8 @@ class AudiConnectAccount:
         self._support_vehicle_refresh = True
         self._logintime: float = 0
         self._session_lock = asyncio.Lock()
+        self._rejected_session_generation: float | None = None
+        self._last_auth_recovery_attempt: float | None = None
 
         self._connect_retries = 3
         self._connect_delay = 10
@@ -256,6 +258,15 @@ class AudiConnectAccount:
         """Local marker of the latest login or token renewal."""
         return self._logintime
 
+    def note_native_auth_rejection(self, generation: float) -> None:
+        """Request one bounded renewal of a rejected primary Auth0 session."""
+        if (
+            self._loggedin
+            and self._audi_service.uses_auth0
+            and generation == self._logintime
+        ):
+            self._rejected_session_generation = generation
+
     async def ensure_session(self) -> bool:
         """Own login and token renewal for both runtime polling paths."""
         async with self._session_lock:
@@ -264,10 +275,31 @@ class AudiConnectAccount:
             if not self._loggedin:
                 return False
             elapsed_sec = time.time() - self._logintime
-            if await self._audi_service.refresh_token_if_necessary(elapsed_sec):
+            now = time.monotonic()
+            force = (
+                self._rejected_session_generation == self._logintime
+                and self._audi_service.uses_auth0
+                and (
+                    self._last_auth_recovery_attempt is None
+                    or now - self._last_auth_recovery_attempt >= 900
+                )
+            )
+            self._rejected_session_generation = None
+            if force:
+                self._last_auth_recovery_attempt = now
+                refreshed = await self._audi_service.refresh_token_if_necessary(
+                    elapsed_sec, force=True
+                )
+            else:
+                refreshed = await self._audi_service.refresh_token_if_necessary(
+                    elapsed_sec
+                )
+            if refreshed:
                 self._logintime = time.time()
                 self._sync_refresh_token()
-            return True
+            # A failed forced renewal is an unavailable session, not a new
+            # credential rejection. Do not send another request in that call.
+            return not force or refreshed
 
     async def update(self, vinlist):
         if not await self.ensure_session():

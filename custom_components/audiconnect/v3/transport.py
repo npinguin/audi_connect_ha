@@ -588,6 +588,7 @@ class V3Transport:
                 command_preparation=command_preparation,
             )
             await self.auth.ensure_ready()
+            generation = getattr(self.auth, "session_generation", None)
             plan = self.executors[family].plan(
                 self.auth, method, path, body, explicit_action=explicit_action, **kwargs
             )
@@ -627,6 +628,19 @@ class V3Transport:
                         payload = None
                     timestamp = datetime.now(UTC)
                     self.last_cloud_poll = timestamp
+                    note_rejection = getattr(
+                        self.auth, "note_native_read_rejection", None
+                    )
+                    if callable(note_rejection) and response.status == 401:
+                        # Schedule renewal through the existing account owner.
+                        # Return this response; never replay a vehicle operation.
+                        note_rejection(
+                            family,
+                            method,
+                            response.status,
+                            generation,
+                            command_preparation=command_preparation,
+                        )
                     # 207 is partial and must not be interpreted as fully supported.
                     return V3Response(
                         status=response.status,
