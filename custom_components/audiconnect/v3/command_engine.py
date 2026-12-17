@@ -40,7 +40,7 @@ from .command_readback import (
     configure_readback,
     configure_discovery_readback,
     reconcile_readback,
-    reconcile_access_mismatch,
+    reconcile_readback_mismatch,
     observe_command_response,
     latest_readback_command,
     follow_up_refresh_allowed,
@@ -340,7 +340,7 @@ class CommandEngine:
                     record
                     and (
                         reconcile_readback(record, car, registry=profile.registry)
-                        or reconcile_access_mismatch(
+                        or reconcile_readback_mismatch(
                             record, car, registry=profile.registry
                         )
                     )

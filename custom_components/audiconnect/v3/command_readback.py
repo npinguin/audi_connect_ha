@@ -313,6 +313,71 @@ def reconcile_access_mismatch(record, car, now=None, *, registry=None) -> bool:
     return True
 
 
+def reconcile_target_soc_mismatch(record, car, now=None, *, registry=None) -> bool:
+    """Two distinct native captures can disprove optimistic target projection."""
+    if (
+        record.origin != "home_assistant"
+        or (record.capability, record.action) != ("charging", "set_target_soc")
+        or record.readback_attribute != "targetstateOfCharge"
+        or record.state not in ("accepted_unconfirmed", "backend_completed")
+        or record.http_status is None
+        or not 200 <= record.http_status < 300
+        or record.backend_result in ("rejected", "transport_uncertain")
+        or record.readback_observed_at is not None
+        or record.readback_mismatch_at is not None
+        or not record.readback_values
+    ):
+        return False
+    now = now or datetime.now(UTC)
+    row = _readback_row(car, "targetstateOfCharge", now, registry=registry)
+    value = recent_native_value(
+        record, car, "targetstateOfCharge", now=now, registry=registry,
+        max_age_seconds=3600,
+    )
+    if type(value) not in (int, float) or not 0 <= value <= 100:
+        return False
+    if value in record.readback_values:
+        return False
+    captured = _capture_in_utc(row.get("captured"))
+    observed = _capture_in_utc(row.get("observed"))
+    if captured is None or observed is None:
+        return False
+    earlier = False
+    for sample in getattr(car, "charging_observations", ()):
+        if (
+            sample.get("attribute") != "targetstateOfCharge"
+            or sample.get("family") != row.get("family")
+            or sample.get("status") == "invalid_value"
+        ):
+            continue
+        received = _capture_in_utc(sample.get("observed"))
+        stamp = _valid_capture(sample.get("captured"), received or now)
+        if (
+            received is None
+            or stamp is None
+            or not record.started_at < stamp.timestamp() < captured.timestamp()
+            or not record.started_at < received.timestamp() < observed.timestamp()
+        ):
+            continue
+        prior = sample.get("value")
+        if type(prior) not in (int, float) or not 0 <= prior <= 100:
+            continue
+        if prior in record.readback_values:
+            return False
+        earlier |= prior == value
+    if not earlier:
+        return False
+    record.readback_mismatch_at = captured.timestamp()
+    return True
+
+
+def reconcile_readback_mismatch(record, car, now=None, *, registry=None) -> bool:
+    """Record contrary telemetry through the same command journal."""
+    return reconcile_access_mismatch(
+        record, car, now, registry=registry
+    ) or reconcile_target_soc_mismatch(record, car, now, registry=registry)
+
+
 # Command feedback is separate from actual vehicle telemetry.
 OPTIMISTIC_TTL_SECONDS = 5 * 60
 _ACCEPTED = frozenset({"accepted_unconfirmed", "backend_completed"})
@@ -531,7 +596,7 @@ def observe_command_response(record, car, profile, family, response):
     )
     project_vehicle_capture(car, response.observed_at)
     reconcile_readback(record, car, response.observed_at, registry=profile.registry)
-    reconcile_access_mismatch(
+    reconcile_readback_mismatch(
         record, car, response.observed_at, registry=profile.registry
     )
     return True
