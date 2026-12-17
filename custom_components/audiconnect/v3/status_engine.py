@@ -10,6 +10,7 @@ from typing import Any
 
 from .development_profiles import DevelopmentProfile, render_request
 from .transport import V3Response
+from .auth import FamilyAuthUnavailable
 from .vehicle import V3Vehicle
 from .freshness import timestamp_is_fresh, capture_field_timestamp as _captured
 from .attribute_runtime import (
@@ -345,6 +346,9 @@ class StatusEngine:
             path = template.format(VIN=car.vin, COUNTRY=car.country, TYPE="Audi")
             try:
                 response = await self.transport.request("mbb", "GET", path)
+            except FamilyAuthUnavailable:
+                self.health.family_auth_unavailable(car.vin.lower(), "mbb")
+                break
             except (RuntimeError, ValueError, OSError, TimeoutError):
                 break
             cache[(car.vin.lower(), "mbb", path)] = response
@@ -915,6 +919,9 @@ class StatusEngine:
                     )
                     try:
                         reply = await self.transport.request("cariad", "GET", path)
+                    except FamilyAuthUnavailable:
+                        self.health.family_auth_unavailable(key, "cariad")
+                        reply = None
                     except (RuntimeError, ValueError, OSError, TimeoutError):
                         reply = None
                     if reply:
@@ -989,6 +996,9 @@ class StatusEngine:
                             response = await self.transport.request(
                                 family, method, path
                             )
+                        except FamilyAuthUnavailable:
+                            self.health.family_auth_unavailable(key, family)
+                            break
                         except (TimeoutError, OSError, RuntimeError, ValueError):
                             break  # Auth/transport failure is not proof of unsupported vehicle
                         polled_responses[(key, family, path)] = response
@@ -1161,6 +1171,9 @@ class StatusEngine:
                 if response is None:
                     try:
                         response = await self.transport.request("cariad", "GET", path)
+                    except FamilyAuthUnavailable:
+                        self.health.family_auth_unavailable(key, "cariad")
+                        break
                     except (TimeoutError, OSError, RuntimeError, ValueError):
                         break
                 self._api_record(
@@ -1219,6 +1232,9 @@ class StatusEngine:
                 if response is None:
                     try:
                         response = await self.transport.request(family, "GET", path)
+                    except FamilyAuthUnavailable:
+                        self.health.family_auth_unavailable(key, family)
+                        break
                     except (TimeoutError, OSError, RuntimeError, ValueError):
                         break
                     polled_responses[(key, family, path)] = response

@@ -2229,3 +2229,18 @@ async def test_partial_inventory_can_recover_image_without_refreshing_model_iden
     apply_cached_identity(restored, saved)
     assert restored.image_url == url and restored.image_status == "last_known"
     assert restored.identity_restored
+
+
+@pytest.mark.asyncio
+async def test_missing_native_family_token_is_recorded_and_recovers_on_normal_poll():
+    from custom_components.audiconnect.v3.auth import FamilyAuthUnavailable
+
+    engine, _, _ = engine_for(FamilyAuthUnavailable("private-token"), status())
+    await engine.poll()
+    car = engine.require_vehicle(VIN)
+    findings = engine.health.snapshot(engine, car)["active_findings"]
+    assert any(row["code"] == "family_auth_unavailable" for row in findings)
+    assert "private-token" not in str(findings)
+    await engine.poll()
+    assert engine.health.snapshot(engine, car)["status"] == "operational"
+    assert not engine.health.snapshot(engine, car)["active_findings"]
