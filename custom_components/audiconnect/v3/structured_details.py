@@ -377,7 +377,11 @@ def _array(rows, normalizer, limit, *, unordered_ids=False):
         # Timer IDs identify schedules, not their position in the response.
         # Only normalize complete, uniquely identified lists.
         ids = [row.get("id") for row in items]
-        if None not in ids and len(set(ids)) == len(ids):
+        known_ids = [ident for ident in ids if ident is not None]
+        if len(set(known_ids)) != len(known_ids):
+            # Duplicate explicit IDs are ambiguous, not independent schedules.
+            complete = False
+        elif None not in ids:
             items.sort(key=lambda row: (type(row["id"]).__name__, row["id"]))
     return {
         "items": items,
@@ -445,7 +449,17 @@ def observe_structured(
             data = _array(
                 block.get(field), normalizer, limit, unordered_ids=normalizer is _timer
             )
-            if data is not None and normalizer is _timer:
+            if normalizer is _timer:
+                if data is None:
+                    # An explicitly malformed schedule is not an omitted job
+                    # or a successful empty timer list.
+                    data = {
+                        "items": [],
+                        "received_count": 0,
+                        "normalized_count": 0,
+                        "truncated": False,
+                        "all_items_recognized": False,
+                    }
                 data["vehicle_time"] = _zoned_datetime(block.get("timeInCar"))
             put(
                 key,
