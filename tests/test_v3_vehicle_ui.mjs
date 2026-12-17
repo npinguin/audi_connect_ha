@@ -1614,3 +1614,38 @@ test("last trip uses one native summary in journey order with localized units", 
   assert.equal(used.size, rows.length);
   assert.equal(calls.length, 0);
 });
+
+test("invalid or conflicting timer observations remain visible, never empty valid schedules", () => {
+  const { panel, calls } = fixture();
+  panel.current().entities.push({
+    key: "sensor.charging_state",
+    entity_id: "sensor.charge",
+    name: "Charging",
+    control: false,
+  });
+  const state = {
+    state: "ready",
+    attributes: {
+      charging_timers: {
+        data: null,
+        verification: "invalid_value",
+        vehicle_freshness: "unknown",
+      },
+    },
+  };
+  panel._hass.states["sensor.charge"] = state;
+  panel.tab = "Charging";
+  assert.match(panel.timersHTML(), /Charging schedules/);
+  assert.match(
+    panel.timersHTML(),
+    /Schedules were returned but could not be interpreted/,
+  );
+  assert.doesNotMatch(panel.timersHTML(), /No schedules reported/);
+  state.attributes.charging_timers = {
+    data: { items: [], received_count: 0, all_items_recognized: false },
+  };
+  assert.doesNotMatch(panel.timersHTML(), /No schedules reported/);
+  state.attributes.charging_timers.data.all_items_recognized = true;
+  assert.match(panel.timersHTML(), /No schedules reported/);
+  assert.equal(calls.length, 0);
+});

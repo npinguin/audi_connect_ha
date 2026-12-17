@@ -2531,9 +2531,16 @@ class AudiVehiclePanel extends HTMLElement {
         // These native entities project the same canonical detail, not separate sources.
         const envelope = keys
           .map((key) => this.reading(key)?.attributes?.[detail])
-          .find((value) => Array.isArray(value?.data?.items));
+          .find(
+            (value) =>
+              Array.isArray(value?.data?.items) ||
+              value?.verification === "invalid_value",
+          );
         if (!envelope) return "";
-        const content = envelope.data.items
+        const invalid = envelope.verification === "invalid_value";
+        const data = envelope.data || {};
+        const items = invalid ? [] : data.items || [];
+        const content = items
           .map((timer) => {
             const time =
               timer.departure_datetime_local ||
@@ -2640,13 +2647,15 @@ class AudiVehiclePanel extends HTMLElement {
             "<p>" +
               esc(
                 this.tr(
-                  envelope.data.received_count > 0
+                  invalid ||
+                    data.all_items_recognized === false ||
+                    data.received_count > 0
                     ? "Schedules were returned but could not be interpreted."
                     : "No schedules reported in this response.",
                 ),
               ) +
               "</p>") +
-          (content && envelope.data.all_items_recognized === false
+          (content && data.all_items_recognized === false
             ? '<p class="muted">' +
               esc(this.tr("Some schedule details could not be interpreted.")) +
               "</p>"
