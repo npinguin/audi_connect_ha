@@ -1080,11 +1080,15 @@ def _project_indexed_access(result):
         side = positions[position["value"]]
         domain = "door" if name.startswith("doors.") else "window"
         target = f"{side}_{domain}_open"
-        projected.setdefault(target, []).append({**sample, "detail": False})
+        projected.setdefault(target, []).append(sample)
+    _project_unique_slots(result, projected)
+
+
+def _project_unique_slots(result, projected):
+    """Preserve legacy scalar evidence; duplicate slot identities are ambiguous."""
     for target, samples in projected.items():
-        # Two array slots claiming the same physical position are ambiguous.
         if len(samples) == 1:
-            result.setdefault(target, samples[0])
+            result.setdefault(target, {**samples[0], "detail": False})
 
 
 def _indexed_groups(result, prefix):
@@ -1110,8 +1114,9 @@ def _project_indexed_ranges(result):
     """Reuse the existing explicit engine-role range sources, not array order."""
     engines = {
         "ENGINE_TYPE_TYPE_IS_ELECTRIC": "measuredElectricRange",
-        "ENGINE_TYPE_TYPE_IS_GASOLINE": "measuredFuelRange",
-        "ENGINE_TYPE_TYPE_IS_DIESEL": "measuredFuelRange",
+        "ENGINE_TYPE_PETROL_GASOLINE": "measuredFuelRange",
+        "ENGINE_TYPE_PETROL_DIESEL": "measuredFuelRange",
+        "ENGINE_TYPE_TYPE_IS_PETROL": "measuredFuelRange",
     }
     projected = {}
     for slot in _indexed_groups(result, "battery_state_report.cruising_ranges"):
@@ -1125,9 +1130,7 @@ def _project_indexed_ranges(result):
         target = engines.get(engine["value"])
         if target and unit["value"] == "RANGE_UNIT_KM":
             projected.setdefault(target, []).append(distance)
-    for target, samples in projected.items():
-        if len(samples) == 1:
-            result.setdefault(target, {**samples[0], "detail": False})
+    _project_unique_slots(result, projected)
 
 
 def _project_indexed_plug(result):
@@ -1196,11 +1199,9 @@ def _project_indexed_service(result):
                 continue
             target = f"MAINTENANCE_INTERVAL_{interval}_TO_{suffix}"
             projected.setdefault(target, []).append(sample)
-    for target, samples in projected.items():
-        if len(samples) == 1:
-            # Unlike the old signed counter, the indexed value is already
-            # positive until due, negative when overdue.
-            result.setdefault(target, {**samples[0], "detail": False})
+    # Unlike the old signed counter, the indexed value is already
+    # positive until due, negative when overdue.
+    _project_unique_slots(result, projected)
 
 
 def data_act_indexed_details(vehicle):

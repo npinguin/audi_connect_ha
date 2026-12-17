@@ -218,7 +218,15 @@
         },
         "battery_state_report.cruising_ranges.[*].engine_type": {
           "capability": "vehicle_status",
-          "token": true
+          "values": {
+            "ENGINE_TYPE_GAS_CNG": "ENGINE_TYPE_GAS_CNG",
+            "ENGINE_TYPE_GAS_LPG": "ENGINE_TYPE_GAS_LPG",
+            "ENGINE_TYPE_PETROL_DIESEL": "ENGINE_TYPE_PETROL_DIESEL",
+            "ENGINE_TYPE_PETROL_GASOLINE": "ENGINE_TYPE_PETROL_GASOLINE",
+            "ENGINE_TYPE_TYPE_IS_ELECTRIC": "ENGINE_TYPE_TYPE_IS_ELECTRIC",
+            "ENGINE_TYPE_TYPE_IS_GAS": "ENGINE_TYPE_TYPE_IS_GAS",
+            "ENGINE_TYPE_TYPE_IS_PETROL": "ENGINE_TYPE_TYPE_IS_PETROL"
+          }
         },
         "battery_state_report.cruising_ranges.[*].unit": {
           "capability": "vehicle_status",

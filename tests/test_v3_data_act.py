@@ -2356,6 +2356,25 @@ def test_indexed_data_act_projects_only_unambiguous_dated_ranges_and_plug():
     assert result["plugLockState"]["value"] == "locked"
     assert "primaryEngineRange" not in result
     assert "TOTAL_RANGE" not in result
+    for engine in ("ENGINE_TYPE_PETROL_GASOLINE", "ENGINE_TYPE_PETROL_DIESEL"):
+        fuel = project(
+            [
+                rows[0],
+                row("battery_state_report.cruising_ranges.[2].engine_type", engine, 2),
+            ]
+            + rows[2:]
+        )
+        assert fuel["measuredFuelRange"]["value"] == 92
+        assert "measuredElectricRange" not in fuel
+    unknown = project(
+        [
+            rows[0],
+            row("battery_state_report.cruising_ranges.[2].engine_type", "UNKNOWN", 2),
+        ]
+        + rows[2:]
+    )
+    assert "measuredFuelRange" not in unknown
+    assert "measuredElectricRange" not in unknown
     assert "measuredElectricRange" not in project(rows[1:])
     assert "plugState" not in project(rows[:3] + rows[4:])
     assert "plugState" not in project(
