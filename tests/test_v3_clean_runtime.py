@@ -2200,3 +2200,32 @@ def test_read_only_native_charge_modes_and_departure_timers_are_inspectable():
     assert timer.extra_state_attributes["departure_climate_timers"]["data"] == {
         "items": [{"id": 1, "enabled": False}]
     }
+
+
+@pytest.mark.asyncio
+async def test_partial_inventory_can_recover_image_without_refreshing_model_identity():
+    from unittest.mock import AsyncMock
+
+    engine, transport, store = engine_for()
+    await engine.discover()
+    car = engine.require_vehicle(VIN)
+    original_stamp = car.identity_observed_at
+    original_operation = car.identity_operation
+    assert car.model and not car.image_url
+    transport.discover_vehicles = AsyncMock(return_value=[{"vin": VIN}])
+    url = "https://mediaservice.audi.com/render/example.png"
+    transport.discover_vehicle_images = AsyncMock(return_value={VIN.lower(): url})
+    await engine.discover()
+    assert car.identity_restored
+    assert car.image_url == url and car.image_status == "observed"
+    assert car.identity_observed_at == original_stamp
+    assert car.identity_operation == original_operation
+    saved = store.records[VIN.lower()]["manufacturer_identity"]
+    assert saved["image_url"] == url
+    assert saved["observed_at"] == original_stamp
+    from custom_components.audiconnect.v3.identity_cache import apply_cached_identity
+
+    restored = V3Vehicle(VIN, "Audi vehicle", "", "", "DE")
+    apply_cached_identity(restored, saved)
+    assert restored.image_url == url and restored.image_status == "last_known"
+    assert restored.identity_restored

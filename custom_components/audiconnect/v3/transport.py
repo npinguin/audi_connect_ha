@@ -788,14 +788,21 @@ class V3Transport:
         from .vehicle import select_vehicle_image
 
         result = {}
+        seen = set()
         for row in rows:
             if not isinstance(row, dict):
                 continue
             vin = row.get("vin")
             if not isinstance(vin, str) or len(vin) != 17 or not vin.isalnum():
                 continue
-            vehicle = row.get("vehicle")
-            url = select_vehicle_image(vehicle, vin)
+            key = vin.lower()
+            if key in seen:
+                # Ambiguous membership cannot select a render, even when only
+                # one duplicate row contains an otherwise valid URL.
+                result.pop(key, None)
+                continue
+            seen.add(key)
+            url = select_vehicle_image(row.get("vehicle"), vin)
             if url:
-                result[vin.lower()] = url
+                result[key] = url
         return result
