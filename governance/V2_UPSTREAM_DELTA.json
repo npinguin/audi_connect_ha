@@ -59,12 +59,12 @@
     {
       "path": "custom_components/audiconnect/audi_connect_account.py",
       "upstream_blob": "156d3cb9b076a99f35f8282c282aac194f6a5920",
-      "development_blob": "8bf65a759f38ced3cbd89ca9115783431fe01b31"
+      "development_blob": "b8c141aa8fa28beffc585f0961291649a7971511"
     },
     {
       "path": "custom_components/audiconnect/audi_services.py",
       "upstream_blob": "c065dad0bcbc621d1853d0a61af15239ce4c5406",
-      "development_blob": "431d072fbe41a90adc2702b0285f43d2deee017d"
+      "development_blob": "a989f00507195459d30c505bbce2929e8c16e543"
     },
     {
       "path": "custom_components/audiconnect/binary_sensor.py",
