@@ -228,10 +228,13 @@ def test_primary_read_rejection_requests_one_shared_renewal_without_replay():
         auth.note_native_read_rejection("cariad", "GET", 401, auth.session_generation)
         await auth.ensure_ready()
         assert not service.refresh_token_if_necessary.await_args.kwargs
-        assert sum(
-            call.kwargs.get("force") is True
-            for call in service.refresh_token_if_necessary.await_args_list
-        ) == 1
+        assert (
+            sum(
+                call.kwargs.get("force") is True
+                for call in service.refresh_token_if_necessary.await_args_list
+            )
+            == 1
+        )
         service.login_with_refresh_token.assert_awaited_once()
 
     asyncio.run(exercise())
