@@ -105,6 +105,7 @@ class StatusEngine:
         notify=None,
         apply_identity=None,
         observe_native_requests=None,
+        family_auth_unavailable=None,
     ):
         self.hass = hass
         self.entry = entry
@@ -120,6 +121,7 @@ class StatusEngine:
         self._notify = notify
         self._apply_identity = apply_identity
         self._observe_native_requests = observe_native_requests
+        self._family_auth_unavailable = family_auth_unavailable
         self._data_act_identity_attempt_at = None
         self._data_act_task = None
         self._parking_address_task = None
@@ -136,6 +138,10 @@ class StatusEngine:
         self._data_act_success_at = None
         self._data_act_processing_failed = False
         self._data_act_backoff_loaded = False
+
+    def _record_family_auth_unavailable(self, vehicle, family):
+        if self._family_auth_unavailable is not None:
+            self._family_auth_unavailable(vehicle, family)
 
     @property
     def transport(self):
@@ -347,7 +353,7 @@ class StatusEngine:
             try:
                 response = await self.transport.request("mbb", "GET", path)
             except FamilyAuthUnavailable:
-                self.health.family_auth_unavailable(car.vin.lower(), "mbb")
+                self._record_family_auth_unavailable(car.vin.lower(), "mbb")
                 break
             except (RuntimeError, ValueError, OSError, TimeoutError):
                 break
@@ -920,7 +926,7 @@ class StatusEngine:
                     try:
                         reply = await self.transport.request("cariad", "GET", path)
                     except FamilyAuthUnavailable:
-                        self.health.family_auth_unavailable(key, "cariad")
+                        self._record_family_auth_unavailable(key, "cariad")
                         reply = None
                     except (RuntimeError, ValueError, OSError, TimeoutError):
                         reply = None
@@ -997,7 +1003,7 @@ class StatusEngine:
                                 family, method, path
                             )
                         except FamilyAuthUnavailable:
-                            self.health.family_auth_unavailable(key, family)
+                            self._record_family_auth_unavailable(key, family)
                             break
                         except (TimeoutError, OSError, RuntimeError, ValueError):
                             break  # Auth/transport failure is not proof of unsupported vehicle
@@ -1172,7 +1178,7 @@ class StatusEngine:
                     try:
                         response = await self.transport.request("cariad", "GET", path)
                     except FamilyAuthUnavailable:
-                        self.health.family_auth_unavailable(key, "cariad")
+                        self._record_family_auth_unavailable(key, "cariad")
                         break
                     except (TimeoutError, OSError, RuntimeError, ValueError):
                         break
@@ -1233,7 +1239,7 @@ class StatusEngine:
                     try:
                         response = await self.transport.request(family, "GET", path)
                     except FamilyAuthUnavailable:
-                        self.health.family_auth_unavailable(key, family)
+                        self._record_family_auth_unavailable(key, family)
                         break
                     except (TimeoutError, OSError, RuntimeError, ValueError):
                         break

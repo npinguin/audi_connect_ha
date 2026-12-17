@@ -134,6 +134,7 @@ class V3Engine:
             notify=self._notify_discovery_change,
             apply_identity=self._apply_identity_candidate,
             observe_native_requests=self.commands.reconcile_native_requests,
+            family_auth_unavailable=self.health.family_auth_unavailable,
         )
 
     @property
