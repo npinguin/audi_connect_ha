@@ -486,6 +486,9 @@
       "v3_charge_power_limitation_reason": {
         "name": "Charge power limitation reason"
       },
+      "v3_warning_lights": {
+        "name": "Warning lights"
+      },
       "v3_last_update_time": {
         "name": "Last vehicle capture"
       },
