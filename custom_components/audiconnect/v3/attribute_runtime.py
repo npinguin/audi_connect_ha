@@ -984,12 +984,9 @@ def _data_act_value(mapping, raw):
         if not mapping["min"] <= value <= mapping["max"]:
             return None
         if (
-            (
-                mapping.get("attribute") == "UTC_TIME_AND_KILOMETER_STATUS"
-                or mapping.get("integer")
-            )
-            and not value.is_integer()
-        ):
+            mapping.get("attribute") == "UTC_TIME_AND_KILOMETER_STATUS"
+            or mapping.get("integer")
+        ) and not value.is_integer():
             return None
         if "scale" in mapping:
             value = round(value * mapping["scale"] + mapping["offset"], 2)

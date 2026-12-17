@@ -458,7 +458,12 @@ class CapabilityRegistry:
             modes = sum(
                 name in mapping
                 for name in (
-                    "values", "min", "presence", "token", "clock", "utc_datetime"
+                    "values",
+                    "min",
+                    "presence",
+                    "token",
+                    "clock",
+                    "utc_datetime",
                 )
             )
             if modes != 1:

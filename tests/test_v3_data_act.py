@@ -2493,12 +2493,16 @@ def test_indexed_profile_ids_and_schedule_times_are_typed_read_only():
         == "2027-01-03T07:30:00+00:00"
     )
     assert result[base + "profile_options.smart_charging_enabled"]["value"] is False
-    assert result["data_act_indexed.timers.index_0.single.departure_date_time"][
-        "value"
-    ] is None
-    assert result["data_act_indexed.consumption_values.index_0.speed_threshold_index"][
-        "value"
-    ] is None
+    assert (
+        result["data_act_indexed.timers.index_0.single.departure_date_time"]["value"]
+        is None
+    )
+    assert (
+        result["data_act_indexed.consumption_values.index_0.speed_threshold_index"][
+            "value"
+        ]
+        is None
+    )
     assert base + "target_soc" not in result
     assert "targetstateOfCharge" not in result
     assert all(sample["detail"] for sample in result.values())
