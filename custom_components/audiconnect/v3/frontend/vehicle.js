@@ -2739,12 +2739,14 @@ class AudiVehiclePanel extends HTMLElement {
       let card;
       try {
         card = helpers?.createCardElement?.(config);
+        // Some HA frontends resolve a built-in card asynchronously.
+        if (typeof card?.then === "function") card = await card;
       } catch {
         // Reuse the registered native card, if available.
       }
       if (card?.localName === "hui-error-card") card = undefined;
       if (
-        card?.localName === "hui-map-card" &&
+        (card?.localName === "hui-map-card" || (!card && helpers)) &&
         !customElements.get("hui-map-card")
       ) {
         // HA lazy-loads built-in cards. Assigning hass before the element is
