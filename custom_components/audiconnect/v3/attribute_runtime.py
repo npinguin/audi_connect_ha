@@ -1036,6 +1036,7 @@ def data_act_observations(payload, now, registry):
     _project_indexed_access(result)
     _project_indexed_ranges(result)
     _project_indexed_plug(result)
+    _project_indexed_service(result)
     return result
 
 
@@ -1160,6 +1161,46 @@ def _project_indexed_plug(result):
                 target,
                 {**sample, "value": values[sample["value"]], "detail": False},
             )
+
+
+def _project_indexed_service(result):
+    """Use only the explicitly typed, dated service interval and its unit."""
+    types = {
+        "SERVICE_TYPE_INSPECTION": "INSPECTION",
+        "SERVICE_TYPE_OIL": "OIL_CHANGE",
+    }
+    projected = {}
+    for slot in _indexed_groups(result, "service_maintenances"):
+        service = slot.get("service_type", {})
+        suffix = types.get(service.get("value"))
+        if suffix is None:
+            continue
+        for field, interval, unit_name in (
+            ("due_in_time", "TIME", "UNIT_TIME_DAY"),
+            ("due_in_distance", "DISTANCE", "UNIT_DISTANCE_KM"),
+        ):
+            sample = slot.get(field + ".current_value")
+            unit = slot.get(field + ".unit")
+            state = slot.get(field + ".state")
+            if (
+                not _same_capture_samples(service, sample, unit)
+                or unit["value"] != unit_name
+                or (
+                    state is not None
+                    and (
+                        not _same_capture_samples(sample, state)
+                        or state["value"] != "VALID"
+                    )
+                )
+            ):
+                continue
+            target = f"MAINTENANCE_INTERVAL_{interval}_TO_{suffix}"
+            projected.setdefault(target, []).append(sample)
+    for target, samples in projected.items():
+        if len(samples) == 1:
+            # Unlike the old signed counter, the indexed value is already
+            # positive until due, negative when overdue.
+            result.setdefault(target, {**samples[0], "detail": False})
 
 
 def data_act_indexed_details(vehicle):

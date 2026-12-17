@@ -2378,3 +2378,55 @@ def test_indexed_data_act_projects_only_unambiguous_dated_ranges_and_plug():
         ]
         + rows[3:]
     )
+
+
+def test_indexed_data_act_service_requires_type_unit_and_consistent_capture():
+    from custom_components.audiconnect.v3.attribute_runtime import (
+        data_act_observations,
+    )
+
+    now = datetime.now(UTC)
+    registry = CapabilityRegistry.from_json_file(catalog_path())
+
+    def row(slot, field, value, number):
+        return {
+            "key": f"00000000-0000-4000-8000-{number:012d}",
+            "dataFieldName": f"service_maintenances.[{slot}].{field}",
+            "value": value,
+            "timestampUtc": now.isoformat(),
+        }
+
+    rows = [
+        row(1, "service_type", "SERVICE_TYPE_INSPECTION", 1),
+        row(1, "due_in_time.current_value", 140, 2),
+        row(1, "due_in_time.unit", "UNIT_TIME_DAY", 3),
+        row(1, "due_in_time.state", "VALID", 4),
+        row(2, "service_type", "SERVICE_TYPE_OIL", 5),
+        row(2, "due_in_distance.current_value", -250, 6),
+        row(2, "due_in_distance.unit", "UNIT_DISTANCE_KM", 7),
+    ]
+
+    def project(items):
+        return data_act_observations({"Data": items}, now, registry)
+
+    inspection = "MAINTENANCE_INTERVAL_TIME_TO_INSPECTION"
+    oil = "MAINTENANCE_INTERVAL_DISTANCE_TO_OIL_CHANGE"
+    result = project(rows)
+    assert result[inspection]["value"] == 140
+    assert result[oil]["value"] == -250
+    assert inspection not in project(rows[1:])
+    assert inspection not in project(rows[:2] + rows[3:])
+    assert inspection not in project(
+        rows[:3] + [row(1, "due_in_time.state", "INVALID", 4)] + rows[4:]
+    )
+    assert oil not in project(
+        rows[:-1] + [row(2, "due_in_distance.unit", "UNIT_DISTANCE_MILES", 7)]
+    )
+    assert oil not in project(
+        rows
+        + [
+            row(3, "service_type", "SERVICE_TYPE_OIL", 8),
+            row(3, "due_in_distance.current_value", 100, 9),
+            row(3, "due_in_distance.unit", "UNIT_DISTANCE_KM", 10),
+        ]
+    )
