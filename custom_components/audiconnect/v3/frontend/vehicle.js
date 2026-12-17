@@ -2707,7 +2707,7 @@ class AudiVehiclePanel extends HTMLElement {
             ? new Date(stamp).toLocaleString(this._hass?.language)
             : this.tr("Capture time unknown"),
         ) +
-        "</small></span><span class=\"status-value\">" +
+        '</small></span><span class="status-value">' +
         esc(renderValue(sample, unit)) +
         "</span></div>"
       );
@@ -2750,7 +2750,10 @@ class AudiVehiclePanel extends HTMLElement {
               id +
               (sample?.value_type
                 ? " · " +
-                  String(sample.value_type).replace("CONSUMPTION_VALUE_TYPE_", "")
+                  String(sample.value_type).replace(
+                    "CONSUMPTION_VALUE_TYPE_",
+                    "",
+                  )
                 : ""),
             sample,
           ),

@@ -2548,3 +2548,92 @@ def test_data_act_consumption_bands_use_reported_identity_not_slot():
     assert "unit" not in bands["7"]
     observe([row(4, "speed_threshold_index", 7, 6)])
     assert data_act_consumption_bands(vehicle) == {}
+
+
+@pytest.mark.asyncio
+async def test_replaced_data_act_session_cannot_publish_or_acknowledge_old_delivery():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from custom_components.audiconnect.v3.data_act import DataActClient
+    from custom_components.audiconnect.v3.status_engine import StatusEngine
+
+    now = datetime.now(UTC)
+    car = V3Vehicle(VIN, "Audi", "Q8", "q8", "DE")
+    profile = DevelopmentProfile(
+        CapabilityRegistry.from_json_file(catalog_path()), car.context
+    )
+    old, new = DataActClient(None), DataActClient(None)
+    old.acknowledge = Mock()
+    new.acknowledge = Mock()
+    auth = SimpleNamespace(data_act_client=old)
+    storage = SimpleNamespace(async_save=AsyncMock())
+    status = StatusEngine(
+        hass=None,
+        entry=None,
+        auth=auth,
+        transport=None,
+        storage=storage,
+        vehicles={VIN.lower(): car},
+        profiles={VIN.lower(): profile},
+        discover=None,
+        known_inventory=None,
+        operation_request=None,
+        api_record=None,
+        notify=Mock(),
+    )
+    payload = {"vin": VIN, "Data": [sample("52", now.isoformat())]}
+    assert observe_data_act(car, profile, payload, now, now.isoformat())
+    car.readings["mileage"] = {"family": "cariad", "value": 123}
+
+    async def replaced():
+        auth.data_act_client = new
+        return [(car, profile, payload, now, now.isoformat(), "old-delivery")]
+
+    status._poll_data_act = replaced
+    await status._collect_data_act()
+    assert "stateOfCharge" not in car.readings
+    assert car.readings["mileage"]["value"] == 123
+    old.acknowledge.assert_not_called()
+    new.acknowledge.assert_not_called()
+    assert status._data_act_attempt_at is None
+
+
+@pytest.mark.asyncio
+async def test_replaced_data_act_session_cannot_apply_old_identity():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from custom_components.audiconnect.v3.data_act import DataActClient
+    from custom_components.audiconnect.v3.status_engine import StatusEngine
+
+    car = V3Vehicle(VIN, "Audi vehicle", "", "", "BE")
+    profile = DevelopmentProfile(
+        CapabilityRegistry.from_json_file(catalog_path()), car.context
+    )
+    old, new = DataActClient(None), DataActClient(None)
+    auth = SimpleNamespace(data_act_client=old)
+    apply = Mock()
+    status = StatusEngine(
+        hass=None,
+        entry=None,
+        auth=auth,
+        transport=None,
+        storage=None,
+        vehicles={VIN.lower(): car},
+        profiles={VIN.lower(): profile},
+        discover=None,
+        known_inventory=None,
+        operation_request=None,
+        api_record=None,
+        apply_identity=apply,
+    )
+
+    async def replaced(_vins):
+        auth.data_act_client = new
+        return [{"vin": VIN, "payload": {"modelName": "Audi Q8"}}]
+
+    old.identity_rows = replaced
+    assert not await status._enrich_data_act_identity(old)
+    apply.assert_not_called()
+    assert "eu_data_act.identity.vehicles" not in profile.job_schema

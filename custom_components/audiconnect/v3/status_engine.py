@@ -305,6 +305,8 @@ class StatusEngine:
         self._data_act_attempt_at = now
         self._data_act_processing_failed = False
         for car, profile in profiles:
+            if client is not getattr(self.auth, "data_act_client", None):
+                break
             if car.vin.upper() in getattr(client, "denied_vins", ()):
                 continue
             try:
@@ -662,8 +664,14 @@ class StatusEngine:
                 self._data_act_backoff_loaded = True
             before_backoff = client.quota.rate_limit_checkpoint() if client else {}
             samples = await self._poll_data_act()
-            client = getattr(self.auth, "data_act_client", None)
-            changed, discovery_changed = self._withdraw_data_act(client)
+            # A delivery belongs to the independently authorized session that
+            # fetched it. Never acknowledge or publish it through a replacement.
+            same_client = client is getattr(self.auth, "data_act_client", None)
+            changed, discovery_changed = self._withdraw_data_act(
+                client if same_client else None
+            )
+            if not same_client:
+                samples = []
             if changed and self.storage is not None:
                 await self.storage.async_save(self.profiles)
             denied = getattr(client, "denied_vins", ())
@@ -671,7 +679,8 @@ class StatusEngine:
             for car, profile, payload, observed, delivered, marker in samples:
                 key = car.vin.lower()
                 if (
-                    self.vehicles.get(key) is car
+                    client is getattr(self.auth, "data_act_client", None)
+                    and self.vehicles.get(key) is car
                     and self.profiles.get(key) is profile
                     and car.inventory_present
                     and not revoked
@@ -687,7 +696,8 @@ class StatusEngine:
                     )
                     client.acknowledge(car.vin, marker)
             if (
-                self._data_act_attempt_at != previous_attempt
+                client is getattr(self.auth, "data_act_client", None)
+                and self._data_act_attempt_at != previous_attempt
                 and self._data_act_success_at == self._data_act_attempt_at
             ):
                 changed |= await self._enrich_data_act_identity(client)
@@ -695,7 +705,15 @@ class StatusEngine:
                     self._data_act_identity_attempt_at != previous_identity_attempt
                 )
             # The later identity call can itself discover terminal auth loss.
-            withdrawn, schema_changed = self._withdraw_data_act(client)
+            same_client = client is getattr(self.auth, "data_act_client", None)
+            withdrawn, schema_changed = self._withdraw_data_act(
+                client if same_client else None
+            )
+            if not same_client:
+                self._data_act_attempt_at = None
+                self._data_act_success_at = None
+                self._data_act_identity_attempt_at = None
+                self._data_act_backoff_loaded = False
             changed |= withdrawn
             discovery_changed |= schema_changed
             if withdrawn and self.storage is not None:
@@ -704,7 +722,7 @@ class StatusEngine:
             # Optional provider errors must not invalidate native data or expose
             # response content and credentials in logs.
             self._data_act_processing_failed = True
-        if client is not None:
+        if client is not None and client is getattr(self.auth, "data_act_client", None):
             checkpoint = client.quota.rate_limit_checkpoint()
             save = getattr(self.storage, "async_save_api_backoff", None)
             if save is not None and checkpoint != before_backoff:
@@ -757,6 +775,7 @@ class StatusEngine:
         if (
             self._apply_identity is None
             or client is None
+            or client is not getattr(self.auth, "data_act_client", None)
             or client.authorization_required
         ):
             return False
@@ -790,6 +809,11 @@ class StatusEngine:
         else:
             outcome = "no_unique_matching_vehicle"
             http_status = 200
+        if (
+            client is not getattr(self.auth, "data_act_client", None)
+            or client.authorization_required
+        ):
+            return False
         by_vin = {row["vin"].lower(): row for row in rows}
         for key, car in missing.items():
             if self.vehicles.get(key) is not car or key not in self.profiles:

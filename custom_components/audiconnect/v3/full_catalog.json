@@ -1457,8 +1457,7 @@
       "delivery": "existing_poll",
       "priority": 0,
       "response_paths": [
-        "climatisation.climatisationStatus.value.climatisationState",
-        "climatisation.auxiliaryHeatingStatus.value.climatisationState"
+        "climatisation.climatisationStatus.value.climatisationState"
       ],
       "legacy_compatible": true
     },
@@ -1469,8 +1468,7 @@
       "delivery": "manual",
       "priority": 30,
       "response_paths": [
-        "climatisation.climatisationStatus.value.climatisationState",
-        "climatisation.auxiliaryHeatingStatus.value.climatisationState"
+        "climatisation.climatisationStatus.value.climatisationState"
       ],
       "legacy_compatible": true
     },

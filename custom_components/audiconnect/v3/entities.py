@@ -611,6 +611,16 @@ class V3HealthSensor(V3BaseEntity, SensorEntity):
                 )
                 if key in data
             }
+            # Do not project prior-session optional observations while the
+            # Status owner is withdrawing a revoked or disconnected source.
+            if not self.vehicle.inventory_present or data["connection_state"] in (
+                "not_configured",
+                "credentials_required",
+                "authorization_required",
+                "vehicle_access_denied",
+                "subscription_unavailable",
+            ):
+                return attrs
             if indexed := data_act_indexed_details(self.vehicle):
                 attrs["indexed_observations"] = indexed
             if bands := data_act_consumption_bands(self.vehicle):
