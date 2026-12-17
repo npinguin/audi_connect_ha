@@ -204,6 +204,7 @@ async def test_queued_lookup_does_not_send_or_publish_after_vehicle_changes(
     assert engine.parking_address(car) is None
     engine._notify.assert_not_called()
 
+
 def test_equal_capture_cannot_replace_parked_position_with_other_coordinates():
     from datetime import UTC, datetime, timedelta
 

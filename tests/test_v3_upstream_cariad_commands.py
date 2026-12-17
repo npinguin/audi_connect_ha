@@ -1511,6 +1511,7 @@ async def test_recovery_uses_only_targeted_reads_for_both_attempts(
         notify.assert_not_called()
         assert child.recovery_result == "expected_state_observed"
 
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("fresh_at,expected_reads", [(60, 1), (870, 10)])
 async def test_recovery_observes_normal_poll_between_and_after_cloud_reads(

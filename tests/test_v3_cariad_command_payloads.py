@@ -472,6 +472,7 @@ def test_location_current_readback_is_bound_to_exact_active_profile():
     assert reconcile_readback(record, vehicle, now)
     assert record.readback_observed_at == now.timestamp()
 
+
 def test_active_profile_target_refuses_changed_location_but_named_target_remains():
     vehicle = car()
     vehicle.active_charging_profile_id = 2

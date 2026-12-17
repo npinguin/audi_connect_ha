@@ -132,9 +132,7 @@ def _readback_row(car, attribute, now=None, *, registry=None, profile_id=None):
 def _readback_value(
     car, attribute, now=None, *, registry=None, started_at=None, profile_id=None
 ):
-    row = _readback_row(
-        car, attribute, now, registry=registry, profile_id=profile_id
-    )
+    row = _readback_row(car, attribute, now, registry=registry, profile_id=profile_id)
     observed = _capture_in_utc(row.get("observed"))
     if row.get("status") == "invalid_value" or (
         started_at is not None
