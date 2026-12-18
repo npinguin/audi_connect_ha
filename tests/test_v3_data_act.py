@@ -3033,6 +3033,7 @@ async def test_combined_portal_login_walks_only_approved_requests():
     assert all(call.kwargs["allow_redirects"] is False for call in calls)
     assert all(call.kwargs["data"] is None for call in (calls[0], *calls[2:]))
 
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("status", "body", "reason"),
