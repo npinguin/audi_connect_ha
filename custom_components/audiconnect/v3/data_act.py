@@ -19,7 +19,7 @@ from typing import Any
 
 from aiohttp import ClientError
 
-from .quota import RateLimit
+from .quota import QuotaUnavailable, RateLimit
 
 PORTAL = "https://eu-data-act.vwgroup-datahub.com"
 PORTAL_USER_AGENT = "HA_audiconnect"
@@ -73,7 +73,9 @@ def subscription_identifier(payload, now):
     if payload is None:
         return None
     if isinstance(payload, dict):
-        wrappers = [payload[key] for key in ("items", "requests", "data") if key in payload]
+        wrappers = [
+            payload[key] for key in ("items", "requests", "data") if key in payload
+        ]
         if len(wrappers) > 1 or (wrappers and not isinstance(wrappers[0], list)):
             raise DataActUnavailable(
                 "Invalid subscription metadata", reason="invalid_schema"
@@ -127,6 +129,10 @@ def subscription_identifier(payload, now):
             for key in ("Identifier", "identifier", "dataRequestId")
             if isinstance(row.get(key), str) and _IDENTIFIER.fullmatch(row[key])
         }
+        if row and not identifiers:
+            raise DataActUnavailable(
+                "Missing or malformed subscription identifier", reason="invalid_schema"
+            )
         if len(identifiers) > 1:
             raise DataActUnavailable(
                 "Conflicting subscription identifiers", reason="ambiguous_subscription"
@@ -142,12 +148,16 @@ def subscription_identifier(payload, now):
 def decode_dataset(raw: bytes, vin: str) -> dict[str, Any]:
     """Never extract files; accept one bounded JSON member for the selected VIN."""
     if len(raw) > MAX_ZIP_BYTES or not _VIN.fullmatch(vin):
-        raise DataActUnavailable("Invalid Data Act dataset envelope")
+        raise DataActUnavailable(
+            "Invalid Data Act dataset envelope", reason="invalid_schema"
+        )
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             members = archive.infolist()
             if len(members) != 1:
-                raise DataActUnavailable("Unexpected Data Act archive layout")
+                raise DataActUnavailable(
+                    "Unexpected Data Act archive layout", reason="invalid_schema"
+                )
             member = members[0]
             name = PurePosixPath(member.filename)
             if (
@@ -157,14 +167,20 @@ def decode_dataset(raw: bytes, vin: str) -> dict[str, Any]:
                 or name.suffix.lower() != ".json"
                 or member.file_size > MAX_JSON_BYTES
             ):
-                raise DataActUnavailable("Invalid Data Act archive member")
+                raise DataActUnavailable(
+                    "Invalid Data Act archive member", reason="invalid_schema"
+                )
             with archive.open(member) as stream:
                 decoded = stream.read(MAX_JSON_BYTES + 1)
                 if len(decoded) > MAX_JSON_BYTES:
-                    raise DataActUnavailable("Data Act member too large")
+                    raise DataActUnavailable(
+                        "Data Act member too large", reason="response_too_large"
+                    )
                 payload = json.loads(decoded)
     except (zipfile.BadZipFile, ValueError, RuntimeError, OSError) as err:
-        raise DataActUnavailable("Invalid Data Act dataset") from err
+        raise DataActUnavailable(
+            "Invalid Data Act dataset", reason="invalid_schema"
+        ) from err
     if (
         not isinstance(payload, dict)
         or not isinstance(payload.get("vin"), str)
@@ -172,7 +188,9 @@ def decode_dataset(raw: bytes, vin: str) -> dict[str, Any]:
         or not isinstance(payload.get("Data"), list)
         or len(payload["Data"]) > MAX_FIELDS
     ):
-        raise DataActUnavailable("Invalid Data Act VIN or dataset schema")
+        raise DataActUnavailable(
+            "Invalid Data Act VIN or dataset schema", reason="invalid_schema"
+        )
     return payload
 
 
@@ -183,7 +201,9 @@ async def read_bounded(response, limit):
     try:
         return await read_bounded_body(response, limit)
     except ValueError as err:
-        raise DataActUnavailable("Data Act response too large") from err
+        raise DataActUnavailable(
+            "Data Act response too large", reason="response_too_large"
+        ) from err
 
 
 class DataActClient:
@@ -298,12 +318,18 @@ class DataActClient:
                     if path == self._reauth_path:
                         self._reauth_path = None
                     return raw
+            except QuotaUnavailable as err:
+                raise DataActUnavailable(
+                    "Data Act request deferred", reason="rate_limited"
+                ) from err
             except (ClientError, OSError, TimeoutError, RuntimeError) as err:
                 if isinstance(err, DataActUnavailable):
                     raise
                 raise DataActUnavailable(
                     "Data Act request unavailable",
-                    reason="timeout" if isinstance(err, TimeoutError) else "transport_error",
+                    reason="timeout"
+                    if isinstance(err, TimeoutError)
+                    else "transport_error",
                 ) from err
 
     async def _json(self, path, **kwargs):
@@ -313,7 +339,9 @@ class DataActClient:
         try:
             return json.loads(raw)
         except ValueError as err:
-            raise DataActUnavailable("Invalid Data Act response", reason="invalid_json") from err
+            raise DataActUnavailable(
+                "Invalid Data Act response", reason="invalid_json"
+            ) from err
 
     async def _at(self, stage, method, *args, **kwargs):
         try:
@@ -434,15 +462,24 @@ class DataActClient:
             if self._reauth_path.startswith(old_path):
                 self._reauth_path = path + self._reauth_path.removeprefix(old_path)
         result = await self._at(
-            "listing", self._json, path + "list", headers={"type": "partial"}, allow_empty=True
+            "listing",
+            self._json,
+            path + "list",
+            headers={"type": "partial"},
+            allow_empty=True,
         )
         if result is None:
-            # A replaced or removed subscription can recover on the next due poll.
-            self._identifiers.pop(vin, None)
-            self._last_file.pop(vin, None)
-            self._empty_after.pop(vin, None)
-            self.delivery_states[vin] = "subscription_unavailable"
-            return None
+            # Metadata still identifies a request. A missing listing does not
+            # establish revocation and must not withdraw previous observations.
+            if self.quota.retry_at is None:
+                self.quota.rate_limit_streak = 0
+            err = DataActUnavailable(
+                "Data Act listing temporarily unavailable",
+                reason="listing_unavailable",
+                http_status=404,
+            )
+            err.stage = "listing"
+            raise err
         files = result.get("files") if isinstance(result, dict) else result
         if not isinstance(files, list) or len(files) > 2000:
             err = DataActUnavailable(

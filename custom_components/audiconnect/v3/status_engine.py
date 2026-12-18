@@ -254,7 +254,8 @@ class StatusEngine:
             else 0,
             "delivery_states": deliveries,
             "failures": sorted(
-                failures, key=lambda row: (row["stage"], row["reason"], row["http_status"] or 0)
+                failures,
+                key=lambda row: (row["stage"], row["reason"], row["http_status"] or 0),
             ),
             "mapped_observations": mapped,
             "selected_readings": selected,

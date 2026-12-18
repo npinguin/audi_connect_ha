@@ -47,7 +47,9 @@ def _host(url):
             LEGACY_PORTAL_HOST,
         )
     ):
-        raise DataActUnavailable("Unexpected Data Act login destination")
+        raise DataActUnavailable(
+            "Unexpected Data Act login destination", reason="unexpected_login_target"
+        )
     return parsed.hostname
 
 
@@ -82,7 +84,8 @@ def _form(html, url, step):
         or not all(fields.get(key) for key in ("hmac", "_csrf"))
     ):
         raise DataActAuthorizationRequired(
-            "Data Act interactive authorization required", reason="unrecognized_login_form"
+            "Data Act interactive authorization required",
+            reason="unrecognized_login_form",
         )
     return target, fields
 
@@ -183,7 +186,8 @@ class DataActPortalLogin:
                             "Unexpected marketing interaction"
                         )
                 elif (
-                    parsed.path == "/login/authenticate" and host == "identity.vwgroup.io"
+                    parsed.path == "/login/authenticate"
+                    and host == "identity.vwgroup.io"
                 ):
                     if (
                         not referer
@@ -215,7 +219,9 @@ class DataActPortalLogin:
                 parsed.path == "/login"
                 and parse_qs(parsed.query).get("state") != [self.state]
             ):
-                raise DataActUnavailable("Invalid Data Act authorization state")
+                raise DataActUnavailable(
+                    "Invalid Data Act authorization state", reason="invalid_auth_state"
+                )
             headers = {"Referer": referer} if referer else None
             if host != "identity.vwgroup.io":
                 headers = {**(headers or {}), "User-Agent": PORTAL_USER_AGENT}
@@ -262,13 +268,15 @@ class DataActPortalLogin:
                 if response.status in (301, 302, 303):
                     location = response.headers.get("Location")
                     if not location:
-                        raise DataActUnavailable("Invalid Data Act redirect")
+                        raise DataActUnavailable(
+                            "Invalid Data Act redirect", reason="unexpected_redirect"
+                        )
                     referer, url = url, urljoin(url, location)
                     method, data = "GET", None
                     continue
                 raw = await read_bounded(response, 1_000_000)
                 return url, raw.decode("utf-8", errors="replace")
-        raise DataActUnavailable("Data Act redirect limit")
+        raise DataActUnavailable("Data Act redirect limit", reason="redirect_limit")
 
     async def authenticate(self, quota):
         try:
@@ -315,5 +323,7 @@ class DataActPortalLogin:
                 raise
             raise DataActUnavailable(
                 "Data Act sign-in unavailable",
-                reason="timeout" if isinstance(err, TimeoutError) else "transport_error",
+                reason="timeout"
+                if isinstance(err, TimeoutError)
+                else "transport_error",
             ) from err

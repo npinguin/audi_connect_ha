@@ -184,7 +184,6 @@ async def test_portal_empty_notices_preserve_acknowledged_delivery_provenance():
             [real, empty, empty, old, equal, future, invalid],
             {"Identifier": "existing"},
             [empty, old],
-            {"Identifier": "existing"},
             None,
         ]
     )
@@ -891,9 +890,7 @@ async def test_delivery_is_retried_until_status_acknowledges_it():
     now = datetime.now(UTC)
     listing = [{"name": "new.zip", "createdOn": now.isoformat()}]
     client = DataActClient(None)
-    client._json = AsyncMock(
-        side_effect=[{"Identifier": "existing"}, listing] * 3
-    )
+    client._json = AsyncMock(side_effect=[{"Identifier": "existing"}, listing] * 3)
     client._get = AsyncMock(return_value=archive({"vin": VIN, "Data": [sample("52")]}))
     first = await client.latest(VIN)
     second = await client.latest(VIN)
@@ -1766,8 +1763,14 @@ async def test_empty_subscription_after_throttle_clears_recovery(resource):
         client._json = metadata_then_list
     now = datetime.now(UTC)
     client.quota.observe(429, {"Retry-After": "0"}, now - timedelta(seconds=1))
-    assert await client.latest(VIN) is None
-    assert client.delivery_states[VIN] == "subscription_unavailable"
+    if resource == "list":
+        with pytest.raises(DataActUnavailable):
+            await client.latest(VIN)
+        assert client.delivery_states[VIN] == "unavailable"
+        assert client.failures[VIN]["reason"] == "listing_unavailable"
+    else:
+        assert await client.latest(VIN) is None
+        assert client.delivery_states[VIN] == "subscription_unavailable"
     assert client.quota.retry_at is None
     assert client.quota.rate_limit_streak == 0
     assert client.quota.rate_limit_checkpoint() == {}
@@ -2738,7 +2741,6 @@ def test_catalog_rejects_duplicate_indexed_dictionary_uuid():
         CapabilityRegistry(raw)
 
 
-
 @pytest.mark.asyncio
 async def test_portal_combined_login_uses_only_reviewed_form():
     from unittest.mock import AsyncMock, MagicMock
@@ -2751,7 +2753,9 @@ async def test_portal_combined_login_uses_only_reviewed_form():
     )
 
     quota = MagicMock()
-    login = DataActPortalLogin(None, "owner@example.invalid", "synthetic-password", "BE")
+    login = DataActPortalLogin(
+        None, "owner@example.invalid", "synthetic-password", "BE"
+    )
     page = (
         '<form method="post" action="/login/authenticate">'
         '<input type="hidden" name="state" value="opaque">'
@@ -2859,3 +2863,73 @@ async def test_ambiguous_subscription_and_transport_failure_are_not_missing_requ
         }
     assert await client.latest(VIN) is None
     assert VIN not in client.failures
+
+
+@pytest.mark.asyncio
+async def test_active_subscription_missing_listing_retains_delivery_evidence():
+    from unittest.mock import AsyncMock
+
+    from custom_components.audiconnect.v3.data_act import DataActClient
+
+    client = DataActClient(None)
+    created = datetime.now(UTC)
+    client._identifiers[VIN] = "existing"
+    client.acknowledge(VIN, (created, "good.zip", True))
+    client._json = AsyncMock(side_effect=[{"Identifier": "existing"}, None])
+    with pytest.raises(DataActUnavailable):
+        await client.latest(VIN)
+    assert client.delivery_states[VIN] == "unavailable"
+    assert client.delivery_diagnostics[VIN]["portal_file_created"] == created.isoformat()
+    assert client.failures[VIN] == {
+        "stage": "listing",
+        "reason": "listing_unavailable",
+        "http_status": 404,
+    }
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        ({"identifier": "legacy"}, "legacy"),
+        (
+            {"requests": [{"Identifier": "current", "Frequency": "15mins"}]},
+            "current",
+        ),
+        (
+            [
+                {
+                    "Identifier": "past",
+                    "Frequency": "15mins",
+                    "EndDate": "2000-01-01T00:00:00Z",
+                }
+            ],
+            None,
+        ),
+        ([{"Identifier": "daily", "Frequency": "24hours"}], None),
+        ([], None),
+    ],
+)
+def test_subscription_resolution_uses_reported_expiry_and_frequency(payload, expected):
+    from custom_components.audiconnect.v3.data_act import subscription_identifier
+
+    assert subscription_identifier(payload, datetime.now(UTC)) == expected
+
+
+def test_marketing_callback_never_redirects_to_unknown_destination():
+    from urllib.parse import urlencode
+
+    from custom_components.audiconnect.v3.data_act_auth import (
+        IDENTITY,
+        _marketing_callback,
+    )
+
+    target = IDENTITY + "/oidc/v1/oauth/client/callback"
+    query = urlencode({"callback": target})
+    landing = IDENTITY + "/v2/login/ui/marketing-consent?"
+    assert _marketing_callback(landing + query) == target
+    assert (
+        _marketing_callback(IDENTITY + "/signin-service/v1/consent/users/id?" + query)
+        is None
+    )
+    with pytest.raises(DataActUnavailable):
+        _marketing_callback(landing + urlencode({"callback": "https://evil.invalid/"}))
