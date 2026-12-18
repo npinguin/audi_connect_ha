@@ -2314,6 +2314,44 @@ def test_indexed_data_act_uses_existing_status_and_preserves_slot_semantics():
     assert "right_front_door_open" not in car.readings
 
 
+def test_indexed_access_duplicate_positions_do_not_select_an_incomplete_slot():
+    from custom_components.audiconnect.v3.attribute_runtime import (
+        data_act_observations,
+    )
+
+    now = datetime.now(UTC)
+    registry = CapabilityRegistry.from_json_file(catalog_path())
+
+    def row(name, value, number):
+        return {
+            "key": f"00000000-0000-4000-8000-{number:012d}",
+            "dataFieldName": name,
+            "value": value,
+            "timestampUtc": now.isoformat(),
+        }
+
+    for domain in ("door", "window"):
+        rows = [
+            row(f"{domain}s.[0].position", "FIRST_ROW_RIGHT", 1),
+            row(f"{domain}s.[0].open", "true", 2),
+        ]
+        target = f"right_front_{domain}_open"
+        assert data_act_observations({"Data": rows}, now, registry)[target][
+            "value"
+        ] is True
+        duplicate = row(f"{domain}s.[1].position", "FIRST_ROW_RIGHT", 3)
+        for extra in (
+            [],
+            [row(f"{domain}s.[1].open", "invalid", 4)],
+            [row(f"{domain}s.[1].open", "false", 4)],
+        ):
+            result = data_act_observations(
+                {"Data": rows + [duplicate] + extra}, now, registry
+            )
+            assert target not in result
+            assert result[f"data_act_indexed.{domain}s.index_0.open"]["value"] is True
+
+
 def test_indexed_data_act_projects_only_unambiguous_dated_ranges_and_plug():
     from custom_components.audiconnect.v3.attribute_runtime import (
         data_act_observations,

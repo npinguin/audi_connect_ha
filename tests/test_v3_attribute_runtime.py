@@ -1344,6 +1344,46 @@ def test_preferred_windows_with_duplicate_ids_are_not_complete():
     assert not timer["preferred_charging_times"]["all_items_recognized"]
 
 
+def test_preferred_windows_distinguish_malformed_empty_and_omitted_lists():
+    vehicle, profile, now = car(), Profile(), datetime.now(UTC)
+    detail = "charging_timers_detail"
+    count = "charging_timer_enabled_count"
+
+    def observe(timer, seconds):
+        stamp = now + timedelta(seconds=seconds)
+        observe_read_only(
+            vehicle,
+            profile,
+            {
+                "chargingTimers": {
+                    "chargingTimersStatus": {
+                        "value": {
+                            "carCapturedTimestamp": stamp.isoformat(),
+                            "timers": [timer],
+                        }
+                    }
+                }
+            },
+            stamp,
+        )
+        assert vehicle.readings[count]["value"] == 0
+        return vehicle.readings[detail]["value"]["items"][0]
+
+    timer = {"id": 1, "enabled": False}
+    assert "preferred_charging_times" not in observe(timer, 0)
+    for seconds, malformed in enumerate((None, {}, "invalid", 1), start=1):
+        window = observe({**timer, "preferredChargingTimes": malformed}, seconds)[
+            "preferred_charging_times"
+        ]
+        assert window["items"] == []
+        assert not window["all_items_recognized"]
+    empty = observe({**timer, "preferredChargingTimes": []}, 5)[
+        "preferred_charging_times"
+    ]
+    assert empty["items"] == []
+    assert empty["all_items_recognized"]
+
+
 def test_auxiliary_heating_is_independent_of_cabin_and_unknown_is_not_off():
     from types import SimpleNamespace
 

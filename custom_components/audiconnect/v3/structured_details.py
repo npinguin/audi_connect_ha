@@ -162,9 +162,9 @@ def _timer(row):
             "climatisation": _boolean(row.get("climatisation")),
         }
     )
-    if isinstance(row.get("preferredChargingTimes"), list):
-        result["preferred_charging_times"] = _array(
-            row["preferredChargingTimes"], _preferred_window, 12, unordered_ids=True
+    if "preferredChargingTimes" in row:
+        result["preferred_charging_times"] = _schedule_array(
+            row["preferredChargingTimes"], _preferred_window, 12
         )
     if isinstance(single, dict):
         result.update(
@@ -392,6 +392,20 @@ def _array(rows, normalizer, limit, *, unordered_ids=False):
     }
 
 
+def _schedule_array(rows, normalizer, limit):
+    """Distinguish a malformed supplied schedule from an empty or omitted one."""
+    data = _array(rows, normalizer, limit, unordered_ids=True)
+    if data is not None:
+        return data
+    return {
+        "items": [],
+        "received_count": 0,
+        "normalized_count": 0,
+        "truncated": False,
+        "all_items_recognized": False,
+    }
+
+
 def observe_structured(
     vehicle, payload, observed_at, accepts, *, operation="cariad.climate.status.batch"
 ):
@@ -446,21 +460,11 @@ def observe_structured(
     ):
         block = read_json_path(payload, path)
         if isinstance(block, dict) and field in block:
-            data = _array(
-                block.get(field), normalizer, limit, unordered_ids=normalizer is _timer
-            )
             if normalizer is _timer:
-                if data is None:
-                    # An explicitly malformed schedule is not an omitted job
-                    # or a successful empty timer list.
-                    data = {
-                        "items": [],
-                        "received_count": 0,
-                        "normalized_count": 0,
-                        "truncated": False,
-                        "all_items_recognized": False,
-                    }
+                data = _schedule_array(block[field], normalizer, limit)
                 data["vehicle_time"] = _zoned_datetime(block.get("timeInCar"))
+            else:
+                data = _array(block[field], normalizer, limit)
             put(
                 key,
                 data,

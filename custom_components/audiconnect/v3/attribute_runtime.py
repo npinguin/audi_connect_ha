@@ -1060,41 +1060,35 @@ def _project_indexed_access(result):
         "SECOND_ROW_RIGHT": "right_rear",
     }
     projected = {}
-    for ident, sample in result.items():
-        if not ident.startswith(DATA_ACT_INDEXED_PREFIX) or not ident.endswith(".open"):
-            continue
-        root, _, _ = ident.rpartition(".")
-        name = root.removeprefix(DATA_ACT_INDEXED_PREFIX)
-        if not name.startswith(("doors.", "windows.")):
-            continue
-        position = result.get(root + ".position", {})
-        state = result.get(root + ".state")
-        capture = _capture_in_utc(sample.get("captured"))
-        if (
-            capture is None
-            or capture != _capture_in_utc(position.get("captured"))
-            or position.get("value") not in positions
-            or type(sample.get("value")) is not bool
-            or (
-                state is not None
+    for domain in ("door", "window"):
+        for slot in _indexed_groups(result, domain + "s"):
+            position = slot.get("position", {})
+            side = positions.get(position.get("value"))
+            if side is None or _capture_in_utc(position.get("captured")) is None:
+                continue
+            sample, state = slot.get("open"), slot.get("state")
+            usable = (
+                _same_capture_samples(position, sample)
+                and type(sample["value"]) is bool
                 and (
-                    state.get("value") != "VALID"
-                    or capture != _capture_in_utc(state.get("captured"))
+                    state is None
+                    or (
+                        _same_capture_samples(sample, state)
+                        and state["value"] == "VALID"
+                    )
                 )
             )
-        ):
-            continue
-        side = positions[position["value"]]
-        domain = "door" if name.startswith("doors.") else "window"
-        target = f"{side}_{domain}_open"
-        projected.setdefault(target, []).append(sample)
+            # Count an explicitly identified slot even if its value is unusable.
+            # Otherwise a competing, incomplete slot could select a false winner.
+            target = f"{side}_{domain}_open"
+            projected.setdefault(target, []).append(sample if usable else None)
     _project_unique_slots(result, projected)
 
 
 def _project_unique_slots(result, projected):
     """Preserve legacy scalar evidence; duplicate slot identities are ambiguous."""
     for target, samples in projected.items():
-        if len(samples) == 1:
+        if len(samples) == 1 and samples[0] is not None:
             result.setdefault(target, {**samples[0], "detail": False})
 
 
