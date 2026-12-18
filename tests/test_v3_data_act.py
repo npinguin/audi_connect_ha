@@ -2336,9 +2336,10 @@ def test_indexed_access_duplicate_positions_do_not_select_an_incomplete_slot():
             row(f"{domain}s.[0].open", "true", 2),
         ]
         target = f"right_front_{domain}_open"
-        assert data_act_observations({"Data": rows}, now, registry)[target][
-            "value"
-        ] is True
+        assert (
+            data_act_observations({"Data": rows}, now, registry)[target]["value"]
+            is True
+        )
         duplicate = row(f"{domain}s.[1].position", "FIRST_ROW_RIGHT", 3)
         for extra in (
             [],
