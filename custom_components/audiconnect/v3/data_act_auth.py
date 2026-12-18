@@ -16,6 +16,7 @@ from urllib.parse import urlencode, urljoin, urlsplit, parse_qs
 from aiohttp import ClientError
 from bs4 import BeautifulSoup
 
+from .quota import QuotaUnavailable
 from .data_act import (
     DataActAuthorizationRequired,
     DataActUnavailable,
@@ -318,6 +319,10 @@ class DataActPortalLogin:
                         "Data Act interactive authorization required",
                         reason="interactive_authorization_required",
                     )
+        except QuotaUnavailable as err:
+            raise DataActUnavailable(
+                "Data Act sign-in deferred", reason="rate_limited"
+            ) from err
         except (ClientError, OSError, TimeoutError, ValueError, RuntimeError) as err:
             if isinstance(err, DataActUnavailable):
                 raise

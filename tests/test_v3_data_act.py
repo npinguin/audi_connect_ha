@@ -2879,7 +2879,9 @@ async def test_active_subscription_missing_listing_retains_delivery_evidence():
     with pytest.raises(DataActUnavailable):
         await client.latest(VIN)
     assert client.delivery_states[VIN] == "unavailable"
-    assert client.delivery_diagnostics[VIN]["portal_file_created"] == created.isoformat()
+    assert (
+        client.delivery_diagnostics[VIN]["portal_file_created"] == created.isoformat()
+    )
     assert client.failures[VIN] == {
         "stage": "listing",
         "reason": "listing_unavailable",
@@ -2933,3 +2935,100 @@ def test_marketing_callback_never_redirects_to_unknown_destination():
     )
     with pytest.raises(DataActUnavailable):
         _marketing_callback(landing + urlencode({"callback": "https://evil.invalid/"}))
+
+
+@pytest.mark.asyncio
+async def test_null_json_does_not_assert_missing_subscription():
+    from unittest.mock import AsyncMock
+
+    from custom_components.audiconnect.v3.data_act import DataActClient
+
+    client = DataActClient(None)
+    client._get = AsyncMock(return_value=b"null")
+    with pytest.raises(DataActUnavailable):
+        await client.latest(VIN)
+    assert client.delivery_states[VIN] == "unavailable"
+    assert client.failures[VIN] == {
+        "stage": "metadata",
+        "reason": "invalid_schema",
+        "http_status": None,
+    }
+
+
+@pytest.mark.asyncio
+async def test_removed_subscription_retires_only_its_failed_delivery():
+    from unittest.mock import AsyncMock
+
+    from custom_components.audiconnect.v3.data_act import DataActClient
+
+    client = DataActClient(None)
+    client._json = AsyncMock(return_value=None)
+    other = "WAUZZZ4M0MD123457"
+    path = f"/proxy_api/euda-apim/datadelivery/vehicles/{VIN}/old/download"
+    client._reauth_path = path
+    assert await client.latest(other) is None
+    assert client._reauth_path == path
+    assert await client.latest(VIN) is None
+    assert not client.reauth_pending
+
+
+@pytest.mark.asyncio
+async def test_combined_portal_login_walks_only_approved_requests():
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from custom_components.audiconnect.v3.data_act import PORTAL
+    from custom_components.audiconnect.v3.data_act_auth import (
+        CALLBACK,
+        IDENTITY,
+        DataActPortalLogin,
+    )
+    from custom_components.audiconnect.v3.quota import RateLimit
+
+    session = MagicMock()
+    login = DataActPortalLogin(
+        session, "owner@example.invalid", "synthetic-password", "BE"
+    )
+
+    def reply(status, *, html="", location=None, cookies=None):
+        async def chunks(_size):
+            yield html.encode()
+
+        response = SimpleNamespace(
+            status=status,
+            headers={"Location": location} if location else {},
+            cookies=cookies or {},
+            content_length=len(html),
+            content=SimpleNamespace(iter_chunked=chunks),
+        )
+        context = MagicMock()
+        context.__aenter__.return_value = response
+        return context
+
+    session.request.side_effect = [
+        reply(
+            200,
+            html=(
+                '<form action="/login/authenticate">'
+                '<input type="hidden" name="state" value="opaque">'
+                '<input type="text" name="username">'
+                '<input type="password" name="password"></form>'
+            ),
+        ),
+        reply(302, location=PORTAL + "/login?state=" + login.state),
+        reply(302, location=PORTAL + CALLBACK),
+        reply(302, cookies={"access_token": "synthetic"}),
+    ]
+    await login.authenticate(RateLimit())
+    calls = session.request.call_args_list
+    assert len(calls) == 4
+    assert calls[1].args == ("POST", IDENTITY + "/login/authenticate")
+    assert calls[1].kwargs["data"] == {
+        "state": "opaque",
+        "username": "owner@example.invalid",
+        "password": "synthetic-password",
+    }
+    assert calls[-1].args == ("GET", PORTAL + CALLBACK)
+    assert calls[-1].kwargs["headers"]["User-Agent"] == "HA_audiconnect"
+    assert all(call.kwargs["allow_redirects"] is False for call in calls)
+    assert all(call.kwargs["data"] is None for call in (calls[0], *calls[2:]))

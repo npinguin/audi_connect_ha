@@ -337,11 +337,16 @@ class DataActClient:
         if raw is None:
             return None
         try:
-            return json.loads(raw)
+            payload = json.loads(raw)
         except ValueError as err:
             raise DataActUnavailable(
                 "Invalid Data Act response", reason="invalid_json"
             ) from err
+        if payload is None:
+            raise DataActUnavailable(
+                "Unexpected null portal response", reason="invalid_schema"
+            )
+        return payload
 
     async def _at(self, stage, method, *args, **kwargs):
         try:
@@ -446,6 +451,11 @@ class DataActClient:
             err.stage = "metadata"
             raise
         if identifier is None:
+            # A confirmed removal retires the failed resource for this VIN only.
+            if self._reauth_path and self._reauth_path.startswith(
+                prefix + f"datadelivery/vehicles/{vin}/"
+            ):
+                self._reauth_path = None
             self._identifiers.pop(vin, None)
             self._last_file.pop(vin, None)
             self._empty_after.pop(vin, None)
