@@ -47,8 +47,7 @@ def _host(url):
         or parsed.username
         or parsed.password
         or parsed.port not in (None, 443)
-        or parsed.hostname
-        not in (*_IDENTITY_HOSTS, PORTAL_HOST, LEGACY_PORTAL_HOST)
+        or parsed.hostname not in (*_IDENTITY_HOSTS, PORTAL_HOST, LEGACY_PORTAL_HOST)
     ):
         raise DataActUnavailable(
             "Unexpected Data Act login destination", reason="unexpected_login_target"
@@ -87,7 +86,8 @@ def _portal_target(location):
         )
     ):
         raise DataActUnavailable(
-            "Invalid portal authorization request", reason="portal_start_invalid_redirect"
+            "Invalid portal authorization request",
+            reason="portal_start_invalid_redirect",
         )
     return target, state[0]
 
@@ -308,7 +308,8 @@ class DataActPortalLogin:
                             parsed.path == "/u/login"
                             and (
                                 url != referer
-                                or parse_qs(parsed.query).get("state") != [data["state"]]
+                                or parse_qs(parsed.query).get("state")
+                                != [data["state"]]
                                 or data.get("action") != "default"
                             )
                         )

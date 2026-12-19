@@ -1800,13 +1800,17 @@ def _classic_portal_authorize(state):
     from custom_components.audiconnect.v3.data_act import PORTAL
     from custom_components.audiconnect.v3.data_act_auth import IDENTITY
 
-    return IDENTITY + "/oidc/v1/authorize?" + urlencode(
-        {
-            "client_id": "synthetic-client",
-            "response_type": "code",
-            "redirect_uri": PORTAL + "/login",
-            "state": state,
-        }
+    return (
+        IDENTITY
+        + "/oidc/v1/authorize?"
+        + urlencode(
+            {
+                "client_id": "synthetic-client",
+                "response_type": "code",
+                "redirect_uri": PORTAL + "/login",
+                "state": state,
+            }
+        )
     )
 
 
@@ -2781,7 +2785,9 @@ async def test_portal_combined_login_uses_only_reviewed_form():
         '<input type="hidden" name="marketingConsent" value="true">'
         "</form>"
     )
-    login._authorize_target = AsyncMock(return_value=_classic_portal_authorize(login.state))
+    login._authorize_target = AsyncMock(
+        return_value=_classic_portal_authorize(login.state)
+    )
     login._request = AsyncMock(
         side_effect=[(IDENTITY + "/login", page), (PORTAL + CALLBACK, None)]
     )
@@ -3162,19 +3168,25 @@ async def test_group_portal_start_preserves_nonce_and_auth0_state(wrapped):
 
     session = MagicMock()
     login = DataActPortalLogin(session, "owner@example.invalid", "synthetic", "BE")
-    authorize = GROUP_IDENTITY + "/authorize?" + urlencode(
-        {
-            "client_id": "portal-issued-client",
-            "response_type": "code",
-            "redirect_uri": PORTAL + "/login",
-            "state": login.state,
-            "nonce": "portal-issued-nonce",
-        }
+    authorize = (
+        GROUP_IDENTITY
+        + "/authorize?"
+        + urlencode(
+            {
+                "client_id": "portal-issued-client",
+                "response_type": "code",
+                "redirect_uri": PORTAL + "/login",
+                "state": login.state,
+                "nonce": "portal-issued-nonce",
+            }
+        )
     )
     target = authorize
     if wrapped:
-        target = PORTAL + "/content/euda/be/en/redirect.html?" + urlencode(
-            {"redirect": authorize}
+        target = (
+            PORTAL
+            + "/content/euda/be/en/redirect.html?"
+            + urlencode({"redirect": authorize})
         )
     signin = GROUP_IDENTITY + "/u/login?state=opaque-login-state"
 
@@ -3211,7 +3223,8 @@ async def test_group_portal_start_preserves_nonce_and_auth0_state(wrapped):
     await login.authenticate(RateLimit())
     calls = session.request.call_args_list
     assert calls[0].args == (
-        "GET", PORTAL + "/services/redirect/authentication?brand=AUDI&method=login"
+        "GET",
+        PORTAL + "/services/redirect/authentication?brand=AUDI&method=login",
     )
     assert calls[0].kwargs["headers"]["Referer"] == PORTAL + "/be/en/login.html"
     assert calls[1].args == ("GET", authorize)
