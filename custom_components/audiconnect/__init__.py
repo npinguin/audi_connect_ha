@@ -478,6 +478,18 @@ def _async_cleanup_orphaned_devices(
             device_registry.async_remove_device(device_entry.id)
 
 
+def _preload_v3_contracts() -> None:
+    """Warm the immutable declarative catalogs outside the HA event loop."""
+    from .v3.api_value_mappings import _route_mappings
+    from .v3.attribute_contracts import attribute_contracts, binary_contracts
+    from .v3.product_contract import product_inventory
+
+    attribute_contracts()
+    binary_contracts()
+    _route_mappings()
+    product_inventory()
+
+
 async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     """Set up Audi Connect from a config entry."""
     # Retire only the independent website provider; keep native credentials and
@@ -515,6 +527,9 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
         hass.config_entries.async_update_entry(config_entry, title="Audi Connect")
 
     selected_v3 = config_entry.options.get(V3_RUNTIME_OPTION, V3_DEFAULT) == V3_ENABLED
+    # Both runtimes reconcile entity visibility against the product contract.
+    # Warm all V3 catalogs before polling/forwarding platforms can access them.
+    await hass.async_add_executor_job(_preload_v3_contracts)
     if selected_v3:
         # One Audi account, one refresh-token owner. V3 supplies its own
         # independent vehicle polling and command engine; creating AudiAccount
