@@ -1,14 +1,13 @@
-# Audi Connect 3.0.0b81 — EU Data Act portal identity migration TEST candidate
+# Audi Connect 3.0.0b82 — native parking map cold-start TEST candidate
 
-Experimental HACS TEST update for V3. V2 remains the default fallback. Existing native Audi functionality, entities and history are preserved.
+Experimental HACS TEST update for V3. V2 remains the default fallback.
 
-- Start sign-in through the official Data Act portal login service so the portal issues its own authorization URL, nonce and session context.
-- Support the new VW Group identity Universal Login and retain the classic identity form flow. Restrict credentials to the reviewed identity destinations and verify the callback/session; do not grant consent or create subscriptions automatically.
-- Report controlled login failure reason and HTTP status in the integration debug log, without logging credentials or authorization URLs.
-- Reconcile the upstream climate-start service error change and retain the V3 service resolution and error propagation.
+- On older Home Assistant frontends where card helpers are not globally registered at app startup, load the existing native Lovelace module before mounting the parking map. No navigation, external map provider, new tracking permission or separate map implementation.
+- Keep the existing native map and explicit unavailable fallback, selected-vehicle scoping, freshness labels, and bounded module load.
+- Retain the B81 EU Data Act authentication correction and the existing V3 runtime. No additional feature scope.
 
 ## Live test
 
-Back up Home Assistant, install the experimental prerelease in HACS, fully restart and reload the browser. Confirm B81 is loaded. In the integration's Additional data sources / EU Data Act configuration, choose Connect / reconnect with the existing authorized portal account. Verify a successful protected session, an existing active continuous data request, timestamped dataset delivery, mapped observations and native Audi health. If sign-in fails, enable integration debug logging and share the sanitized failure reason and HTTP status only.
+Back up Home Assistant, install the experimental prerelease in HACS, fully restart if required and reload the browser. Confirm B82 is installed. Open Audi Connect directly from a fresh browser session without first visiting a Lovelace dashboard. Select Location for a vehicle with valid last-known tracker coordinates and check that the map itself renders (not only the location fields). Compare with the native HA map, and repeat on a mobile browser. If unavailable, also check whether opening a Lovelace dashboard before returning changes the result. Share only sanitized feedback.
 
-The Q8 portal login and dataset delivery remain unverified in the field. This candidate is an input to live acceptance, not proof of it. Earlier physical STOP, timers, charging profiles, climate, parking map, representative vehicle and Home Assistant lifecycle acceptance objectives remain open. This is TEST, not stable or upstream merge acceptance.
+The real HA cold-start map on the Q5/Q8 remains unverified until this field check. Automated browser fixtures do not establish live acceptance. This is TEST, not stable or upstream merge acceptance.
