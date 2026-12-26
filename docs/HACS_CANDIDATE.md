@@ -1,14 +1,15 @@
-# Audi Connect 3.0.0b83 — Home Assistant compatibility and Q5 field findings TEST candidate
+# Audi Connect 3.0.0b84 — upstream compatibility and field feedback TEST candidate
 
 Experimental HACS TEST update for V3. V2 remains the default fallback.
 
-- Load immutable contract and catalog JSON files off Home Assistant's event loop before polling and platform setup; V2 only loads the shared product contract.
-- Use the config-entry-scoped device registry lookup on newer Home Assistant versions, retaining compatibility with older supported versions. Avoid deprecated DeviceInfo model access.
-- Recover field-level diagnostic evidence for previously persisted native timer conflicts when subsequent reviewed samples differ at the same capture time. Conflicted values remain invalid for control; no schedules are persisted as diagnostic evidence.
-- Include the B82 native parking map cold-start initialization correction and B81 EU Data Act authentication correction. No new vehicle commands, guessed authentication scopes or automatic retries.
+- Persist reauthentication and configuration changes before reloading the account. Clearing the S-PIN no longer restores its previous value.
+- Use one reviewed charging-settings allowlist for V2 and V3. Preserve the observed DC plug-unlock setting during target-SOC updates; report unknown field names and refuse potentially destructive writes.
+- Prefer newer eligible electric-range measurements while preserving existing range entities and hybrid combined-range semantics. No guessed miles-to-kilometres conversion.
+- Keep the completed native cloud health result during independent EU Data Act delivery and preserve the connected native parking map during adjacent content updates.
+- Cover the existing Canadian Auth0 access route with regression tests without speculative regional routing or additional physical retries.
 
 ## Live test
 
-Back up Home Assistant, install the experimental prerelease in HACS, restart and reload the browser. Confirm B83 is installed. Check for the previously reported blocking JSON and deprecated device registry warnings during startup / vehicle updates. Open the vehicle panel directly in a fresh browser session without first opening a Lovelace dashboard and verify that the native map visibly renders for a valid last-known tracker. Test the authorized EU Data Act reconnect and actual dataset delivery where configured; distinguish stale data from current vehicle data. New timer conflict field evidence requires subsequent differing responses at the same OEM capture time. Share sanitized feedback only.
+Back up Home Assistant, install the experimental prerelease in HACS, restart and reload the browser. Confirm B84 is loaded. Verify account reauthentication and S-PIN configuration, charge target settings preservation, range values and units against the vehicle, map continuity during native refresh, and authorized EU Data Act login and dataset delivery. Share sanitized feedback only. For remote actions, use an eligible authorized vehicle and verify actual results independently; an accepted request is not physical proof.
 
-The Q8 B81 initial dataset delivery was confirmed; Q5 login/delivery, real map rendering, HA startup compatibility and recurring delivery remain field-test objectives. OEM 4112 responses, empty departure timer responses and physical charging STOP failure remain unverified/unresolved; no extra retries or physical commands are requested. This is TEST, not stable or upstream merge acceptance.
+The B83 Q5 field report confirmed Data Act delivery and native map rendering. B84 still requires applicable live checks, including Q8 Data Act reconnect, Canadian SQ5 access, and any remaining Q6/S6 OEM range-unit discrepancy. Prior physical charging START/STOP and timer acceptance remain open. No new command authorization, automatic fallback, retry, subscription creation or consent behavior is introduced. This is TEST, not stable or upstream merge acceptance.
