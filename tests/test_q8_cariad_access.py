@@ -64,7 +64,9 @@ def test_auth0_missing_spin_fails_closed(spin):
 @pytest.mark.parametrize("country", ["BE", "CA"])
 def test_auth0_does_not_fallback_to_legacy_on_rejection(status, country):
     api = RecordingApi(
-        failure=ClientResponseError(None, (), status=status, message="Missing permission")
+        failure=ClientResponseError(
+            None, (), status=status, message="Missing permission"
+        )
     )
     svc, _ = make_service(api=api, country=country)
     with pytest.raises(ClientResponseError):

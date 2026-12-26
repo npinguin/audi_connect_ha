@@ -88,9 +88,7 @@
           "start_engine",
           "stop_engine"
         ],
-        "switch": [
-          "preheater_active"
-        ],
+        "switch": ["preheater_active"],
         "number": [
           "active_charging_profile_target_soc",
           "target_state_of_charge"
@@ -208,9 +206,7 @@
           "stop_window_heating_modern",
           "wake_vehicle_modern"
         ],
-        "switch": [
-          "preheater_active"
-        ],
+        "switch": ["preheater_active"],
         "number": [
           "active_charging_profile_target_soc",
           "target_state_of_charge"
@@ -240,7 +236,7 @@
     "audi_services": "bba7cc021f31f1d4bc23a7c643d3f8f2905d81a7",
     "audi_connect_account": "b8c141aa8fa28beffc585f0961291649a7971511",
     "audi_account": "b7516b1e50d414a7936d3055848ebc76f8d45dcf",
-    "audi_models": "54df663ff8f610f944fce948a1c25039b93a5470",
+    "audi_models": "3af7be20651c369bd765fe6705e9d9d67dcd8ead",
     "audi_api": "8b4c394f50493bf79f75a4d0f2b3fa4536b10ff2",
     "coordinator": "4ffe0233b1c868202c14608c45e131c0b6ffd601",
     "audi_entity": "8a2b30d7d265958dce57c3649b63149e18c97e05",

@@ -108,8 +108,7 @@ class VehicleDataResponse:
             and (
                 range_capture is None
                 or (
-                    range_capture.tzinfo is not None
-                    and battery_capture > range_capture
+                    range_capture.tzinfo is not None and battery_capture > range_capture
                 )
             )
         )
